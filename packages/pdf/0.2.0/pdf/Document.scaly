@@ -14,8 +14,8 @@
 ; depends on the day or the machine: the same calls write the same bytes.
 ;
 ; Everything a page holds is appended to ONE content buffer, a page being a
-; range of it; images, destinations and page labels are flat records beside
-; it. The objects are numbered and written by `finish`.
+; range of it; images, destinations, links and page labels are flat records
+; beside it. The objects are numbered and written by `finish`.
 
 use pdf.Font.PdfFont
 use pdf.Inflate.PdfInflate
@@ -26,6 +26,7 @@ use pdf.Objects.PdfObjects
 define PDF_IMAGE_REC: size_t 11
 define PDF_DEST_REC: size_t 4
 define PDF_LABEL_REC: size_t 3
+define PDF_LINK_REC: size_t 7
 
 ; what an image's data is
 define PDF_IMAGE_JPEG: int 0
@@ -58,6 +59,9 @@ define PdfDocument
     ; destinations: name offset, name length, page, y
     var dests: Array[int]
     var dest_names: Array[u8]
+    ; links: page, x, y (from the top), width, height, URI offset, URI length
+    var links: Array[int]
+    var link_uris: Array[u8]
     ; page labels: first page, style (a character of D r R a A), first number
     var labels: Array[int]
     var title: Array[u8]
@@ -97,6 +101,8 @@ define PdfDocument
         image_data := Array[u8]^this()
         dests := Array[int]^this()
         dest_names := Array[u8]^this()
+        links := Array[int]^this()
+        link_uris := Array[u8]^this()
         labels := Array[int]^this()
         title := Array[u8]^this()
         font_data := Array[u8]^this()
@@ -149,6 +155,8 @@ define PdfDocument
         image_data.clear()
         dests.clear()
         dest_names.clear()
+        links.clear()
+        link_uris.clear()
         labels.clear()
         glyph_characters.clear()
         var i: size_t 0
@@ -520,6 +528,21 @@ define PdfDocument
         dests.add(this.page_count() - 1)
         dests.add(y)
         dest_names.add(name)
+    }
+
+    ; A link on the open page: the rectangle from x, y (y from the top of the
+    ; page) of width by height, which opens the URI where it is clicked. It
+    ; is an annotation and draws nothing.
+    procedure add_link(mutable this, x: int, y: int, width: int, height: int, uri: Slice[u8])
+    {
+        links.add(this.page_count() - 1)
+        links.add(x)
+        links.add(y)
+        links.add(width)
+        links.add(height)
+        links.add(link_uris.get_length() as int)
+        links.add(uri.length as int)
+        link_uris.add(uri)
     }
 
     ; The page (from 0) a destination lies on, -1 when nothing has that name.
@@ -1055,6 +1078,9 @@ define PdfDocument
         }
         let first_page next
         next := next + n_pages * 2
+        ; a link is an annotation, an object of its own
+        let first_link next
+        next := next + links.get_length() / PDF_LINK_REC
         var dests_object: size_t 0
         if dests.get_length() > 0
         {
@@ -1205,7 +1231,26 @@ define PdfDocument
             }
             this.put(out, " >> /Contents ")
             this.put_int(out, (first_page + p * 2 + 1) as int)
-            this.put(out, " 0 R >>\nendobj\n")
+            this.put(out, " 0 R")
+            ; the links on this page
+            var any_link false
+            var k: size_t 0
+            while k < links.get_length()
+            {
+                if links[k] = (p as int)
+                {
+                    if any_link = false
+                        this.put(out, " /Annots [")
+                    any_link := true
+                    out.add(0x20)
+                    this.put_int(out, (first_link + k / PDF_LINK_REC) as int)
+                    this.put(out, " 0 R")
+                }
+                k := k + PDF_LINK_REC
+            }
+            if any_link
+                this.put(out, " ]")
+            this.put(out, " >>\nendobj\n")
 
             this.begin_object(first_page + p * 2 + 1)
             this.put(out, "<< /Length ")
@@ -1214,6 +1259,28 @@ define PdfDocument
             out.add(content.as_slice().subslice(begin, end))
             this.put(out, "endstream\nendobj\n")
             p := p + 1
+        }
+
+        ; the links: a rectangle that opens its URI, without a border
+        var k: size_t 0
+        while k < links.get_length()
+        {
+            let page links[k] as size_t
+            let height page_height[page]
+            this.begin_object(first_link + k / PDF_LINK_REC)
+            this.put(out, "<< /Type /Annot /Subtype /Link /Rect [")
+            this.put_length(out, links[k + 1])
+            out.add(0x20)
+            this.put_length(out, height - links[k + 2] - links[k + 4])
+            out.add(0x20)
+            this.put_length(out, links[k + 1] + links[k + 3])
+            out.add(0x20)
+            this.put_length(out, height - links[k + 2])
+            this.put(out, "] /Border [0 0 0] /A << /S /URI /URI ")
+            let at links[k + 5] as size_t
+            this.put_string(out, link_uris.as_slice().subslice(at, at + (links[k + 6] as size_t)))
+            this.put(out, " >> >>\nendobj\n")
+            k := k + PDF_LINK_REC
         }
 
         ; the destinations

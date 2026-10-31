@@ -1,0 +1,61 @@
+; Links: a rectangle on a page that opens a URI, an annotation of its own.
+; Two pages, a link on each, the second's URI with parentheses, which go
+; escaped into the string.
+;   pages    the number of pages
+;   links    how many link annotations the file has
+;   escaped  whether the second URI stands escaped in it
+;   bytes    the length of the file and the sum of its bytes: the same calls
+;            write the same file
+; Expected: pages 2 links 2 escaped true bytes 1393 29939
+
+package scaly 0.2.0
+package pdf 0.2.0
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+; How often `what` stands in `bytes`.
+function count(bytes: Slice[u8], what: Slice[u8]) returns int
+{
+    var n 0
+    var i: size_t 0
+    while i + what.length <= bytes.length
+    {
+        var j: size_t 0
+        while j < what.length and bytes[i + j] = what[j]
+            j := j + 1
+        if j = what.length
+            n := n + 1
+        i := i + 1
+    }
+    n
+}
+
+procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
+{
+    var doc PdfDocument()
+    let font PdfFont.select("Arial", false, false)
+    doc.begin_page(300000, 200000)
+    doc.text(font, 12000, 72000, 100000, "scaly.io")
+    doc.add_link(72000, 88000, 50000, 14000, "https://scaly.io/")
+    doc.end_page()
+    doc.begin_page(300000, 200000)
+    doc.text(font, 12000, 72000, 100000, "a (b)")
+    doc.add_link(72000, 88000, 30000, 14000, "https://example.org/a(b)")
+    doc.end_page()
+    let bytes doc.finish()
+    var sum 0
+    var i: size_t 0
+    while i < bytes.length
+    {
+        sum := (sum + (bytes[i] as int)) % 65521
+        i := i + 1
+    }
+    let links count(bytes, "/Subtype /Link")
+    let escaped count(bytes, "/URI (https://example.org/a\\(b\\))") = 1
+    print "pages `doc.page_count()` links `links` escaped `escaped` bytes `bytes.length` `sum`\n"
+    ; given a name, the file is kept to be looked at
+    if argc > 1
+        doc.write(String(*(argv + 1)))
+    0
+}
