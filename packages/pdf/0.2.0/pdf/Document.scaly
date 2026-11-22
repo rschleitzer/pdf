@@ -517,6 +517,63 @@ define PdfDocument
         this.put(content, " re f Q\n")
     }
 
+    ; A circle around (x, y), drawn in the current color with a line of a
+    ; thickness.
+    procedure circle(mutable this, x: int, y: int, radius: int, thickness: int)
+    {
+        this.put_length(content, thickness)
+        this.put(content, " w ")
+        this.circle_path(x, y, radius)
+        this.put(content, "S\n")
+    }
+
+    ; A filled circle around (x, y) in a color of its own.
+    procedure fill_circle(mutable this, x: int, y: int, radius: int, red: int, green: int, blue: int)
+    {
+        this.put(content, "q ")
+        this.color_operands(content, red, green, blue)
+        this.put(content, " rg ")
+        this.circle_path(x, y, radius)
+        this.put(content, "f Q\n")
+    }
+
+    ; The path of a circle: four cubic arcs, a quarter each, their control
+    ; points 0.5522847 of the radius from the ends along the tangents (the
+    ; arc meets the circle at its middle; it strays from it by less than
+    ; 0.03 percent of the radius).
+    procedure circle_path(mutable this, x: int, y: int, radius: int)
+    {
+        let k radius * 5522847 / 10000000
+        let cy cur_height - y
+        this.put_point(x + radius, cy)
+        this.put(content, "m ")
+        this.put_point(x + radius, cy + k)
+        this.put_point(x + k, cy + radius)
+        this.put_point(x, cy + radius)
+        this.put(content, "c ")
+        this.put_point(x - k, cy + radius)
+        this.put_point(x - radius, cy + k)
+        this.put_point(x - radius, cy)
+        this.put(content, "c ")
+        this.put_point(x - radius, cy - k)
+        this.put_point(x - k, cy - radius)
+        this.put_point(x, cy - radius)
+        this.put(content, "c ")
+        this.put_point(x + k, cy - radius)
+        this.put_point(x + radius, cy - k)
+        this.put_point(x + radius, cy)
+        this.put(content, "c h ")
+    }
+
+    ; A point of a path, in the page's own coordinates, and a space after it.
+    procedure put_point(mutable this, x: int, y: int)
+    {
+        this.put_length(content, x)
+        content.add(0x20)
+        this.put_length(content, y)
+        content.add(0x20)
+    }
+
     ; An image (the number add_jpeg or add_png answered) scaled into a
     ; rectangle; (x, y) is its top left corner.
     procedure image(mutable this, number: int, x: int, y: int, width: int, height: int)

@@ -1,0 +1,46 @@
+; Circles: one filled in a color of its own, a line around it in the
+; current color, and a small one drawn as a line alone.
+;   path     the content of the page holds four arcs a circle
+;   bytes    the length of the file and the sum of its bytes: the same calls
+;            write the same file
+; Expected: path yes bytes 1055 62494
+
+package scaly 0.2.0
+package pdf 0.2.0
+
+use pdf.Document.PdfDocument
+
+procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
+{
+    var doc PdfDocument()
+    doc.begin_page(200000, 200000)
+    doc.fill_circle(100000, 100000, 50000, 232, 133, 61)
+    doc.set_color(29, 29, 31)
+    doc.circle(100000, 100000, 50000, 1000)
+    doc.circle(30000, 30000, 10000, 500)
+    doc.end_page()
+    let bytes doc.finish()
+    var sum 0
+    var i: size_t 0
+    while i < bytes.length
+    {
+        sum := (sum + (bytes[i] as int)) % 65521
+        i := i + 1
+    }
+    ; uncompressed content: "c h" ends a circle's path
+    var arcs 0
+    var j: size_t 0
+    while j + 3 < bytes.length
+    {
+        if bytes[j] = 0x63 and bytes[j + 1] = 0x20 and bytes[j + 2] = 0x68 and bytes[j + 3] = 0x20
+            arcs := arcs + 1
+        j := j + 1
+    }
+    if arcs = 3
+        print "path yes bytes `bytes.length` `sum`\n"
+    else
+        print "path no (`arcs`) bytes `bytes.length` `sum`\n"
+    if argc > 1
+        doc.write(String(*(argv + 1)))
+    0
+}

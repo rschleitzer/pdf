@@ -62,7 +62,7 @@ doc.text(serif, 12000, 72000, 140000, "Ελληνικά, Кириллица, 中
 | `PdfFontFiles.scan`, `find` | the font files of a directory; the file of a family and style |
 | `add_font`, `text_width`, `has_character` | take a TrueType or OpenType file's bytes; measure text in a font; ask whether it has a character |
 | `begin_page`, `end_page` | a page of a width and height |
-| `set_color`, `text`, `line`, `fill_rectangle` | marks on the open page |
+| `set_color`, `text`, `line`, `fill_rectangle`, `circle`, `fill_circle` | marks on the open page |
 | `add_jpeg`, `add_png`, `image` | take an image file's bytes, place the image |
 | `add_destination`, `add_page_label` | a named place; how a reader numbers the pages |
 | `add_link`, `add_goto` | a rectangle of the open page that opens a URI; that goes to a named place |
