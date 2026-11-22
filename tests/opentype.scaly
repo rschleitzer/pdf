@@ -1,0 +1,72 @@
+; An OpenType font with PostScript outlines (a CFF table): found among the
+; files of a directory, measured like a TrueType font, and embedded whole as
+; an OpenType font file, which the PDF's version must allow.
+;   found    whether the file of the family Tiny PS was found
+;   number   what add_font answers for it
+;   widths   a run, a character beyond the basic plane, a composed one
+;   has      whether it has the character beyond the basic plane, and one
+;            it lacks
+;   file     the version the PDF says, and whether it holds the font as a
+;            CIDFontType0 with an OpenType FontFile3, under its name alone
+;   bytes    the length of the file
+; Expected: found 1 number 12 widths 9940 4440 4370 has 1 0 file 1.6 1 1 1 1 bytes 5134
+
+package scaly 0.2.0
+package pdf 0.2.0
+
+use pdf.FontFiles.PdfFontFiles
+use pdf.Document.PdfDocument
+
+function holds(bytes: Slice[u8], text: Slice[u8]) returns int
+{
+    var i: size_t 0
+    while i + text.length <= bytes.length
+    {
+        var j: size_t 0
+        while j < text.length and bytes[i + j] = text[j]
+            j := j + 1
+        if j = text.length
+            return 1
+        i := i + 1
+    }
+    0
+}
+
+procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
+{
+    var files PdfFontFiles()
+    files.scan(String("tests/data"), 0)
+    let path files.find("Tiny PS", false, false)
+    var found 0
+    if path.get_length() > 0
+        found := 1
+
+    var doc PdfDocument()
+    let font doc.add_font(File.read_to_string(path).as_slice())
+    let w1 doc.text_width(font, 10000, "Abc")
+    let w2 doc.text_width(font, 10000, "😀")
+    let w3 doc.text_width(font, 10000, "é")
+    var h1 0
+    if doc.has_character(font, 0x1F600)
+        h1 := 1
+    var h2 0
+    if doc.has_character(font, 0x3B1)
+        h2 := 1
+
+    doc.begin_page(400000, 200000)
+    doc.text(font, 20000, 20000, 50000, "Abc é Ω Ж € 中 😀")
+    doc.end_page()
+    let bytes doc.finish()
+    var version "1.4"
+    if holds(bytes, "%PDF-1.6") = 1
+        version := "1.6"
+    let type0 holds(bytes, "/Subtype /CIDFontType0 /BaseFont /TinyPS-Regular ")
+    let file3 holds(bytes, "/FontFile3 ")
+    let opentype holds(bytes, "/Subtype /OpenType")
+    let no_map 1 - holds(bytes, "/CIDToGIDMap")
+    print "found `found` number `font` widths `w1` `w2` `w3` has `h1` `h2` file `version` `type0` `file3` `opentype` `no_map` bytes `bytes.length`\n"
+    ; given a name, the file is kept to be looked at
+    if argc > 1
+        doc.write(String(*(argv + 1)))
+    0
+}

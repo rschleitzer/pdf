@@ -6,16 +6,18 @@
 ; and the few values a PDF asks for -- appended to a list of the caller.
 ; Every question is answered from the tables as they stand.
 ;
-; The outlines must be TrueType's (a `glyf` table); a font with PostScript
-; outlines (`OTTO`) is refused. Of a collection (`ttcf`) the first font is
-; taken.
+; The outlines are TrueType's (a `glyf` table) or PostScript's (`OTTO`, a
+; `CFF ` table). A font of the first kind is embedded with only the glyphs a
+; document uses; one of the second is embedded whole, as the OpenType file it
+; is, because cutting a CFF table down is a program of its own. Of a
+; collection (`ttcf`) the first font is taken.
 ;
 ; The subset keeps every glyph's NUMBER, so a text written with the font's
 ; glyph numbers needs no translation: the glyphs not used are simply empty.
 ; It holds the tables a PDF reader needs of an embedded font and no others.
 
 ; the record of a font: the offsets are into the caller's buffer
-define PTT_SIZE: size_t 38
+define PTT_SIZE: size_t 40
 define PTT_UNITS: size_t 0
 define PTT_GLYPHS: size_t 1
 define PTT_METRICS: size_t 2
@@ -51,6 +53,10 @@ define PTT_UNDERLINE: size_t 34
 define PTT_UNDERLINE_THICKNESS: size_t 35
 define PTT_STRIKE: size_t 36
 define PTT_CAP_HEIGHT: size_t 37
+; the font file in the caller's buffer, all of it: where it begins and how
+; long it is (what an OpenType font with PostScript outlines embeds)
+define PTT_FILE: size_t 38
+define PTT_FILE_LENGTH: size_t 39
 
 define PdfTrueType (unused: int)
 {
@@ -106,8 +112,9 @@ define PdfTrueType (unused: int)
         if data[file] = 0x74 and data[file + 1] = 0x74 and data[file + 2] = 0x63 and data[file + 3] = 0x66
             font := file + (PdfTrueType.u32(data, file + 12) as size_t)
         let version PdfTrueType.u32(data, font)
-        ; 1.0, or `true`
-        if version <> 65536 and version <> 1953658213
+        ; 1.0, `true`, or `OTTO`: PostScript outlines
+        let postscript version = 1330926671
+        if version <> 65536 and version <> 1953658213 and postscript = false
             return false
         let head PdfTrueType.entry(data, font, "head")
         let hhea PdfTrueType.entry(data, font, "hhea")
@@ -116,7 +123,11 @@ define PdfTrueType (unused: int)
         let loca PdfTrueType.entry(data, font, "loca")
         let glyf PdfTrueType.entry(data, font, "glyf")
         let cmap PdfTrueType.entry(data, font, "cmap")
-        if head = 0 or hhea = 0 or hmtx = 0 or maxp = 0 or loca = 0 or glyf = 0 or cmap = 0
+        if head = 0 or hhea = 0 or hmtx = 0 or maxp = 0 or cmap = 0
+            return false
+        if postscript = false and (loca = 0 or glyf = 0)
+            return false
+        if postscript and PdfTrueType.entry(data, font, "CFF ") = 0
             return false
         let head_at file + (PdfTrueType.u32(data, head + 8) as size_t)
         let hhea_at file + (PdfTrueType.u32(data, hhea + 8) as size_t)
@@ -215,6 +226,8 @@ define PdfTrueType (unused: int)
         }
         records.add(strike)
         records.add(cap)
+        records.add(file as int)
+        records.add((data.length - file) as int)
         true
     }
 
@@ -366,6 +379,10 @@ define PdfTrueType (unused: int)
             g := metrics - 1
         PdfTrueType.u16(data, (records[r + PTT_HMTX] as size_t) + (g as size_t) * 4)
     }
+
+    ; Whether the font's outlines are PostScript's: it has no glyph table.
+    function is_postscript(records: ref[Array[int]], r: size_t) returns bool
+        records[r + PTT_GLYF] = 0
 
     ; Where glyph g begins in the glyph table (g may be the number of
     ; glyphs: then where the last one ends).

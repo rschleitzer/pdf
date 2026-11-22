@@ -200,9 +200,9 @@ define PdfDocument
 
     ; ---- fonts ----------------------------------------------------------------
 
-    ; Take a TrueType font file. Answers the font's number, to be used where
-    ; a standard font's id is, or -1 when the bytes are no TrueType font
-    ; with TrueType outlines.
+    ; Take a TrueType or an OpenType font file. Answers the font's number,
+    ; to be used where a standard font's id is, or -1 when the bytes are no
+    ; font this package can use.
     procedure add_font(mutable this, data: Slice[u8]) returns int
     {
         let at font_data.get_length()
@@ -1090,7 +1090,16 @@ define PdfDocument
         let info_object next
         let count next + 1
 
-        this.put(out, "%PDF-1.4\n%")
+        ; an OpenType font file is embedded from version 1.6 on
+        var version "%PDF-1.4\n%"
+        var f: size_t 0
+        while f < font_records.get_length()
+        {
+            if PdfTrueType.is_postscript(&font_records, f)
+                version := "%PDF-1.6\n%"
+            f := f + PTT_SIZE
+        }
+        this.put(out, version)
         out.add(0xE2)
         out.add(0xE3)
         out.add(0xCF)
@@ -1351,9 +1360,12 @@ define PdfDocument
 
     ; The five objects of font `index` of the fonts given: a composite font
     ; whose codes are the glyph numbers, its descendant with the widths of
-    ; the glyphs used, the descriptor, the font file with only those glyphs,
-    ; and the map from the codes back to characters, which is what lets a
-    ; reader search and copy the text.
+    ; the glyphs used, the descriptor, the font file, and the map from the
+    ; codes back to characters, which is what lets a reader search and copy
+    ; the text. A font with TrueType outlines is embedded with only the
+    ; glyphs used; one with PostScript outlines whole, as an OpenType file,
+    ; whose glyph numbers a reader takes for the codes as they are (a
+    ; CIDFontType0 of a CFF table without CIDs).
     procedure write_font(mutable this, index: size_t)
     {
         let r index * PTT_SIZE
@@ -1361,7 +1373,15 @@ define PdfDocument
         let font PDF_FONT_COUNT + (index as int)
         let object font_state[state + 2] as size_t
         let units font_records[r + PTT_UNITS]
-        PdfTrueType.subset(font_data.as_slice(), &font_records, r, &glyphs_used, font_state[state] as size_t, &scratch)
+        let postscript PdfTrueType.is_postscript(&font_records, r)
+        scratch.clear()
+        if postscript
+        {
+            let from font_records[r + PTT_FILE] as size_t
+            scratch.add(font_data.as_slice().subslice(from, from + (font_records[r + PTT_FILE_LENGTH] as size_t)))
+        }
+        else
+            PdfTrueType.subset(font_data.as_slice(), &font_records, r, &glyphs_used, font_state[state] as size_t, &scratch)
 
         this.begin_object(object)
         this.put(out, "<< /Type /Font /Subtype /Type0 /BaseFont /")
@@ -1373,11 +1393,17 @@ define PdfDocument
         this.put(out, " 0 R >>\nendobj\n")
 
         this.begin_object(object + 1)
-        this.put(out, "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /")
+        if postscript
+            this.put(out, "<< /Type /Font /Subtype /CIDFontType0 /BaseFont /")
+        else
+            this.put(out, "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /")
         this.put_font_name(index)
         this.put(out, " /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ")
         this.put_int(out, (object + 2) as int)
-        this.put(out, " 0 R /CIDToGIDMap /Identity /DW 1000 /W [")
+        if postscript
+            this.put(out, " 0 R /DW 1000 /W [")
+        else
+            this.put(out, " 0 R /CIDToGIDMap /Identity /DW 1000 /W [")
         var i: size_t 0
         while i < glyph_characters.get_length()
         {
@@ -1418,15 +1444,23 @@ define PdfDocument
         this.put_int(out, font_records[r + PTT_DESCENDER] * 1000 / units)
         this.put(out, " /CapHeight ")
         this.put_int(out, font_records[r + PTT_ASCENDER] * 1000 / units)
-        this.put(out, " /StemV 80 /FontFile2 ")
+        if postscript
+            this.put(out, " /StemV 80 /FontFile3 ")
+        else
+            this.put(out, " /StemV 80 /FontFile2 ")
         this.put_int(out, (object + 3) as int)
         this.put(out, " 0 R >>\nendobj\n")
 
         this.begin_object(object + 3)
         this.put(out, "<< /Length ")
         this.put_int(out, scratch.get_length() as int)
-        this.put(out, " /Length1 ")
-        this.put_int(out, scratch.get_length() as int)
+        if postscript
+            this.put(out, " /Subtype /OpenType")
+        else
+        {
+            this.put(out, " /Length1 ")
+            this.put_int(out, scratch.get_length() as int)
+        }
         this.put(out, " >>\nstream\n")
         out.add(scratch.as_slice())
         this.put(out, "\nendstream\nendobj\n")
@@ -1484,9 +1518,15 @@ define PdfDocument
     }
 
     ; The name of a font given: six letters that say which of the fonts it
-    ; is and that it is a subset, then its PostScript name.
+    ; is and that it is a subset, then its PostScript name; a font embedded
+    ; whole is no subset and has its name alone.
     procedure put_font_name(mutable this, index: size_t)
     {
+        if PdfTrueType.is_postscript(&font_records, index * PTT_SIZE)
+        {
+            this.put_font_base_name(index)
+            return
+        }
         var n index
         var k 0
         while k < 6
@@ -1496,6 +1536,12 @@ define PdfDocument
             k := k + 1
         }
         out.add(0x2B)
+        this.put_font_base_name(index)
+    }
+
+    ; The PostScript name of a font given.
+    procedure put_font_base_name(mutable this, index: size_t)
+    {
         let r index * PTT_SIZE
         let at font_records[r + PTT_NAME] as size_t
         let length font_records[r + PTT_NAME + 1] as size_t

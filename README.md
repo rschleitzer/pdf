@@ -10,8 +10,8 @@ It is small on purpose. Text is UTF-8, set in one of two kinds of font:
   Courier, each upright and italic, medium and bold. Nothing is embedded;
   they have the characters of Windows code page 1252 and print `?` for any
   other;
-- TrueType fonts the document is given. Such a font is embedded with the
-  glyphs the document uses, and the text may be any Unicode the font has.
+- TrueType and OpenType fonts the document is given. Such a font is
+  embedded, and the text may be any Unicode the font has.
   `PdfFontFiles` finds the file of a family and style among the fonts of a
   directory.
 
@@ -60,7 +60,7 @@ doc.text(serif, 12000, 72000, 140000, "Ελληνικά, Кириллица, 中
 |---|---|
 | `PdfFont.select` | a standard font by family name, weight and posture |
 | `PdfFontFiles.scan`, `find` | the font files of a directory; the file of a family and style |
-| `add_font`, `text_width`, `has_character` | take a TrueType file's bytes; measure text in a font; ask whether it has a character |
+| `add_font`, `text_width`, `has_character` | take a TrueType or OpenType file's bytes; measure text in a font; ask whether it has a character |
 | `begin_page`, `end_page` | a page of a width and height |
 | `set_color`, `text`, `line`, `fill_rectangle` | marks on the open page |
 | `add_jpeg`, `add_png`, `image` | take an image file's bytes, place the image |
@@ -68,13 +68,14 @@ doc.text(serif, 12000, 72000, 140000, "Ελληνικά, Кириллица, 中
 | `clear` | forget the pages and keep the fonts, to set the pages again |
 | `finish`, `write` | the bytes of the file; the file |
 
-The file is PDF 1.4 and carries no date and no identifier: the same calls
-write the same bytes.
+The file is PDF 1.4, or 1.6 when it embeds an OpenType font with PostScript
+outlines, and carries no date and no identifier: the same calls write the
+same bytes.
 
-A font must have TrueType outlines; one with PostScript outlines (`OTTO`)
-is refused, and of a collection (`.ttc`) the first font is taken. The file
-embedded holds the outlines of the glyphs used and keeps every glyph's
-number. There is no shaping: a character is its glyph, placed left to right.
+A font with TrueType outlines is embedded with the outlines of the glyphs
+used only, keeping every glyph's number; of a collection (`.ttc`) the first
+font is taken. A font with PostScript outlines (`OTTO`, a CFF table) is
+embedded whole, as the OpenType file it is. There is no shaping: a character is its glyph, placed left to right.
 
 A JPEG and a PNG without alpha channel go into the file as they are. A PNG
 with an alpha channel is decoded, and its transparency becomes a soft mask;
