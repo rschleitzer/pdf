@@ -2,7 +2,7 @@
 
 A package for [Scaly](https://scaly.io) that writes PDF files: a document of
 pages carrying text, rules, filled rectangles and images, with named
-destinations and page labels.
+destinations, links and page labels.
 
 It is small on purpose. Text is UTF-8, set in one of two kinds of font:
 
@@ -65,6 +65,7 @@ doc.text(serif, 12000, 72000, 140000, "Ελληνικά, Кириллица, 中
 | `set_color`, `text`, `line`, `fill_rectangle` | marks on the open page |
 | `add_jpeg`, `add_png`, `image` | take an image file's bytes, place the image |
 | `add_destination`, `add_page_label` | a named place; how a reader numbers the pages |
+| `add_link`, `add_goto` | a rectangle of the open page that opens a URI; that goes to a named place |
 | `clear` | forget the pages and keep the fonts, to set the pages again |
 | `finish`, `write` | the bytes of the file; the file |
 

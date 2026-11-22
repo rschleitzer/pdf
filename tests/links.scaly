@@ -1,12 +1,14 @@
 ; Links: a rectangle on a page that opens a URI, an annotation of its own.
 ; Two pages, a link on each, the second's URI with parentheses, which go
-; escaped into the string.
+; escaped into the string; and on the first page a link that goes to a
+; destination named on the second, before that is set.
 ;   pages    the number of pages
 ;   links    how many link annotations the file has
 ;   escaped  whether the second URI stands escaped in it
+;   goto     whether the third goes to the destination by its name
 ;   bytes    the length of the file and the sum of its bytes: the same calls
 ;            write the same file
-; Expected: pages 2 links 2 escaped true bytes 1393 29939
+; Expected: pages 2 links 3 escaped true goto true bytes 1609 44149
 
 package scaly 0.2.0
 package pdf 0.2.0
@@ -38,10 +40,12 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
     doc.begin_page(300000, 200000)
     doc.text(font, 12000, 72000, 100000, "scaly.io")
     doc.add_link(72000, 88000, 50000, 14000, "https://scaly.io/")
+    doc.add_goto(72000, 120000, 50000, 14000, "second")
     doc.end_page()
     doc.begin_page(300000, 200000)
     doc.text(font, 12000, 72000, 100000, "a (b)")
     doc.add_link(72000, 88000, 30000, 14000, "https://example.org/a(b)")
+    doc.add_destination("second", 80000)
     doc.end_page()
     let bytes doc.finish()
     var sum 0
@@ -53,7 +57,8 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
     }
     let links count(bytes, "/Subtype /Link")
     let escaped count(bytes, "/URI (https://example.org/a\\(b\\))") = 1
-    print "pages `doc.page_count()` links `links` escaped `escaped` bytes `bytes.length` `sum`\n"
+    let goto count(bytes, "/Dest /second >>") = 1
+    print "pages `doc.page_count()` links `links` escaped `escaped` goto `goto` bytes `bytes.length` `sum`\n"
     ; given a name, the file is kept to be looked at
     if argc > 1
         doc.write(String(*(argv + 1)))

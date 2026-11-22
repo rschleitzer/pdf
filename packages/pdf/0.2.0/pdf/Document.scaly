@@ -26,7 +26,7 @@ use pdf.Objects.PdfObjects
 define PDF_IMAGE_REC: size_t 11
 define PDF_DEST_REC: size_t 4
 define PDF_LABEL_REC: size_t 3
-define PDF_LINK_REC: size_t 7
+define PDF_LINK_REC: size_t 8
 
 ; what an image's data is
 define PDF_IMAGE_JPEG: int 0
@@ -553,6 +553,16 @@ define PdfDocument
     ; page) of width by height, which opens the URI where it is clicked. It
     ; is an annotation and draws nothing.
     procedure add_link(mutable this, x: int, y: int, width: int, height: int, uri: Slice[u8])
+        this.add_link_of(0, x, y, width, height, uri)
+
+    ; A link on the open page, as add_link, which goes to the named
+    ; destination `name` of the document (add_destination) where it is
+    ; clicked -- on whatever page that is set.
+    procedure add_goto(mutable this, x: int, y: int, width: int, height: int, name: Slice[u8])
+        this.add_link_of(1, x, y, width, height, name)
+
+    ; kind 0: the URI; 1: the destination
+    procedure add_link_of(mutable this, kind: int, x: int, y: int, width: int, height: int, target: Slice[u8])
     {
         links.add(this.page_count() - 1)
         links.add(x)
@@ -560,8 +570,9 @@ define PdfDocument
         links.add(width)
         links.add(height)
         links.add(link_uris.get_length() as int)
-        links.add(uri.length as int)
-        link_uris.add(uri)
+        links.add(target.length as int)
+        links.add(kind)
+        link_uris.add(target)
     }
 
     ; The page (from 0) a destination lies on, -1 when nothing has that name.
@@ -1289,7 +1300,8 @@ define PdfDocument
             p := p + 1
         }
 
-        ; the links: a rectangle that opens its URI, without a border
+        ; the links: a rectangle that opens its URI or goes to its
+        ; destination, without a border
         var k: size_t 0
         while k < links.get_length()
         {
@@ -1304,10 +1316,20 @@ define PdfDocument
             this.put_length(out, links[k + 1] + links[k + 3])
             out.add(0x20)
             this.put_length(out, height - links[k + 2])
-            this.put(out, "] /Border [0 0 0] /A << /S /URI /URI ")
             let at links[k + 5] as size_t
-            this.put_string(out, link_uris.as_slice().subslice(at, at + (links[k + 6] as size_t)))
-            this.put(out, " >> >>\nendobj\n")
+            let target link_uris.as_slice().subslice(at, at + (links[k + 6] as size_t))
+            if links[k + 7] = 1
+            {
+                this.put(out, "] /Border [0 0 0] /Dest /")
+                this.put_name(out, target)
+                this.put(out, " >>\nendobj\n")
+            }
+            else
+            {
+                this.put(out, "] /Border [0 0 0] /A << /S /URI /URI ")
+                this.put_string(out, target)
+                this.put(out, " >> >>\nendobj\n")
+            }
             k := k + PDF_LINK_REC
         }
 
