@@ -358,6 +358,25 @@ define PdfDocument
     }
 
     ; True when the font has a glyph for the character.
+    ; Whether a font given has a MATH table: it is made for formulas.
+    function has_math(this, font: int) returns bool
+    {
+        if font < PDF_FONT_COUNT
+            return false
+        let r ((font - PDF_FONT_COUNT) as size_t) * PTT_SIZE
+        font_records[r + PTT_MATH] <> 0
+    }
+
+    ; A constant of a font's MATH table in the font's units
+    ; (PdfTrueType.math_value); 0 for a font without one.
+    function math_value(this, font: int, k: int) returns int
+    {
+        if font < PDF_FONT_COUNT
+            return 0
+        let r ((font - PDF_FONT_COUNT) as size_t) * PTT_SIZE
+        PdfTrueType.math_value(font_data.as_slice(), &font_records, r, k)
+    }
+
     function has_character(this, font: int, ch: u32) returns bool
     {
         if font < PDF_FONT_COUNT

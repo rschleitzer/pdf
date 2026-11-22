@@ -17,7 +17,7 @@
 ; It holds the tables a PDF reader needs of an embedded font and no others.
 
 ; the record of a font: the offsets are into the caller's buffer
-define PTT_SIZE: size_t 40
+define PTT_SIZE: size_t 42
 define PTT_UNITS: size_t 0
 define PTT_GLYPHS: size_t 1
 define PTT_METRICS: size_t 2
@@ -57,6 +57,8 @@ define PTT_CAP_HEIGHT: size_t 37
 ; long it is (what an OpenType font with PostScript outlines embeds)
 define PTT_FILE: size_t 38
 define PTT_FILE_LENGTH: size_t 39
+; the MATH table of a font made for formulas: where it is and how long (0: none)
+define PTT_MATH: size_t 40
 
 define PdfTrueType (unused: int)
 {
@@ -228,6 +230,7 @@ define PdfTrueType (unused: int)
         records.add(cap)
         records.add(file as int)
         records.add((data.length - file) as int)
+        PdfTrueType.add_table(data, file, PdfTrueType.entry(data, font, "MATH"), records)
         true
     }
 
@@ -378,6 +381,27 @@ define PdfTrueType (unused: int)
         if g >= metrics
             g := metrics - 1
         PdfTrueType.u16(data, (records[r + PTT_HMTX] as size_t) + (g as size_t) * 4)
+    }
+
+    ; A value of the constants of a font's MATH table, in the font's units:
+    ; k from 0 on is the k-th of its values (MathLeading, AxisHeight, ...,
+    ; RadicalKernAfterDegree, as the OpenType specification lists them); -2
+    ; and -1 are the percents the script and the script-script sizes are
+    ; scaled down by, 51 the degree's raise of a radical in percent. 0 where
+    ; the font has no MATH table.
+    function math_value(data: Slice[u8], records: ref[Array[int]], r: size_t, k: int) returns int
+    {
+        let math records[r + PTT_MATH] as size_t
+        if math = 0
+            return 0
+        let constants math + (PdfTrueType.u16(data, math + 4) as size_t)
+        if k < 0
+            return PdfTrueType.i16(data, constants + ((k + 2) as size_t) * 2)
+        if k > 51
+            return 0
+        if k = 51
+            return PdfTrueType.i16(data, constants + 8 + 51 * 4)
+        PdfTrueType.i16(data, constants + 8 + (k as size_t) * 4)
     }
 
     ; Whether the font's outlines are PostScript's: it has no glyph table.

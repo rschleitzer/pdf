@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """tinyfont.py -- write the fonts the tests embed: the two TrueType fonts
 tests/data/tiny.ttf and tests/data/tiny-bold.ttf, and an OpenType font with
-PostScript outlines, tests/data/tiny-ps.otf (family Tiny PS).
+PostScript outlines, tests/data/tiny-ps.otf (family Tiny PS), which is also
+made for formulas: its MATH table holds constants only, the k-th value
+k * 10, the scale-downs 70 and 50 percent, the degree's raise 60 percent.
 
 They are fonts only in form: every character is a rectangle, as wide and as
 high as its code makes it, and e-acute is composed of the e and the full
@@ -188,7 +190,12 @@ def build(family, style_name, mac_style, weight, beyond, postscript=False):
 
     if postscript:
         post = struct.pack(">IIhhI", 0x00030000, 0, -100, 50, 0) + b"\0" * 16
-        outlines_table = [(b"CFF ", cff(family.replace(" ", "") + "-" + style_name, outlines))]
+        constants = struct.pack(">hhHH", 70, 50, 1300, 1300)
+        constants += b"".join(struct.pack(">hH", k * 10, 0) for k in range(51))
+        constants += struct.pack(">h", 60)
+        math = struct.pack(">IHHH", 0x00010000, 10, 0, 0) + constants
+        outlines_table = [(b"CFF ", cff(family.replace(" ", "") + "-" + style_name, outlines)),
+                          (b"MATH", math)]
     else:
         outlines_table = [(b"glyf", glyf), (b"loca", loca_table)]
     tables = sorted([(b"cmap", cmap), (b"head", head), (b"hhea", hhea),
