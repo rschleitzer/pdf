@@ -2,7 +2,8 @@
 """tinyfont.py -- write the fonts the tests embed: the two TrueType fonts
 tests/data/tiny.ttf and tests/data/tiny-bold.ttf, and an OpenType font with
 PostScript outlines, tests/data/tiny-ps.otf (family Tiny PS), which is also
-made for formulas: its MATH table holds constants only, the k-th value
+made for formulas: it has plus, equals and the minus sign, and its MATH
+table holds constants only, the k-th value
 k * 10, the scale-downs 70 and 50 percent, the degree's raise 60 percent.
 
 They are fonts only in form: every character is a rectangle, as wide and as
@@ -23,6 +24,8 @@ DATA = os.path.join(os.path.dirname(HERE), "tests", "data")
 LATIN = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,-:()"
 OTHER = [0x00E9, 0x03A9, 0x0416, 0x20AC, 0x4E2D]
 BEYOND = [0x1F600]
+# what a formula needs beyond the letters: plus, equals and the minus sign
+FORMULA = [0x2B, 0x3D, 0x2212]
 
 
 def rectangle(x0, y0, x1, y1):
@@ -102,7 +105,7 @@ def table_sum(data):
 
 
 def build(family, style_name, mac_style, weight, beyond, postscript=False):
-    codes = [ord(c) for c in LATIN] + OTHER + (BEYOND if beyond else [])
+    codes = [ord(c) for c in LATIN] + OTHER + (FORMULA if postscript else []) + (BEYOND if beyond else [])
     glyph_of = {0x20: 1}
     glyphs = [rectangle(50, 0, 450, 700), b""]
     outlines = [outline(500, [(50, 0, 450, 700)]), outline(250, [])]

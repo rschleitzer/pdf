@@ -11,7 +11,7 @@
 ;   math     whether it is made for formulas, and of its MATH table the
 ;            axis height, the script size's percent and the degree's raise
 ;   bytes    the length of the file
-; Expected: found 1 number 12 widths 9940 4440 4370 has 1 0 math 1 10 70 60 file 1.6 1 1 1 1 bytes 5374
+; Expected: found 1 number 12 widths 9940 4440 4370 has 1 0 math 1 10 70 60 file 1.6 1 1 1 1 bytes 5494
 
 package scaly 0.2.0
 package pdf 0.2.0
