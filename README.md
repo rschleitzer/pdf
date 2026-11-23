@@ -15,7 +15,9 @@ It is small on purpose. Text is UTF-8, set in one of two kinds of font:
   `PdfFontFiles` finds the file of a family and style among the fonts of a
   directory.
 
-Either way a program can measure a run before it places it. Images are JPEG
+Either way a program can measure a run before it places it. A font given
+kerns its pairs, as its GPOS table's feature `kern` says, or else its
+`kern` table, in what it measures and in what it sets. Images are JPEG
 and PNG. The package needs no library.
 
 It places marks where it is told to; it does not break lines or pages. The

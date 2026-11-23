@@ -5,6 +5,10 @@ PostScript outlines, tests/data/tiny-ps.otf (family Tiny PS), which is also
 made for formulas: it has plus, equals and the minus sign, and its MATH
 table holds constants only, the k-th value
 k * 10, the scale-downs 70 and 50 percent, the degree's raise 60 percent.
+And tests/data/tiny-kern.ttf (family Tiny Kern), the regular one with a
+GPOS table that kerns (see `gpos`) and a `kern` table beside it that must
+not count, and tests/data/tiny-kern-old.ttf (family Tiny Kern Old) with a
+`kern` table alone (see `old_kern`).
 
 They are fonts only in form: every character is a rectangle, as wide and as
 high as its code makes it, and e-acute is composed of the e and the full
@@ -99,12 +103,125 @@ def cff(name, outlines):
     return bytes([1, 0, 4, 4]) + names + index([top]) + strings + subrs + charstrings + private
 
 
+def gpos(glyph_of):
+    """A GPOS table. Its feature `kern` of the script `latn` kerns A V -80,
+    T o -60 and V A -70 by pairs (a subtable of format 1, its values with
+    a placement before the advance), and L before T or Y -50 by classes (of
+    format 2, behind an extension). The feature `kern` of the script DFLT
+    alone and the feature `mark` kern A V too, -999 and -555: a reader that
+    takes them is wrong."""
+    g = lambda c: glyph_of[ord(c)]
+
+    def coverage(glyphs):
+        return struct.pack(">HH", 1, len(glyphs)) + b"".join(struct.pack(">H", x) for x in glyphs)
+
+    def pairs(table, value_format):
+        # format 1: the first glyphs, each with its second glyphs and values
+        firsts = sorted(table)
+        size = 2 + (4 if value_format == 5 else 2)
+        cov = coverage(firsts)
+        head_length = 10 + 2 * len(firsts)
+        sets, offsets = b"", []
+        for first in firsts:
+            offsets.append(head_length + len(cov) + len(sets))
+            seconds = sorted(table[first].items())
+            sets += struct.pack(">H", len(seconds))
+            for second, value in seconds:
+                sets += struct.pack(">H", second)
+                sets += struct.pack(">hh", 0, value) if value_format == 5 else struct.pack(">h", value)
+        out = struct.pack(">HHHHH", 1, head_length, value_format, 0, len(firsts))
+        out += b"".join(struct.pack(">H", o) for o in offsets)
+        assert len(out) == head_length
+        return out + cov + sets
+
+    def classes(first, seconds, value):
+        # format 2: the first glyph alone in class 1, the second glyphs in class 1
+        cov = struct.pack(">HHHHH", 2, 1, first, first, 0)
+        class1 = struct.pack(">HHHH", 1, first, 1, 1)
+        ranges = sorted(seconds)
+        class2 = struct.pack(">HH", 2, len(ranges)) + b"".join(struct.pack(">HHH", x, x, 1) for x in ranges)
+        records = struct.pack(">hhhh", 0, 0, 0, value)
+        head_length = 16 + len(records)
+        out = struct.pack(">HHHHHHHH", 2, head_length, 4, 0, head_length + len(cov),
+                          head_length + len(cov) + len(class1), 2, 2)
+        return out + records + cov + class1 + class2
+
+    def lookup(kind, subtables):
+        out = struct.pack(">HHH", kind, 0, len(subtables))
+        at = 6 + 2 * len(subtables)
+        body = b""
+        for sub in subtables:
+            out += struct.pack(">H", at + len(body))
+            body += sub
+        return out + body
+
+    def extension(kind, sub):
+        return struct.pack(">HHI", 1, kind, 8) + sub
+
+    lookups = [
+        lookup(2, [pairs({g("A"): {g("V"): -80}, g("T"): {g("o"): -60}, g("V"): {g("A"): -70}}, 5)]),
+        lookup(9, [extension(2, classes(g("L"), [g("T"), g("Y")], -50))]),
+        lookup(2, [pairs({g("A"): {g("V"): -999}}, 4)]),
+        lookup(2, [pairs({g("A"): {g("V"): -555}}, 4)]),
+    ]
+    lookup_list = struct.pack(">H", len(lookups))
+    at = 2 + 2 * len(lookups)
+    body = b""
+    for item in lookups:
+        lookup_list += struct.pack(">H", at + len(body))
+        body += item
+    lookup_list += body
+
+    features = [(b"kern", [2]), (b"kern", [0, 1]), (b"mark", [3])]
+    feature_list = struct.pack(">H", len(features))
+    at = 2 + 6 * len(features)
+    body = b""
+    for tag, indices in features:
+        feature_list += struct.pack(">4sH", tag, at + len(body))
+        body += struct.pack(">HH", 0, len(indices)) + b"".join(struct.pack(">H", i) for i in indices)
+    feature_list += body
+
+    def script(feature_indices):
+        langsys = struct.pack(">HHH", 0, 0xFFFF, len(feature_indices))
+        langsys += b"".join(struct.pack(">H", i) for i in feature_indices)
+        return struct.pack(">HH", 4, 0) + langsys
+
+    scripts = [(b"DFLT", script([0])), (b"latn", script([2, 1]))]
+    script_list = struct.pack(">H", len(scripts))
+    at = 2 + 6 * len(scripts)
+    body = b""
+    for tag, table in scripts:
+        script_list += struct.pack(">4sH", tag, at + len(body))
+        body += table
+    script_list += body
+
+    start = 10
+    return (struct.pack(">IHHH", 0x00010000, start, start + len(script_list),
+                        start + len(script_list) + len(feature_list))
+            + script_list + feature_list + lookup_list)
+
+
+def old_kern(subtables):
+    """A `kern` table of version 0: subtables of format 0, each its coverage
+    and its pairs (first character, second character, value)."""
+    out = struct.pack(">HH", 0, len(subtables))
+    for coverage, pairs in subtables:
+        pairs = sorted(pairs)
+        power = 1
+        while power * 2 <= len(pairs):
+            power *= 2
+        body = struct.pack(">HHHH", len(pairs), power * 6, power.bit_length() - 1, len(pairs) * 6 - power * 6)
+        body += b"".join(struct.pack(">HHh", a, b, v) for a, b, v in pairs)
+        out += struct.pack(">HHH", 0, 6 + len(body), coverage) + body
+    return out
+
+
 def table_sum(data):
     data += b"\0" * (-len(data) % 4)
     return sum(struct.unpack(">%dI" % (len(data) // 4), data)) & 0xFFFFFFFF
 
 
-def build(family, style_name, mac_style, weight, beyond, postscript=False):
+def build(family, style_name, mac_style, weight, beyond, postscript=False, kern=False, old=False):
     codes = [ord(c) for c in LATIN] + OTHER + (FORMULA if postscript else []) + (BEYOND if beyond else [])
     glyph_of = {0x20: 1}
     glyphs = [rectangle(50, 0, 450, 700), b""]
@@ -201,6 +318,17 @@ def build(family, style_name, mac_style, weight, beyond, postscript=False):
                           (b"MATH", math)]
     else:
         outlines_table = [(b"glyf", glyf), (b"loca", loca_table)]
+    g = lambda c: glyph_of[ord(c)]
+    if kern:
+        outlines_table.append((b"GPOS", gpos(glyph_of)))
+        # beside the GPOS table's kerning, this must not count
+        outlines_table.append((b"kern", old_kern([(1, [(g("A"), g("V"), -333)])])))
+    if old:
+        # A V -40, T o -30 and -5 more in a second subtable; a subtable
+        # across the line (coverage 5) does not count
+        outlines_table.append((b"kern", old_kern([(1, [(g("A"), g("V"), -40), (g("T"), g("o"), -30)]),
+                                                  (5, [(g("A"), g("V"), -999)]),
+                                                  (1, [(g("T"), g("o"), -5)])])))
     tables = sorted([(b"cmap", cmap), (b"head", head), (b"hhea", hhea),
                      (b"hmtx", hmtx), (b"maxp", maxp),
                      (b"name", name), (b"post", post)] + outlines_table)
@@ -231,6 +359,10 @@ def main():
         f.write(build("Tiny", "Bold", 1, 120, False))
     with open(os.path.join(DATA, "tiny-ps.otf"), "wb") as f:
         f.write(build("Tiny PS", "Regular", 0, 0, True, True))
+    with open(os.path.join(DATA, "tiny-kern.ttf"), "wb") as f:
+        f.write(build("Tiny Kern", "Regular", 0, 0, True, kern=True))
+    with open(os.path.join(DATA, "tiny-kern-old.ttf"), "wb") as f:
+        f.write(build("Tiny Kern Old", "Regular", 0, 0, True, old=True))
 
 
 if __name__ == "__main__":

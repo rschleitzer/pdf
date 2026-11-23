@@ -17,7 +17,7 @@
 ; It holds the tables a PDF reader needs of an embedded font and no others.
 
 ; the record of a font: the offsets are into the caller's buffer
-define PTT_SIZE: size_t 42
+define PTT_SIZE: size_t 44
 define PTT_UNITS: size_t 0
 define PTT_GLYPHS: size_t 1
 define PTT_METRICS: size_t 2
@@ -59,6 +59,14 @@ define PTT_FILE: size_t 38
 define PTT_FILE_LENGTH: size_t 39
 ; the MATH table of a font made for formulas: where it is and how long (0: none)
 define PTT_MATH: size_t 40
+; the kerning (0: none): of the GPOS table, where the feature `kern` the
+; font is set with lists its lookups, and where the table's list of lookups
+; is; of a font whose GPOS has no such feature, where its `kern` table is,
+; and 0
+define PTT_KERN: size_t 42
+define PTT_LOOKUPS: size_t 43
+; what a pair kerning subtable answers for a pair it does not hold
+define PTT_NO_PAIR: int 0 - 1000000
 
 define PdfTrueType (unused: int)
 {
@@ -231,7 +239,338 @@ define PdfTrueType (unused: int)
         records.add(file as int)
         records.add((data.length - file) as int)
         PdfTrueType.add_table(data, file, PdfTrueType.entry(data, font, "MATH"), records)
+        PdfTrueType.add_kerning(data, file, PdfTrueType.entry(data, font, "GPOS"), PdfTrueType.entry(data, font, "kern"), records)
         true
+    }
+
+    ; Whether the four bytes at `at` are the tag.
+    function is_tag(data: Slice[u8], at: size_t, tag: Slice[u8]) returns bool
+    {
+        if at + 4 > data.length
+            return false
+        data[at] = tag[0] and data[at + 1] = tag[1] and data[at + 2] = tag[2] and data[at + 3] = tag[3]
+    }
+
+    ; The kerning of a font: of the GPOS table the first directory entry
+    ; names, its feature `kern` and its list of lookups. The feature is the
+    ; one the default language of the script `latn` names, else of `DFLT`,
+    ; else the first of the list. Where there is none, the `kern` table the
+    ; second entry names, and 0; two zeros where there is neither.
+    procedure add_kerning(data: Slice[u8], file: size_t, entry: size_t, old: size_t, mutable records: ref[Array[int]])
+    {
+        var feature: size_t 0
+        var lookups: size_t 0
+        if entry <> 0
+        {
+            let gpos file + (PdfTrueType.u32(data, entry + 8) as size_t)
+            let scripts gpos + (PdfTrueType.u16(data, gpos + 4) as size_t)
+            let features gpos + (PdfTrueType.u16(data, gpos + 6) as size_t)
+            lookups := gpos + (PdfTrueType.u16(data, gpos + 8) as size_t)
+            let feature_count PdfTrueType.u16(data, features) as size_t
+            ; the default language of the script taken
+            var language: size_t 0
+            var rank 0
+            let script_count PdfTrueType.u16(data, scripts) as size_t
+            var i: size_t 0
+            while i < script_count
+            {
+                let rec scripts + 2 + i * 6
+                var r 0
+                if PdfTrueType.is_tag(data, rec, "latn")
+                    r := 2
+                else if PdfTrueType.is_tag(data, rec, "DFLT")
+                    r := 1
+                let script scripts + (PdfTrueType.u16(data, rec + 4) as size_t)
+                let default_at PdfTrueType.u16(data, script) as size_t
+                if r > rank and default_at <> 0
+                {
+                    rank := r
+                    language := script + default_at
+                }
+                i := i + 1
+            }
+            if language <> 0
+            {
+                let count PdfTrueType.u16(data, language + 4) as size_t
+                var k: size_t 0
+                while k < count and feature = 0
+                {
+                    let index PdfTrueType.u16(data, language + 6 + k * 2) as size_t
+                    let rec features + 2 + index * 6
+                    if index < feature_count and PdfTrueType.is_tag(data, rec, "kern")
+                        feature := features + (PdfTrueType.u16(data, rec + 4) as size_t)
+                    k := k + 1
+                }
+            }
+            var k: size_t 0
+            while k < feature_count and feature = 0
+            {
+                let rec features + 2 + k * 6
+                if PdfTrueType.is_tag(data, rec, "kern")
+                    feature := features + (PdfTrueType.u16(data, rec + 4) as size_t)
+                k := k + 1
+            }
+        }
+        if feature <> 0 and feature + 4 <= data.length
+        {
+            records.add(feature as int)
+            records.add(lookups as int)
+            return
+        }
+        ; the `kern` table of version 0 (Apple's of version 1 is not read)
+        var table: size_t 0
+        if old <> 0
+        {
+            table := file + (PdfTrueType.u32(data, old + 8) as size_t)
+            if PdfTrueType.u16(data, table) <> 0
+                table := 0
+        }
+        records.add(table as int)
+        records.add(0)
+    }
+
+    ; The kerning of a pair in a `kern` table: the sum of its horizontal
+    ; subtables of format 0 that kern along the line and give a kerning, not
+    ; a minimum; one that overrides puts its value in place of the sum.
+    function old_kern(data: Slice[u8], table: size_t, first: int, second: int) returns int
+    {
+        let count PdfTrueType.u16(data, table + 2) as size_t
+        let key first * 65536 + second
+        var sum 0
+        var sub table + 4
+        var i: size_t 0
+        while i < count
+        {
+            let length PdfTrueType.u16(data, sub + 2) as size_t
+            let coverage PdfTrueType.u16(data, sub + 4)
+            ; format 0 in the high byte; horizontal, no minimum, not across
+            if (coverage >> 8) = 0 and (coverage & 7) = 1
+            {
+                var low: size_t 0
+                var high PdfTrueType.u16(data, sub + 6) as size_t
+                while low < high
+                {
+                    let middle (low + high) / 2
+                    let rec sub + 14 + middle * 6
+                    let at PdfTrueType.u16(data, rec) * 65536 + PdfTrueType.u16(data, rec + 2)
+                    if at = key
+                    {
+                        if (coverage & 8) <> 0
+                            sum := 0
+                        sum := sum + PdfTrueType.i16(data, rec + 4)
+                        break
+                    }
+                    if at < key
+                        low := middle + 1
+                    else
+                        high := middle
+                }
+            }
+            if length = 0
+                break
+            sub := sub + length
+            i := i + 1
+        }
+        sum
+    }
+
+    ; The kerning of a pair of glyphs in the font whose record begins at
+    ; `r`, in the font's units: what the second moves on by beyond the
+    ; first's advance (negative: closer). The lookups of the feature `kern`
+    ; that position pairs, each with its first subtable that holds the pair;
+    ; else the `kern` table.
+    function kern(data: Slice[u8], records: ref[Array[int]], r: size_t, first: int, second: int) returns int
+    {
+        let feature records[r + PTT_KERN] as size_t
+        if feature = 0
+            return 0
+        let lookups records[r + PTT_LOOKUPS] as size_t
+        if lookups = 0
+            return PdfTrueType.old_kern(data, feature, first, second)
+        let lookup_count PdfTrueType.u16(data, lookups)
+        let count PdfTrueType.u16(data, feature + 2) as size_t
+        var sum 0
+        var k: size_t 0
+        while k < count
+        {
+            let index PdfTrueType.u16(data, feature + 4 + k * 2)
+            if index < lookup_count
+            {
+                let lookup lookups + (PdfTrueType.u16(data, lookups + 2 + (index as size_t) * 2) as size_t)
+                sum := sum + PdfTrueType.pair_lookup(data, lookup, first, second)
+            }
+            k := k + 1
+        }
+        sum
+    }
+
+    ; What one lookup gives a pair: the first of its pair subtables (an
+    ; extension's too) that holds it, 0 where none does.
+    function pair_lookup(data: Slice[u8], lookup: size_t, first: int, second: int) returns int
+    {
+        let kind PdfTrueType.u16(data, lookup)
+        if kind <> 2 and kind <> 9
+            return 0
+        let count PdfTrueType.u16(data, lookup + 4) as size_t
+        var i: size_t 0
+        while i < count
+        {
+            var sub lookup + (PdfTrueType.u16(data, lookup + 6 + i * 2) as size_t)
+            var sub_kind kind
+            if kind = 9
+            {
+                sub_kind := PdfTrueType.u16(data, sub + 2)
+                sub := sub + (PdfTrueType.u32(data, sub + 4) as size_t)
+            }
+            if sub_kind = 2
+            {
+                let v PdfTrueType.pair_value(data, sub, first, second)
+                if v <> PTT_NO_PAIR
+                    return v
+            }
+            i := i + 1
+        }
+        0
+    }
+
+    ; The length of a value record of a format: two bytes for each of the
+    ; eight things it may hold.
+    function value_size(format: int) returns size_t
+    {
+        var n: size_t 0
+        var bit 1
+        while bit < 256
+        {
+            if (format & bit) <> 0
+                n := n + 2
+            bit := bit << 1
+        }
+        n
+    }
+
+    ; The horizontal advance a pair subtable gives the first glyph of a pair,
+    ; PTT_NO_PAIR when it does not hold the pair. Format 1 lists the second
+    ; glyphs of each first, format 2 gives classes of both.
+    function pair_value(data: Slice[u8], sub: size_t, first: int, second: int) returns int
+    {
+        let format PdfTrueType.u16(data, sub)
+        let covered PdfTrueType.coverage(data, sub + (PdfTrueType.u16(data, sub + 2) as size_t), first)
+        if covered < 0
+            return PTT_NO_PAIR
+        let format1 PdfTrueType.u16(data, sub + 4)
+        let size1 PdfTrueType.value_size(format1)
+        let size2 PdfTrueType.value_size(PdfTrueType.u16(data, sub + 6))
+        ; the advance comes after the two placements a record may hold
+        let has_advance (format1 & 4) <> 0
+        let advance_at PdfTrueType.value_size(format1 & 3)
+        if format = 1
+        {
+            if covered >= PdfTrueType.u16(data, sub + 8)
+                return PTT_NO_PAIR
+            let set sub + (PdfTrueType.u16(data, sub + 10 + (covered as size_t) * 2) as size_t)
+            let size 2 + size1 + size2
+            var low: size_t 0
+            var high PdfTrueType.u16(data, set) as size_t
+            while low < high
+            {
+                let middle (low + high) / 2
+                let rec set + 2 + middle * size
+                let glyph PdfTrueType.u16(data, rec)
+                if glyph = second
+                {
+                    if has_advance = false
+                        return 0
+                    return PdfTrueType.i16(data, rec + 2 + advance_at)
+                }
+                if glyph < second
+                    low := middle + 1
+                else
+                    high := middle
+            }
+            return PTT_NO_PAIR
+        }
+        if format = 2
+        {
+            let class1 PdfTrueType.class_of(data, sub + (PdfTrueType.u16(data, sub + 8) as size_t), first)
+            let class2 PdfTrueType.class_of(data, sub + (PdfTrueType.u16(data, sub + 10) as size_t), second)
+            let count1 PdfTrueType.u16(data, sub + 12)
+            let count2 PdfTrueType.u16(data, sub + 14)
+            if class1 >= count1 or class2 >= count2 or has_advance = false
+                return 0
+            let rec sub + 16 + ((class1 * count2 + class2) as size_t) * (size1 + size2)
+            return PdfTrueType.i16(data, rec + advance_at)
+        }
+        PTT_NO_PAIR
+    }
+
+    ; Where a glyph is in a coverage table, -1 where it is not.
+    function coverage(data: Slice[u8], at: size_t, glyph: int) returns int
+    {
+        let format PdfTrueType.u16(data, at)
+        var low: size_t 0
+        var high PdfTrueType.u16(data, at + 2) as size_t
+        if format = 1
+        {
+            while low < high
+            {
+                let middle (low + high) / 2
+                let g PdfTrueType.u16(data, at + 4 + middle * 2)
+                if g = glyph
+                    return middle as int
+                if g < glyph
+                    low := middle + 1
+                else
+                    high := middle
+            }
+            return 0 - 1
+        }
+        if format = 2
+        {
+            ; ranges of first glyph, last glyph, the first's coverage index
+            while low < high
+            {
+                let middle (low + high) / 2
+                let rec at + 4 + middle * 6
+                if glyph < PdfTrueType.u16(data, rec)
+                    high := middle
+                else if glyph > PdfTrueType.u16(data, rec + 2)
+                    low := middle + 1
+                else
+                    return PdfTrueType.u16(data, rec + 4) + glyph - PdfTrueType.u16(data, rec)
+            }
+        }
+        0 - 1
+    }
+
+    ; The class a class definition table gives a glyph, 0 where it gives none.
+    function class_of(data: Slice[u8], at: size_t, glyph: int) returns int
+    {
+        let format PdfTrueType.u16(data, at)
+        if format = 1
+        {
+            let start PdfTrueType.u16(data, at + 2)
+            if glyph < start or glyph - start >= PdfTrueType.u16(data, at + 4)
+                return 0
+            return PdfTrueType.u16(data, at + 6 + ((glyph - start) as size_t) * 2)
+        }
+        if format = 2
+        {
+            ; ranges of first glyph, last glyph, class
+            var low: size_t 0
+            var high PdfTrueType.u16(data, at + 2) as size_t
+            while low < high
+            {
+                let middle (low + high) / 2
+                let rec at + 4 + middle * 6
+                if glyph < PdfTrueType.u16(data, rec)
+                    high := middle
+                else if glyph > PdfTrueType.u16(data, rec + 2)
+                    low := middle + 1
+                else
+                    return PdfTrueType.u16(data, rec + 4)
+            }
+        }
+        0
     }
 
     ; The offset and the length of the table a directory entry names; two

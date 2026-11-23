@@ -1,0 +1,82 @@
+; Kerning: a font with a GPOS table moves the pairs its feature `kern` names
+; closer (tests/data/tiny-kern.ttf, see tools/tinyfont.py: A V -80, T o -60,
+; V A -70 by pairs, L before T or Y -50 by classes, behind an extension; the
+; feature `kern` of the script DFLT alone, the feature `mark` and the
+; `kern` table beside the GPOS table must not count). A font whose kerning
+; is in a `kern` table alone takes it from there (tiny-kern-old.ttf: A V
+; -40, T o -30 and -5). A font without either, and a standard font, kern
+; nothing.
+;   kern     what kern answers for A V, L Y, A L in the kerning font, for A V
+;            in the regular font and in a standard font, and for A V and T o
+;            in the font with the `kern` table
+;   widths   runs in the kerning font -- AVA, To, LTY, LA -- and AV in the
+;            regular font, at 10 points
+;   page     whether the run that kerns is an array of its glyphs with the
+;            kerning between them, how many runs are such arrays, and how
+;            many are plain strings
+; Expected: kern -80 -50 0 0 0 -40 -35 widths 11420 9550 12630 6170 9870 page 1 1 1 1 2
+
+package scaly 0.2.0
+package pdf 0.2.0
+
+use pdf.Font.PdfFont
+use pdf.FontFiles.PdfFontFiles
+use pdf.Document.PdfDocument
+
+function count(bytes: Slice[u8], text: Slice[u8]) returns int
+{
+    var n 0
+    var i: size_t 0
+    while i + text.length <= bytes.length
+    {
+        var j: size_t 0
+        while j < text.length and bytes[i + j] = text[j]
+            j := j + 1
+        if j = text.length
+            n := n + 1
+        i := i + 1
+    }
+    n
+}
+
+procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
+{
+    var files PdfFontFiles()
+    files.scan(String("tests/data"), 0)
+    var doc PdfDocument()
+    let kerning doc.add_font(File.read_to_string(files.find("Tiny Kern", false, false)).as_slice())
+    let regular doc.add_font(File.read_to_string(files.find("Tiny", false, false)).as_slice())
+    let times PdfFont.select("Times", false, false)
+    let old doc.add_font(File.read_to_string(files.find("Tiny Kern Old", false, false)).as_slice())
+
+    let k1 doc.kern(kerning, 0x41, 0x56)
+    let k2 doc.kern(kerning, 0x4C, 0x59)
+    let k3 doc.kern(kerning, 0x41, 0x4C)
+    let k4 doc.kern(regular, 0x41, 0x56)
+    let k5 doc.kern(times, 0x41, 0x56)
+    let k6 doc.kern(old, 0x41, 0x56)
+    let k7 doc.kern(old, 0x54, 0x6F)
+
+    let w1 doc.text_width(kerning, 10000, "AVA")
+    let w2 doc.text_width(kerning, 10000, "To")
+    let w3 doc.text_width(kerning, 10000, "LTY")
+    let w4 doc.text_width(kerning, 10000, "LA")
+    let w5 doc.text_width(regular, 10000, "AV")
+
+    doc.begin_page(400000, 200000)
+    doc.text(kerning, 10000, 20000, 50000, "AVA")
+    doc.text(kerning, 10000, 20000, 70000, "LA")
+    doc.text(regular, 10000, 20000, 90000, "AV")
+    doc.end_page()
+    let bytes doc.finish()
+    let p1 count(bytes, "> 80 <")
+    let p2 count(bytes, "> 70 <")
+    let p3 count(bytes, "] TJ ET")
+    let p4 count(bytes, "[<")
+    let p5 count(bytes, "> Tj ET")
+    print "kern `k1` `k2` `k3` `k4` `k5` `k6` `k7` widths `w1` `w2` `w3` `w4` `w5` page `p1` `p2` `p3` `p4` `p5`\n"
+    ; given a name, the file is kept to be looked at
+    if argc > 1
+        doc.write(String(*(argv + 1)))
+    0
+}

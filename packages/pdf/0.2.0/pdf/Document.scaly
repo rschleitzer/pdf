@@ -223,7 +223,7 @@ define PdfDocument
     }
 
     ; The width of a run of text in a font at a size, in the unit of the
-    ; size.
+    ; size: a font given kerns its pairs (see `kern`), as `text` sets them.
     function text_width(this, font: int, size: int, text: Slice[u8]) returns int
     {
         if font < PDF_FONT_COUNT
@@ -233,14 +233,35 @@ define PdfDocument
             return 0
         let data font_data.as_slice()
         var sum 0
+        var previous 0 - 1
         var i: size_t 0
         while i < text.length
         {
             let ch PdfFont.decode(text, i)
             i := i + PdfFont.decoded(text, i)
-            sum := sum + PdfTrueType.advance(data, &font_records, r, PdfTrueType.glyph(data, &font_records, r, ch))
+            let glyph PdfTrueType.glyph(data, &font_records, r, ch)
+            if previous >= 0
+                sum := sum + PdfTrueType.kern(data, &font_records, r, previous, glyph)
+            sum := sum + PdfTrueType.advance(data, &font_records, r, glyph)
+            previous := glyph
         }
         sum * size / font_records[r + PTT_UNITS]
+    }
+
+    ; The kerning of two characters one after the other in a font, in the
+    ; font's own units (see `units`): what the second moves on by beyond the
+    ; first's advance, negative where it comes closer. A font given takes it
+    ; from the feature `kern` of its GPOS table, else from its `kern` table;
+    ; a standard font has none.
+    function kern(this, font: int, first: u32, second: u32) returns int
+    {
+        if font < PDF_FONT_COUNT
+            return 0
+        let r ((font - PDF_FONT_COUNT) as size_t) * PTT_SIZE
+        if r >= font_records.get_length()
+            return 0
+        let data font_data.as_slice()
+        PdfTrueType.kern(data, &font_records, r, PdfTrueType.glyph(data, &font_records, r, first), PdfTrueType.glyph(data, &font_records, r, second))
     }
 
     ; The advance of one character in a font, in the font's own units (see
@@ -436,18 +457,47 @@ define PdfDocument
         }
         else
         {
-            ; a font given: the numbers of its glyphs, two bytes each
+            ; a font given: the numbers of its glyphs, two bytes each; where
+            ; a pair kerns, the run is an array with the kerning between the
+            ; two, in thousandths of the size (positive moves back)
             let state ((font - PDF_FONT_COUNT) as size_t) * PDF_FONT_REC
             font_state.put(state + 1, 1)
             let used_at font_state[state] as size_t
             let data font_data.as_slice()
-            content.add(0x3C)
+            let units font_records[r + PTT_UNITS]
+            var kerned false
+            var previous 0 - 1
             var i: size_t 0
+            while i < text.length and kerned = false
+            {
+                let ch PdfFont.decode(text, i)
+                i := i + PdfFont.decoded(text, i)
+                let glyph PdfTrueType.glyph(data, &font_records, r, ch)
+                if previous >= 0 and PdfTrueType.kern(data, &font_records, r, previous, glyph) <> 0
+                    kerned := true
+                previous := glyph
+            }
+            if kerned
+                content.add(0x5B)
+            content.add(0x3C)
+            previous := 0 - 1
+            i := 0
             while i < text.length
             {
                 let ch PdfFont.decode(text, i)
                 i := i + PdfFont.decoded(text, i)
                 let glyph PdfTrueType.glyph(data, &font_records, r, ch)
+                if kerned and previous >= 0
+                {
+                    let k PdfTrueType.kern(data, &font_records, r, previous, glyph)
+                    if k <> 0
+                    {
+                        this.put(content, "> ")
+                        this.put_fraction(content, 0 - k * 1000, units)
+                        this.put(content, " <")
+                    }
+                }
+                previous := glyph
                 let cell used_at + ((glyph / 8) as size_t)
                 let bit (1 << (glyph % 8)) as u8
                 if (glyphs_used[cell] & bit) = 0
@@ -461,6 +511,11 @@ define PdfDocument
                 this.put_hex(content, (glyph & 255) as u8)
             }
             content.add(0x3E)
+            if kerned
+            {
+                this.put(content, "] TJ ET\n")
+                return
+            }
         }
         this.put(content, " Tj ET\n")
     }

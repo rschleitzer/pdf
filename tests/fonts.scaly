@@ -10,7 +10,7 @@
 ;   has      which font has which character
 ;   bytes    the length of the file and the sum of its bytes -- after the
 ;            pages were set, forgotten and set again
-; Expected: files 3 1 1 0 numbers 12 13 -1 widths 9940 13540 4440 4370 8880 has 1 0 1 0 bytes 6588 34862
+; Expected: files 5 1 1 0 numbers 12 13 -1 widths 9940 13540 4440 4370 8880 has 1 0 1 0 bytes 6588 34862
 
 package scaly 0.2.0
 package pdf 0.2.0
