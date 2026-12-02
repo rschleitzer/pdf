@@ -66,6 +66,7 @@ doc.text(serif, 12000, 72000, 140000, "Ελληνικά, Кириллица, 中
 | `begin_page`, `end_page` | a page of a width and height |
 | `set_color`, `text`, `line`, `fill_rectangle`, `circle`, `fill_circle` | marks on the open page |
 | `add_jpeg`, `add_png`, `image` | take an image file's bytes, place the image |
+| `begin_path`, `move_to`, `line_to`, `curve_to`, `close_path`, `end_path` | a path of straight lines and cubic curves, filled by the nonzero or the even-odd rule, its line drawn with ends and corners of a kind, or both |
 | `save`, `restore`, `clip`, `turn` | keep the graphics state and bring it back; in between, draw inside a rectangle only, and scaled and turned by quarter turns about a point |
 | `add_destination`, `add_page_label` | a named place; how a reader numbers the pages |
 | `add_link`, `add_goto` | a rectangle of the open page that opens a URI; that goes to a named place |

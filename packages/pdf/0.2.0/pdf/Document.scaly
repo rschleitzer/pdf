@@ -701,6 +701,84 @@ define PdfDocument
         content.add(0x20)
     }
 
+    ; A path of its own begins: what it is filled with and what its line is
+    ; drawn in, each a colour 0xRRGGBB or -1 for none, the thickness of the
+    ; line, how its ends are (0 butt, 1 round, 2 square) and its corners (0
+    ; mitre, 1 round, 2 bevel). Its points follow -- move_to, line_to,
+    ; curve_to, close_path -- and end_path paints it; the colour of the text
+    ; and rules after it is what it was.
+    procedure begin_path(mutable this, fill: int, stroke: int, thickness: int, cap: int, join: int)
+    {
+        this.put(content, "q ")
+        if fill >= 0
+        {
+            this.color_operands(content, (fill >> 16) & 255, (fill >> 8) & 255, fill & 255)
+            this.put(content, " rg ")
+        }
+        if stroke >= 0
+        {
+            this.color_operands(content, (stroke >> 16) & 255, (stroke >> 8) & 255, stroke & 255)
+            this.put(content, " RG ")
+            this.put_length(content, thickness)
+            this.put(content, " w ")
+            this.put_int(content, cap)
+            this.put(content, " J ")
+            this.put_int(content, join)
+            this.put(content, " j ")
+            ; a mitre is cut off where it is longer than four times the
+            ; thickness
+            if join = 0
+                this.put(content, "4 M ")
+        }
+    }
+
+    ; The path goes on at (x, y), without a line to there.
+    procedure move_to(mutable this, x: int, y: int)
+    {
+        this.put_point(x, cur_height - y)
+        this.put(content, "m ")
+    }
+
+    ; A straight line to (x, y).
+    procedure line_to(mutable this, x: int, y: int)
+    {
+        this.put_point(x, cur_height - y)
+        this.put(content, "l ")
+    }
+
+    ; A cubic curve to (x, y), its control points (x1, y1) and (x2, y2).
+    procedure curve_to(mutable this, x1: int, y1: int, x2: int, y2: int, x: int, y: int)
+    {
+        this.put_point(x1, cur_height - y1)
+        this.put_point(x2, cur_height - y2)
+        this.put_point(x, cur_height - y)
+        this.put(content, "c ")
+    }
+
+    ; A straight line back to where the path last went on without one.
+    procedure close_path(mutable this)
+    {
+        this.put(content, "h ")
+    }
+
+    ; The path is painted: filled -- what is inside by the nonzero winding
+    ; number, or `even_odd` by the even-odd rule --, its line drawn, both
+    ; (the line over the filling) or neither.
+    procedure end_path(mutable this, fill: bool, stroke: bool, even_odd: bool)
+    {
+        if fill and stroke
+            this.put(content, "B")
+        else if fill
+            this.put(content, "f")
+        else if stroke
+            this.put(content, "S")
+        else
+            this.put(content, "n")
+        if fill and even_odd
+            this.put(content, "*")
+        this.put(content, " Q\n")
+    }
+
     ; An image (the number add_jpeg or add_png answered) scaled into a
     ; rectangle; (x, y) is its top left corner.
     procedure image(mutable this, number: int, x: int, y: int, width: int, height: int)

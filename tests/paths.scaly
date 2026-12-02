@@ -1,0 +1,92 @@
+; A path of its own: a triangle with a hole, filled by the even-odd rule and
+; its line drawn with round corners; a curve that is only drawn, its ends
+; round; and a path only filled. After each the colour is what it was.
+;   paths    the three paint operators, each once, in a kept state
+;   points   the page's own coordinates: y from the bottom
+;   bytes    the length of the file and the sum of its bytes
+; Expected: paths yes points yes bytes 1070 2845
+
+package scaly 0.2.0
+package pdf 0.2.0
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+function count(bytes: Slice[u8], what: Slice[u8]) returns int
+{
+    var found 0
+    var i: size_t 0
+    while i + what.length <= bytes.length
+    {
+        var same true
+        var k: size_t 0
+        while k < what.length
+        {
+            if bytes[i + k] <> what[k]
+                same := false
+            k := k + 1
+        }
+        if same
+            found := found + 1
+        i := i + 1
+    }
+    found
+}
+
+procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
+{
+    var doc PdfDocument()
+    let font PdfFont.select("Helvetica", false, false)
+    doc.begin_page(200000, 200000)
+    doc.set_color(200, 30, 30)
+    doc.text(font, 12000, 20000, 20000, "red")
+    ; a triangle with a hole
+    doc.begin_path(0xEFC3A3, 0x2A5DB0, 2000, 0, 1)
+    doc.move_to(20000, 100000)
+    doc.line_to(100000, 100000)
+    doc.line_to(60000, 30000)
+    doc.close_path()
+    doc.move_to(50000, 90000)
+    doc.line_to(70000, 90000)
+    doc.line_to(60000, 70000)
+    doc.close_path()
+    doc.end_path(true, true, true)
+    ; a curve, drawn only
+    doc.begin_path(0 - 1, 0x1D1D1F, 1500, 1, 0)
+    doc.move_to(20000, 150000)
+    doc.curve_to(60000, 110000, 100000, 190000, 140000, 150000)
+    doc.end_path(false, true, false)
+    ; filled only
+    doc.begin_path(0xE8853D, 0 - 1, 0, 0, 0)
+    doc.move_to(150000, 30000)
+    doc.line_to(180000, 30000)
+    doc.line_to(180000, 60000)
+    doc.close_path()
+    doc.end_path(true, false, false)
+    doc.text(font, 12000, 20000, 180000, "still red")
+    doc.end_page()
+    let bytes doc.finish()
+    var sum 0
+    var i: size_t 0
+    while i < bytes.length
+    {
+        sum := (sum + (bytes[i] as int)) % 65521
+        i := i + 1
+    }
+    let both count(bytes, "h B* Q\n")
+    let drawn count(bytes, "c S Q\n")
+    let filled count(bytes, "h f Q\n")
+    let colours count(bytes, " rg ")
+    var paths "no (`both` `drawn` `filled` `colours`)"
+    if both = 1 and drawn = 1 and filled = 1 and colours = 3
+        paths := "yes"
+    let first count(bytes, "q 0.937 0.764 0.639 rg 0.164 0.364 0.69 RG 2 w 0 J 1 j 20 100 m 100 100 l 60 170 l h ")
+    let curve count(bytes, "1.5 w 1 J 0 j 4 M 20 50 m 60 90 100 10 140 50 c S Q\n")
+    var points "no (`first` `curve`)"
+    if first = 1 and curve = 1
+        points := "yes"
+    print "paths `paths` points `points` bytes `bytes.length` `sum`\n"
+    if argc > 1
+        doc.write(String(*(argv + 1)))
+    0
+}
