@@ -1,0 +1,82 @@
+; The graphics state kept and brought back: text that is clipped to a
+; rectangle, in a colour set after the save, and text turned up the page and
+; scaled about a point; then the colour of the clipped text is set again --
+; and written again, since a restore brings back the colour of before the
+; save.
+;   states   as many restores as saves, one clipping path, one matrix
+;   colour   the colour set a second time after the restore is written
+;   bytes    the length of the file and the sum of its bytes: the same calls
+;            write the same file
+; Expected: states yes colour yes bytes 1021 1442
+
+package scaly 0.2.0
+package pdf 0.2.0
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+function count(bytes: Slice[u8], what: Slice[u8]) returns int
+{
+    var found 0
+    var i: size_t 0
+    while i + what.length <= bytes.length
+    {
+        var same true
+        var k: size_t 0
+        while k < what.length
+        {
+            if bytes[i + k] <> what[k]
+                same := false
+            k := k + 1
+        }
+        if same
+            found := found + 1
+        i := i + 1
+    }
+    found
+}
+
+procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
+{
+    var doc PdfDocument()
+    let font PdfFont.select("Helvetica", false, false)
+    doc.begin_page(200000, 200000)
+    doc.set_color(200, 30, 30)
+    ; cut off at the right edge of the rectangle
+    doc.save()
+    doc.clip(20000, 20000, 60000, 20000)
+    doc.set_color(30, 30, 200)
+    doc.text(font, 12000, 20000, 34000, "cut off at the edge")
+    doc.restore()
+    ; up the page from (40000, 180000), at one and a half times its size along
+    doc.save()
+    doc.turn(40000, 180000, 90, 1500, 1000)
+    doc.text(font, 12000, 40000, 180000, "up the page")
+    doc.restore()
+    doc.set_color(30, 30, 200)
+    doc.text(font, 12000, 100000, 100000, "blue again")
+    doc.end_page()
+    let bytes doc.finish()
+    var sum 0
+    var i: size_t 0
+    while i < bytes.length
+    {
+        sum := (sum + (bytes[i] as int)) % 65521
+        i := i + 1
+    }
+    let saves count(bytes, "q\n")
+    let restores count(bytes, "Q\n")
+    let clips count(bytes, " re W n\n")
+    let turns count(bytes, "0 1.5 -1 0 60 -40 cm\n")
+    let colours count(bytes, " rg ")
+    var states "no (`saves` `restores` `clips` `turns`)"
+    if saves = 2 and restores = 2 and clips = 1 and turns = 1
+        states := "yes"
+    var colour "no (`colours`)"
+    if colours = 3
+        colour := "yes"
+    print "states `states` colour `colour` bytes `bytes.length` `sum`\n"
+    if argc > 1
+        doc.write(String(*(argv + 1)))
+    0
+}

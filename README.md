@@ -66,6 +66,7 @@ doc.text(serif, 12000, 72000, 140000, "Ελληνικά, Кириллица, 中
 | `begin_page`, `end_page` | a page of a width and height |
 | `set_color`, `text`, `line`, `fill_rectangle`, `circle`, `fill_circle` | marks on the open page |
 | `add_jpeg`, `add_png`, `image` | take an image file's bytes, place the image |
+| `save`, `restore`, `clip`, `turn` | keep the graphics state and bring it back; in between, draw inside a rectangle only, and scaled and turned by quarter turns about a point |
 | `add_destination`, `add_page_label` | a named place; how a reader numbers the pages |
 | `add_link`, `add_goto` | a rectangle of the open page that opens a URI; that goes to a named place |
 | `clear` | forget the pages and keep the fonts, to set the pages again |
