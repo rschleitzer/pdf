@@ -1,0 +1,4 @@
+# Compared byte for byte: git must never rewrite a file on its way into or
+# out of the working tree. Switches off core.autocrlf, which Git for Windows
+# sets globally; a no-op elsewhere.
+* -text
