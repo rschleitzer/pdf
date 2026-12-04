@@ -13,8 +13,10 @@
 ;            regular font, at 10 points
 ;   page     whether the run that kerns is an array of its glyphs with the
 ;            kerning between them, how many runs are such arrays, and how
-;            many are plain strings
-; Expected: kern -80 -50 0 0 0 -40 -35 widths 11420 9550 12630 6170 9870 page 1 1 1 1 2
+;            many are plain strings -- AVA set once with its kerning and once
+;            without (unkerned_text), which makes it a plain string
+;   unkerned AVA and To in the kerning font measured without kerning
+; Expected: kern -80 -50 0 0 0 -40 -35 widths 11420 9550 12630 6170 9870 page 1 1 1 1 3 unkerned 12920 10150
 
 package scaly 0.2.0
 package pdf 0.2.0
@@ -67,14 +69,17 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
     doc.text(kerning, 10000, 20000, 50000, "AVA")
     doc.text(kerning, 10000, 20000, 70000, "LA")
     doc.text(regular, 10000, 20000, 90000, "AV")
+    doc.unkerned_text(kerning, 10000, 20000, 110000, "AVA", 0)
     doc.end_page()
+    let u1 doc.unkerned_width(kerning, 10000, "AVA")
+    let u2 doc.unkerned_width(kerning, 10000, "To")
     let bytes doc.finish()
     let p1 count(bytes, "> 80 <")
     let p2 count(bytes, "> 70 <")
     let p3 count(bytes, "] TJ ET")
     let p4 count(bytes, "[<")
     let p5 count(bytes, "> Tj ET")
-    print "kern `k1` `k2` `k3` `k4` `k5` `k6` `k7` widths `w1` `w2` `w3` `w4` `w5` page `p1` `p2` `p3` `p4` `p5`\n"
+    print "kern `k1` `k2` `k3` `k4` `k5` `k6` `k7` widths `w1` `w2` `w3` `w4` `w5` page `p1` `p2` `p3` `p4` `p5` unkerned `u1` `u2`\n"
     ; given a name, the file is kept to be looked at
     if argc > 1
         doc.write(String(*(argv + 1)))

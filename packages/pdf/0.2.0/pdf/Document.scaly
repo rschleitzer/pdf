@@ -223,7 +223,8 @@ define PdfDocument
     }
 
     ; The width of a run of text in a font at a size, in the unit of the
-    ; size: a font given kerns its pairs (see `kern`), as `text` sets them.
+    ; size: a font given kerns its pairs (see `kern`), as `text` sets them
+    ; (`unkerned_width`: as `unkerned_text` does, without).
     function text_width(this, font: int, size: int, text: Slice[u8]) returns int
     {
         if font < PDF_FONT_COUNT
@@ -244,6 +245,27 @@ define PdfDocument
                 sum := sum + PdfTrueType.kern(data, &font_records, r, previous, glyph)
             sum := sum + PdfTrueType.advance(data, &font_records, r, glyph)
             previous := glyph
+        }
+        sum * size / font_records[r + PTT_UNITS]
+    }
+
+    ; The width of a run of text none of whose pairs kern: its characters'
+    ; advances, as `unkerned_text` sets them.
+    function unkerned_width(this, font: int, size: int, text: Slice[u8]) returns int
+    {
+        if font < PDF_FONT_COUNT
+            return PdfFont.text_width(font, size, text)
+        let r ((font - PDF_FONT_COUNT) as size_t) * PTT_SIZE
+        if r >= font_records.get_length()
+            return 0
+        let data font_data.as_slice()
+        var sum 0
+        var i: size_t 0
+        while i < text.length
+        {
+            let ch PdfFont.decode(text, i)
+            i := i + PdfFont.decoded(text, i)
+            sum := sum + PdfTrueType.advance(data, &font_records, r, PdfTrueType.glyph(data, &font_records, r, ch))
         }
         sum * size / font_records[r + PTT_UNITS]
     }
@@ -410,6 +432,16 @@ define PdfDocument
     ; A run of text with `spacing` after every character of it, the last and
     ; a space included (in thousandths of a point; negative narrows).
     procedure spaced_text(mutable this, font: int, size: int, x: int, y: int, text: Slice[u8], spacing: int)
+        this.show_text(font, size, x, y, text, spacing, true)
+
+    ; The same with none of its pairs kerned: every character moves on by
+    ; its own advance (and `spacing`), whatever the font says of the pair --
+    ; what a text is set as where kerning is not asked for.
+    procedure unkerned_text(mutable this, font: int, size: int, x: int, y: int, text: Slice[u8], spacing: int)
+        this.show_text(font, size, x, y, text, spacing, false)
+
+    ; A run of text, its pairs kerned as the font says or not at all.
+    procedure show_text(mutable this, font: int, size: int, x: int, y: int, text: Slice[u8], spacing: int, pairs: bool)
     {
         if text.length = 0
             return
@@ -463,7 +495,7 @@ define PdfDocument
             var kerned false
             var previous 0 - 1
             var i: size_t 0
-            while i < text.length and kerned = false
+            while pairs and i < text.length and kerned = false
             {
                 let ch PdfFont.decode(text, i)
                 i := i + PdfFont.decoded(text, i)

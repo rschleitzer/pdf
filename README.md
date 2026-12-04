@@ -17,8 +17,12 @@ It is small on purpose. Text is UTF-8, set in one of two kinds of font:
 
 Either way a program can measure a run before it places it. A font given
 kerns its pairs, as its GPOS table's feature `kern` says, or else its
-`kern` table, in what it measures and in what it sets. Images are JPEG
-and PNG. The package needs no library.
+`kern` table, in what it measures and in what it sets -- or sets and
+measures every character by its own advance where a program asks for that
+(`unkerned_text`, `unkerned_width`). A line of a font given is as high as
+applications on Windows make it: by its OS/2 table where it has one, else
+by its `hhea` table (`line_height`, `descent`). Images are JPEG and PNG.
+The package needs no library.
 
 It places marks where it is told to; it does not break lines or pages. The
 PDF backend of [dazzle](https://github.com/rschleitzer/dazzle) is built on
