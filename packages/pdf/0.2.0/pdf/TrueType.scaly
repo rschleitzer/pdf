@@ -17,7 +17,7 @@
 ; It holds the tables a PDF reader needs of an embedded font and no others.
 
 ; the record of a font: the offsets are into the caller's buffer
-define PTT_SIZE: size_t 44
+define PTT_SIZE: size_t 47
 define PTT_UNITS: size_t 0
 define PTT_GLYPHS: size_t 1
 define PTT_METRICS: size_t 2
@@ -65,6 +65,12 @@ define PTT_MATH: size_t 40
 ; and 0
 define PTT_KERN: size_t 42
 define PTT_LOOKUPS: size_t 43
+; the line of the font, in its units (see `add_line`): how far it reaches
+; above its baseline, how far below (counted downward), and the gap between
+; two lines of it
+define PTT_LINE_ASCENT: size_t 44
+define PTT_LINE_DESCENT: size_t 45
+define PTT_LINE_GAP: size_t 46
 ; what a pair kerning subtable answers for a pair it does not hold
 define PTT_NO_PAIR: int 0 - 1000000
 
@@ -240,7 +246,57 @@ define PdfTrueType (unused: int)
         records.add((data.length - file) as int)
         PdfTrueType.add_table(data, file, PdfTrueType.entry(data, font, "MATH"), records)
         PdfTrueType.add_kerning(data, file, PdfTrueType.entry(data, font, "GPOS"), PdfTrueType.entry(data, font, "kern"), records)
+        PdfTrueType.add_line(data, file, hhea_at, os2, records)
         true
+    }
+
+    ; The line of a font: what its `hhea` table says -- ascender, descender
+    ; and line gap -- unless its `OS/2` table (whose directory entry is at
+    ; `entry`, 0: none) says more, read as applications on Windows read it.
+    ; A font that asks for its typographic values (fsSelection bit 7,
+    ; USE_TYPO_METRICS) has those: sTypoAscender, sTypoDescender and
+    ; sTypoLineGap. Any other has its Windows ascent and descent, and for a
+    ; gap what the line of `hhea` is higher than the two together, if it is.
+    ; So a line of the font is as high here as a word processor on Windows
+    ; makes it, which is not always what `hhea` alone says. A table that
+    ; names no typographic value at all counts as none.
+    procedure add_line(data: Slice[u8], file: size_t, hhea_at: size_t, entry: size_t, mutable records: ref[Array[int]])
+    {
+        var ascent PdfTrueType.i16(data, hhea_at + 4)
+        var descent 0 - PdfTrueType.i16(data, hhea_at + 6)
+        if descent < 0
+            descent := 0 - descent
+        var gap PdfTrueType.i16(data, hhea_at + 8)
+        if entry <> 0 and PdfTrueType.u32(data, entry + 12) >= 78
+        {
+            let at file + (PdfTrueType.u32(data, entry + 8) as size_t)
+            let typo_ascent PdfTrueType.i16(data, at + 68)
+            let typo_descent PdfTrueType.i16(data, at + 70)
+            let typo_gap PdfTrueType.i16(data, at + 72)
+            if at + 78 <= data.length and (typo_ascent <> 0 or typo_descent <> 0 or typo_gap <> 0)
+            {
+                if (PdfTrueType.u16(data, at + 62) & 128) <> 0
+                {
+                    ascent := typo_ascent
+                    descent := 0 - typo_descent
+                    gap := typo_gap
+                }
+                else
+                {
+                    var high ascent + descent
+                    if gap > 0
+                        high := high + gap
+                    ascent := PdfTrueType.u16(data, at + 74)
+                    descent := PdfTrueType.u16(data, at + 76)
+                    gap := high - ascent - descent
+                    if gap < 0
+                        gap := 0
+                }
+            }
+        }
+        records.add(ascent)
+        records.add(descent)
+        records.add(gap)
     }
 
     ; Whether the four bytes at `at` are the tag.

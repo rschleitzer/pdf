@@ -9,6 +9,11 @@ And tests/data/tiny-kern.ttf (family Tiny Kern), the regular one with a
 GPOS table that kerns (see `gpos`) and a `kern` table beside it that must
 not count, and tests/data/tiny-kern-old.ttf (family Tiny Kern Old) with a
 `kern` table alone (see `old_kern`).
+And three fonts with an OS/2 table, which says how high a line of the font
+is (see `os2`): tests/data/tiny-typo.ttf (family Tiny Typo), which asks for
+its typographic values; tests/data/tiny-win.ttf (family Tiny Win), whose
+Windows ascent and descent are more than its `hhea` table gives the line;
+and tests/data/tiny-low.ttf (family Tiny Low), where they are less.
 
 They are fonts only in form: every character is a rectangle, as wide and as
 high as its code makes it, and e-acute is composed of the e and the full
@@ -216,12 +221,21 @@ def old_kern(subtables):
     return out
 
 
+def os2(selection, typo, win):
+    """An OS/2 table of version 0 that says nothing but the line: fsSelection
+    (bit 7: the typographic values are to be used), the typographic ascender,
+    descender and line gap, and the Windows ascent and descent."""
+    table = struct.pack(">HhHHH", 0, 500, 400, 5, 0) + b"\0" * 20 + struct.pack(">h", 0)
+    table += b"\0" * 10 + b"\0" * 16 + b"tiny" + struct.pack(">HHH", selection, 0x20, 0xFFFF)
+    return table + struct.pack(">hhhHH", typo[0], typo[1], typo[2], win[0], win[1])
+
+
 def table_sum(data):
     data += b"\0" * (-len(data) % 4)
     return sum(struct.unpack(">%dI" % (len(data) // 4), data)) & 0xFFFFFFFF
 
 
-def build(family, style_name, mac_style, weight, beyond, postscript=False, kern=False, old=False):
+def build(family, style_name, mac_style, weight, beyond, postscript=False, kern=False, old=False, line=None):
     codes = [ord(c) for c in LATIN] + OTHER + (FORMULA if postscript else []) + (BEYOND if beyond else [])
     glyph_of = {0x20: 1}
     glyphs = [rectangle(50, 0, 450, 700), b""]
@@ -329,6 +343,8 @@ def build(family, style_name, mac_style, weight, beyond, postscript=False, kern=
         outlines_table.append((b"kern", old_kern([(1, [(g("A"), g("V"), -40), (g("T"), g("o"), -30)]),
                                                   (5, [(g("A"), g("V"), -999)]),
                                                   (1, [(g("T"), g("o"), -5)])])))
+    if line:
+        outlines_table.append((b"OS/2", os2(*line)))
     tables = sorted([(b"cmap", cmap), (b"head", head), (b"hhea", hhea),
                      (b"hmtx", hmtx), (b"maxp", maxp),
                      (b"name", name), (b"post", post)] + outlines_table)
@@ -363,6 +379,13 @@ def main():
         f.write(build("Tiny Kern", "Regular", 0, 0, True, kern=True))
     with open(os.path.join(DATA, "tiny-kern-old.ttf"), "wb") as f:
         f.write(build("Tiny Kern Old", "Regular", 0, 0, True, old=True))
+    # the line of each: `hhea` says 800 above, 200 below and no gap
+    with open(os.path.join(DATA, "tiny-typo.ttf"), "wb") as f:
+        f.write(build("Tiny Typo", "Regular", 0, 0, False, line=(0x80, (700, -150, 250), (900, 300))))
+    with open(os.path.join(DATA, "tiny-win.ttf"), "wb") as f:
+        f.write(build("Tiny Win", "Regular", 0, 0, False, line=(0, (700, -150, 250), (900, 300))))
+    with open(os.path.join(DATA, "tiny-low.ttf"), "wb") as f:
+        f.write(build("Tiny Low", "Regular", 0, 0, False, line=(0, (700, -150, 250), (650, 250))))
 
 
 if __name__ == "__main__":

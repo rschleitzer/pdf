@@ -1,0 +1,43 @@
+; The line of a font: how high it is set solid and how far it reaches below
+; its baseline, at 10 points. A font without an OS/2 table has what its
+; `hhea` table says (tests/data/tiny.ttf: 800 above, 200 below, no gap). One
+; whose OS/2 table asks for its typographic values has those
+; (tiny-typo.ttf: 700, 150 and a gap of 250). Any other has its Windows
+; ascent and descent (tiny-win.ttf: 900 and 300), and the gap that makes up
+; for a line `hhea` gives more to (tiny-low.ttf: 650 and 250, and 100 to
+; the 1000 of `hhea`). See tools/tinyfont.py. A standard font is 1.15 times
+; its size high.
+;   height   Tiny, Tiny Typo, Tiny Win, Tiny Low, Times
+;   descent  Tiny, Tiny Typo, Tiny Win, Tiny Low
+; Expected: height 10000 11000 12000 10000 11500 descent 2000 1500 3000 2500
+
+package scaly 0.2.0
+package pdf 0.2.0
+
+use pdf.Font.PdfFont
+use pdf.FontFiles.PdfFontFiles
+use pdf.Document.PdfDocument
+
+procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
+{
+    var files PdfFontFiles()
+    files.scan(String("tests/data"), 0)
+    var doc PdfDocument()
+    let plain doc.add_font(File.read_to_string(files.find("Tiny", false, false)).as_slice())
+    let typo doc.add_font(File.read_to_string(files.find("Tiny Typo", false, false)).as_slice())
+    let win doc.add_font(File.read_to_string(files.find("Tiny Win", false, false)).as_slice())
+    let low doc.add_font(File.read_to_string(files.find("Tiny Low", false, false)).as_slice())
+    let times PdfFont.select("Times", false, false)
+
+    let h1 doc.line_height(plain, 10000)
+    let h2 doc.line_height(typo, 10000)
+    let h3 doc.line_height(win, 10000)
+    let h4 doc.line_height(low, 10000)
+    let h5 doc.line_height(times, 10000)
+    let d1 doc.descent(plain, 10000)
+    let d2 doc.descent(typo, 10000)
+    let d3 doc.descent(win, 10000)
+    let d4 doc.descent(low, 10000)
+    print "height `h1` `h2` `h3` `h4` `h5` descent `d1` `d2` `d3` `d4`\n"
+    0
+}

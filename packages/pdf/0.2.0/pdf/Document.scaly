@@ -284,8 +284,8 @@ define PdfDocument
     }
 
     ; How far a font reaches below its baseline at a size, in the unit of
-    ; the size: the descender of its `hhea` table, a standard font's of its
-    ; metrics.
+    ; the size: the descent of its line (see `line_height`), a standard
+    ; font's of its metrics.
     function descent(this, font: int, size: int) returns int
     {
         if font < PDF_FONT_COUNT
@@ -293,17 +293,16 @@ define PdfDocument
         let r ((font - PDF_FONT_COUNT) as size_t) * PTT_SIZE
         if r >= font_records.get_length()
             return size / 5
-        var down font_records[r + PTT_DESCENDER]
-        if down < 0
-            down := 0 - down
-        down * size / font_records[r + PTT_UNITS]
+        font_records[r + PTT_LINE_DESCENT] * size / font_records[r + PTT_UNITS]
     }
 
     ; The height of a line of a font set solid at a size, in the unit of the
-    ; size: ascender, descender and line gap of its `hhea` table -- what a
-    ; word processor and PDFsharp call the font's line spacing. A standard
-    ; font has no line gap of its own: 1.15 times its size, the line spacing
-    ; of the faces a reader shows for Helvetica and Times.
+    ; size: ascent, descent and gap of its line -- of its `hhea` table, or as
+    ; its `OS/2` table has them for applications on Windows (see
+    ; PdfTrueType.add_line) -- what a word processor and PDFsharp call the
+    ; font's line spacing. A standard font has no line gap of its own: 1.15
+    ; times its size, the line spacing of the faces a reader shows for
+    ; Helvetica and Times.
     function line_height(this, font: int, size: int) returns int
     {
         if font < PDF_FONT_COUNT
@@ -311,11 +310,7 @@ define PdfDocument
         let r ((font - PDF_FONT_COUNT) as size_t) * PTT_SIZE
         if r >= font_records.get_length()
             return size * 115 / 100
-        var down font_records[r + PTT_DESCENDER]
-        if down < 0
-            down := 0 - down
-        let gap PdfTrueType.i16(font_data.as_slice(), (font_records[r + PTT_HHEA] as size_t) + 8)
-        (font_records[r + PTT_ASCENDER] + down + gap) * size / font_records[r + PTT_UNITS]
+        (font_records[r + PTT_LINE_ASCENT] + font_records[r + PTT_LINE_DESCENT] + font_records[r + PTT_LINE_GAP]) * size / font_records[r + PTT_UNITS]
     }
 
     ; Where a score goes in a font at a size, in the unit of the size, as
