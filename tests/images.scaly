@@ -1,11 +1,15 @@
 ; Images: a JPEG and a PNG without alpha go in as their files hold them, a
-; PNG with an alpha channel is decoded and gets a soft mask, an interlaced
-; PNG and what is no image are refused.
+; PNG with an alpha channel is decoded and gets a soft mask -- when the
+; document is written, not when it is taken --, an interlaced PNG and what
+; is no image are refused.
 ;   numbers  what add_jpeg/add_png answer for photo.jpg, rgb.png, gray.png,
 ;            palette.png, alpha.png, interlaced.png and a text
 ;   size     the pixels of alpha.png, and what probe reads from photo.jpg
 ;   bytes    the length of the file and the sum of its bytes
-; Expected: numbers 0 1 2 3 4 -1 -1 size 40 20 40 20 bytes 6623 31284
+;   damaged  alpha.png with rows that cannot be decoded: taken all the same
+;            (its number), and the document it is in is written (1), the
+;            image as nothing
+; Expected: numbers 0 1 2 3 4 -1 -1 size 40 20 40 20 bytes 6623 31284 damaged 0 1
 
 package scaly 0.2.0
 package pdf 0.2.0
@@ -45,7 +49,30 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
         sum := (sum + (bytes[i] as int)) % 65521
         i := i + 1
     }
-    print "numbers `a` `b` `c` `d` `e` `f` `g` size `doc.image_width(e)` `doc.image_height(e)` `width` `height` bytes `bytes.length` `sum`\n"
+    ; the rows of alpha.png, overwritten behind the two bytes of their head
+    let alpha read(String("alpha.png"))
+    var damaged Array[u8]()
+    damaged.add(alpha.as_slice())
+    var at: size_t 8
+    while at + 8 < damaged.get_length()
+    {
+        if damaged[at] = 0x49 and damaged[at + 1] = 0x44 and damaged[at + 2] = 0x41 and damaged[at + 3] = 0x54
+        {
+            damaged.put(at + 6, 0xFF)
+            damaged.put(at + 7, 0xFF)
+            break
+        }
+        at := at + 1
+    }
+    var other PdfDocument()
+    let h other.add_png(damaged.as_slice())
+    other.begin_page(300000, 200000)
+    other.image(h, 100000, 60000, 80000, 40000)
+    other.end_page()
+    var written 0
+    if other.finish().length > 0
+        written := 1
+    print "numbers `a` `b` `c` `d` `e` `f` `g` size `doc.image_width(e)` `doc.image_height(e)` `width` `height` bytes `bytes.length` `sum` damaged `h` `written`\n"
     ; given a name, the file is kept to be looked at
     if argc > 1
         doc.write(String(*(argv + 1)))

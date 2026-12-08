@@ -42,6 +42,9 @@ define PDF_IMAGE_RUNS: int 2
 ; and height are the page's in thousandths of a point, its components and
 ; bits the lower left corner, its palette the resources (PdfObjects)
 define PDF_IMAGE_FORM: int 3
+; the rows of a PNG with an alpha channel as its file has them, compressed:
+; decoded when the document is written, and PDF_IMAGE_RUNS from then on
+define PDF_IMAGE_ROWS: int 4
 
 define PdfDocument
 (
@@ -1078,7 +1081,8 @@ define PdfDocument
 
     ; Take a PNG file. Without an alpha channel its compressed rows go into
     ; the PDF as they are and nothing is decoded; with one they are decoded
-    ; and the transparency becomes the image's soft mask (add_png_alpha).
+    ; and the transparency becomes the image's soft mask -- when the document
+    ; is written, not here (add_png_alpha).
     ; Answers the image's number, -1 for what is not covered: an interlaced
     ; image, and one of sixteen bits with an alpha channel.
     procedure add_png(mutable this, data: Slice[u8]) returns int
@@ -1152,12 +1156,13 @@ define PdfDocument
     }
 
     ; A PNG of eight bits with an alpha channel, `colors` color components
-    ; before it: decode the rows, undo their filters, and write the colors
-    ; and the alpha values apart, each run-length coded. An image that is
-    ; opaque throughout gets no soft mask.
+    ; before it. Its rows are kept as the file has them and decoded when the
+    ; document is written (decode_images): a document that is measured with
+    ; and never written, or cleared before it is, decodes none -- and that
+    ; is most of what an image with an alpha channel costs.
     procedure add_png_alpha(mutable this, data: Slice[u8], width: int, height: int, colors: int) returns int
     {
-        var packed Array[u8]()
+        let data_at image_data.get_length()
         var at: size_t 8
         while at + 12 <= data.length
         {
@@ -1165,23 +1170,63 @@ define PdfDocument
             if at + 12 + length > data.length
                 return 0 - 1
             if data[at + 4] = 0x49 and data[at + 5] = 0x44 and data[at + 6] = 0x41 and data[at + 7] = 0x54
-                packed.add(data.subslice(at + 8, at + 8 + length))
+                image_data.add(data.subslice(at + 8, at + 8 + length))
             at := at + 12 + length
         }
-        if packed.get_length() < 6
+        let data_length image_data.get_length() - data_at
+        if data_length < 6
             return 0 - 1
+        images.add(PDF_IMAGE_ROWS)
+        images.add(data_at as int)
+        images.add(data_length as int)
+        images.add(width)
+        images.add(height)
+        images.add(colors)
+        images.add(8)
+        images.add(0)
+        images.add(0)
+        images.add(0)
+        images.add(0)
+        this.image_count() - 1
+    }
+
+    ; The images whose rows wait to be decoded, decoded: before the document
+    ; is written.
+    procedure decode_images(mutable this)
+    {
+        var rec: size_t 0
+        while rec < images.get_length()
+        {
+            if images[rec] = PDF_IMAGE_ROWS
+                this.decode_alpha(rec)
+            rec := rec + PDF_IMAGE_REC
+        }
+    }
+
+    ; The image at `rec`, a PNG with an alpha channel whose rows are kept
+    ; compressed: decode the rows, undo their filters, and write the colors
+    ; and the alpha values apart, each run-length coded. An image that is
+    ; opaque throughout gets no soft mask. One whose rows cannot be decoded
+    ; (the file is damaged behind its head) is set as nothing: transparent
+    ; throughout.
+    procedure decode_alpha(mutable this, rec: size_t)
+    {
+        let packed_at images[rec + 1] as size_t
+        let packed_length images[rec + 2] as size_t
+        let width images[rec + 3]
+        let height images[rec + 4]
+        let colors images[rec + 5]
+        let pixel (colors + 1) as size_t
+        let stride (width as size_t) * pixel
         ; behind the two bytes of the zlib header
         var rows Array[u8]()
         var inflate PdfInflate()
-        if inflate.run(packed.as_slice().slice_from(2), &rows) = false
-            return 0 - 1
-        let pixel (colors + 1) as size_t
-        let stride (width as size_t) * pixel
-        if rows.get_length() < (stride + 1) * (height as size_t)
-            return 0 - 1
+        var decoded inflate.run(image_data.as_slice().subslice(packed_at + 2, packed_at + packed_length), &rows)
+        if decoded and (rows.get_length() < (stride + 1) * (height as size_t))
+            decoded := false
         ; the filters: each row from the pixel to its left and the row above
         var y: size_t 0
-        while y < (height as size_t)
+        while decoded and y < (height as size_t)
         {
             let row y * (stride + 1) + 1
             let filter rows[row - 1]
@@ -1243,10 +1288,15 @@ define PdfDocument
                 var k: size_t 0
                 while k + 1 < pixel
                 {
-                    plane.add(rows[row + x + k])
+                    if decoded
+                        plane.add(rows[row + x + k])
+                    else
+                        plane.add(0)
                     k := k + 1
                 }
-                let alpha rows[row + x + k]
+                var alpha: u8 0
+                if decoded
+                    alpha := rows[row + x + k]
                 if alpha <> 255
                     opaque := false
                 mask.add(alpha)
@@ -1259,18 +1309,11 @@ define PdfDocument
         let mask_at image_data.get_length()
         if opaque = false
             PdfInflate.run_lengths(mask.as_slice(), &image_data)
-        images.add(PDF_IMAGE_RUNS)
-        images.add(data_at as int)
-        images.add((mask_at - data_at) as int)
-        images.add(width)
-        images.add(height)
-        images.add(colors)
-        images.add(8)
-        images.add(0)
-        images.add(0)
-        images.add(mask_at as int)
-        images.add((image_data.get_length() - mask_at) as int)
-        this.image_count() - 1
+        images.put(rec, PDF_IMAGE_RUNS)
+        images.put(rec + 1, data_at as int)
+        images.put(rec + 2, (mask_at - data_at) as int)
+        images.put(rec + 9, mask_at as int)
+        images.put(rec + 10, (image_data.get_length() - mask_at) as int)
     }
 
     ; The size in pixels of an image file, without taking it: true for a
@@ -1396,6 +1439,8 @@ define PdfDocument
         if out.get_length() > 0
             return out.as_slice()
         open := false
+        ; (which of them has a soft mask, an object of its own, shows now)
+        this.decode_images()
         let n_pages page_start.get_length()
         let n_images this.image_count() as size_t
         ; the numbers of the objects: catalog, page tree, the fonts in use,
