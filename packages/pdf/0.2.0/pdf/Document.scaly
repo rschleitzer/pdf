@@ -14,8 +14,9 @@
 ; depends on the day or the machine: the same calls write the same bytes.
 ;
 ; Everything a page holds is appended to ONE content buffer, a page being a
-; range of it; images, destinations, links and page labels are flat records
-; beside it. The objects are numbered and written by `finish`.
+; range of it; images, destinations, links, page labels and the entries of
+; the outline are flat records beside it. The objects are numbered and
+; written by `finish`.
 
 use pdf.Font.PdfFont
 use pdf.Inflate.PdfInflate
@@ -27,6 +28,7 @@ define PDF_IMAGE_REC: size_t 11
 define PDF_DEST_REC: size_t 4
 define PDF_LABEL_REC: size_t 3
 define PDF_LINK_REC: size_t 8
+define PDF_OUTLINE_REC: size_t 5
 
 ; what an image's data is
 define PDF_IMAGE_JPEG: int 0
@@ -64,6 +66,13 @@ define PdfDocument
     var link_uris: Array[u8]
     ; page labels: first page, style (a character of D r R a A), first number
     var labels: Array[int]
+    ; the outline: the entry each is under (-1: the top), where its title is
+    ; in `outline_texts` and its length, where the name of its destination is
+    ; and its length
+    var outlines: Array[int]
+    var outline_texts: Array[u8]
+    ; how many levels of the outline show opened (set_outline_open)
+    var outline_open: int
     var title: Array[u8]
     ; the fonts given: their files one after the other, a record each
     ; (pdf/TrueType.scaly), their PostScript names, and what the document
@@ -104,6 +113,9 @@ define PdfDocument
         links := Array[int]^this()
         link_uris := Array[u8]^this()
         labels := Array[int]^this()
+        outlines := Array[int]^this()
+        outline_texts := Array[u8]^this()
+        outline_open := 1
         title := Array[u8]^this()
         font_data := Array[u8]^this()
         font_records := Array[int]^this()
@@ -864,6 +876,34 @@ define PdfDocument
         link_uris.add(target)
     }
 
+    ; ---- the outline ---------------------------------------------------------
+
+    ; An entry of the outline a reader shows beside the pages (bookmarks): its
+    ; title, UTF-8, and the named destination it goes to (add_destination,
+    ; before or after). It is under `parent`, an entry added before, or at the
+    ; top for -1. Answers its number, for the entries under it.
+    procedure add_outline(mutable this, parent: int, title: Slice[u8], destination: Slice[u8]) returns int
+    {
+        let n (outlines.get_length() / PDF_OUTLINE_REC) as int
+        var under parent
+        if under >= n
+            under := 0 - 1
+        outlines.add(under)
+        outlines.add(outline_texts.get_length() as int)
+        outlines.add(title.length as int)
+        outline_texts.add(title)
+        outlines.add(outline_texts.get_length() as int)
+        outlines.add(destination.length as int)
+        outline_texts.add(destination)
+        n
+    }
+
+    ; How many levels of the outline show opened when the file is opened: 1
+    ; (the default) shows the top entries with the entries under them, 0 only
+    ; the top ones.
+    procedure set_outline_open(mutable this, levels: int)
+        outline_open := levels
+
     ; The page (from 0) a destination lies on, -1 when nothing has that name.
     function destination_page(this, name: Slice[u8]) returns int
     {
@@ -1406,6 +1446,14 @@ define PdfDocument
             dests_object := next
             next := next + 1
         }
+        ; the outline: its root, then an entry each
+        let n_outlines outlines.get_length() / PDF_OUTLINE_REC
+        var outline_root: size_t 0
+        if n_outlines > 0
+        {
+            outline_root := next
+            next := next + 1 + n_outlines
+        }
         let info_object next
         let count next + 1
 
@@ -1433,6 +1481,12 @@ define PdfDocument
             this.put(out, " /Dests ")
             this.put_int(out, dests_object as int)
             this.put(out, " 0 R")
+        }
+        if outline_root <> 0
+        {
+            this.put(out, " /Outlines ")
+            this.put_int(out, outline_root as int)
+            this.put(out, " 0 R /PageMode /UseOutlines")
         }
         if labels.get_length() > 0
         {
@@ -1644,6 +1698,9 @@ define PdfDocument
             this.put(out, "\n>>\nendobj\n")
         }
 
+        if outline_root <> 0
+            this.write_outline(outline_root)
+
         ; the information
         this.begin_object(info_object)
         this.put(out, "<<")
@@ -1674,6 +1731,123 @@ define PdfDocument
         this.put_int(out, xref as int)
         this.put(out, "\n%%EOF\n")
         out.as_slice()
+    }
+
+    ; The outline: its root as object `root`, entry i as object root + 1 + i.
+    ; An entry shows opened when it is within the first `outline_open` levels;
+    ; its /Count is then the number of entries a reader shows under it, else
+    ; the negative of what it would show opened.
+    procedure write_outline(mutable this, root: size_t)
+    {
+        let n outlines.get_length() / PDF_OUTLINE_REC
+        ; under each entry and the root (at n): the first and the last entry,
+        ; and of each entry the one before and after it under the same one
+        var first_of Array[int]()
+        var last_of Array[int]()
+        var prev_of Array[int]()
+        var next_of Array[int]()
+        var level Array[int]()
+        var shown Array[int]()
+        var i: size_t 0
+        while i <= n
+        {
+            first_of.add(0 - 1)
+            last_of.add(0 - 1)
+            prev_of.add(0 - 1)
+            next_of.add(0 - 1)
+            level.add(0)
+            shown.add(0)
+            i := i + 1
+        }
+        i := 0
+        while i < n
+        {
+            let parent outlines[i * PDF_OUTLINE_REC]
+            var p n
+            if parent >= 0
+            {
+                p := parent as size_t
+                level.put(i, level[p] + 1)
+            }
+            if first_of[p] < 0
+                first_of.put(p, i as int)
+            else
+            {
+                let before last_of[p] as size_t
+                next_of.put(before, i as int)
+                prev_of.put(i, before as int)
+            }
+            last_of.put(p, i as int)
+            i := i + 1
+        }
+        ; what a reader shows under each: an entry comes after the one it is
+        ; under, so from the end every entry is counted before its own
+        i := n
+        while i > 0
+        {
+            i := i - 1
+            let parent outlines[i * PDF_OUTLINE_REC]
+            var p n
+            if parent >= 0
+                p := parent as size_t
+            var add 1
+            if level[i] < outline_open
+                add := add + shown[i]
+            shown.put(p, shown[p] + add)
+        }
+        this.begin_object(root)
+        this.put(out, "<< /Type /Outlines /First ")
+        this.put_int(out, (root + 1 + (first_of[n] as size_t)) as int)
+        this.put(out, " 0 R /Last ")
+        this.put_int(out, (root + 1 + (last_of[n] as size_t)) as int)
+        this.put(out, " 0 R /Count ")
+        this.put_int(out, shown[n])
+        this.put(out, " >>\nendobj\n")
+        i := 0
+        while i < n
+        {
+            let r i * PDF_OUTLINE_REC
+            this.begin_object(root + 1 + i)
+            this.put(out, "<< /Title ")
+            let title_at outlines[r + 1] as size_t
+            this.put_text(out, outline_texts.as_slice().subslice(title_at, title_at + (outlines[r + 2] as size_t)))
+            this.put(out, " /Parent ")
+            let parent outlines[r]
+            if parent >= 0
+                this.put_int(out, (root + 1 + (parent as size_t)) as int)
+            else
+                this.put_int(out, root as int)
+            this.put(out, " 0 R")
+            if prev_of[i] >= 0
+            {
+                this.put(out, " /Prev ")
+                this.put_int(out, (root + 1 + (prev_of[i] as size_t)) as int)
+                this.put(out, " 0 R")
+            }
+            if next_of[i] >= 0
+            {
+                this.put(out, " /Next ")
+                this.put_int(out, (root + 1 + (next_of[i] as size_t)) as int)
+                this.put(out, " 0 R")
+            }
+            if first_of[i] >= 0
+            {
+                this.put(out, " /First ")
+                this.put_int(out, (root + 1 + (first_of[i] as size_t)) as int)
+                this.put(out, " 0 R /Last ")
+                this.put_int(out, (root + 1 + (last_of[i] as size_t)) as int)
+                this.put(out, " 0 R /Count ")
+                if level[i] < outline_open
+                    this.put_int(out, shown[i])
+                else
+                    this.put_int(out, 0 - shown[i])
+            }
+            this.put(out, " /Dest /")
+            let dest_at outlines[r + 3] as size_t
+            this.put_name(out, outline_texts.as_slice().subslice(dest_at, dest_at + (outlines[r + 4] as size_t)))
+            this.put(out, " >>\nendobj\n")
+            i := i + 1
+        }
     }
 
     ; Finish and write the file. False when it cannot be written.

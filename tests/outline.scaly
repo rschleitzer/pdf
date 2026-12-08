@@ -1,0 +1,80 @@
+; The outline: entries a reader shows beside the pages, each going to a named
+; destination. Three pages; at the top "One" with "One.a" under it and
+; "One.a.i" under that, and "Two" with a title outside ASCII; "One.a" is added
+; before its destination is set. Opened one level deep, the reader shows One,
+; One.a and Two: One counts 1 shown under it, One.a (closed) -1, and the root
+; 3.
+;   pages     the number of pages
+;   entries   how many outline entries the file has
+;   root      whether the root counts the three entries shown
+;   counts    whether One counts 1 and One.a -1
+;   utf16     whether the title outside ASCII stands in UTF-16 (FEFF ...)
+;   catalog   whether the catalog names the outline and opens it
+;   dest      whether the third entry goes to its destination by name
+;   bytes     the length of the file and the sum of its bytes: the same calls
+;             write the same file
+; Expected: pages 3 entries 4 root true counts true utf16 true catalog true dest true bytes 2094 10130
+
+package scaly 0.2.0
+package pdf 0.2.0
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+; How often `what` stands in `bytes`.
+function count(bytes: Slice[u8], what: Slice[u8]) returns int
+{
+    var n 0
+    var i: size_t 0
+    while i + what.length <= bytes.length
+    {
+        var j: size_t 0
+        while j < what.length and bytes[i + j] = what[j]
+            j := j + 1
+        if j = what.length
+            n := n + 1
+        i := i + 1
+    }
+    n
+}
+
+procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
+{
+    var doc PdfDocument()
+    let font PdfFont.select("Arial", false, false)
+    doc.begin_page(300000, 200000)
+    doc.text(font, 12000, 72000, 100000, "One")
+    doc.add_destination("one", 80000)
+    let one doc.add_outline(0 - 1, "One", "one")
+    let one_a doc.add_outline(one, "One.a", "one-a")
+    doc.end_page()
+    doc.begin_page(300000, 200000)
+    doc.text(font, 12000, 72000, 100000, "One.a")
+    doc.add_destination("one-a", 80000)
+    doc.add_outline(one_a, "One.a.i", "one-a")
+    doc.end_page()
+    doc.begin_page(300000, 200000)
+    doc.text(font, 12000, 72000, 100000, "Two")
+    doc.add_destination("two", 80000)
+    doc.add_outline(0 - 1, "Zwei Über", "two")
+    doc.end_page()
+    let bytes doc.finish()
+    var sum 0
+    var i: size_t 0
+    while i < bytes.length
+    {
+        sum := (sum + (bytes[i] as int)) % 65521
+        i := i + 1
+    }
+    let entries count(bytes, "<< /Title ")
+    let root count(bytes, "/Type /Outlines /First 12 0 R /Last 15 0 R /Count 3 >>") = 1
+    let counts count(bytes, "0 R /Count 1 /Dest /one >>") = 1 and count(bytes, "0 R /Count -1 /Dest /one-a >>") = 1
+    let utf16 count(bytes, "/Title <FEFF005A0077006500690020") = 1
+    let catalog count(bytes, "/Outlines 11 0 R /PageMode /UseOutlines") = 1
+    let dest count(bytes, "/Title (One.a.i) /Parent 13 0 R /Dest /one-a >>") = 1
+    print "pages `doc.page_count()` entries `entries` root `root` counts `counts` utf16 `utf16` catalog `catalog` dest `dest` bytes `bytes.length` `sum`\n"
+    ; given a name, the file is kept to be looked at
+    if argc > 1
+        doc.write(String(*(argv + 1)))
+    0
+}
