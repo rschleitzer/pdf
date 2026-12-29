@@ -1,0 +1,136 @@
+<chapter xml:id="install-project">
+  <title>In ein Projekt</title>
+
+  <section xml:id="install-project-line">
+    <title>Die Zeile, die das Paket deklariert</title>
+    <para><indexterm significance="preferred"><primary>Deklaration des Pakets</primary></indexterm><indexterm><primary><literal>package pdf</literal></primary></indexterm>Ein Programm sagt ganz am Anfang, aus welchen Paketen es
+      besteht. Für pdf ist das hier die zweite Zeile: der Name, die
+      Version und die Adresse, von der das Paket geholt wird.</para>
+    <programlisting language="scaly">package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+var doc PdfDocument()
+doc.begin_page(595276, 841890)
+let font PdfFont.select("Helvetica", false, false)
+doc.text(font, 12000, 72000, 100000, "The package is here.")
+doc.end_page()
+if doc.write(String("install-hello.pdf"))
+    print "install-hello.pdf is written"</programlisting>
+    <para>Die Zeilen, die mit <literal>use</literal> beginnen, nennen die
+      Typen des Pakets, von denen im Programm die Rede ist.
+      <classname>PdfDocument</classname> ist das Dokument;
+      <classname>PdfFont</classname> kennt die Standardschriften. Ein
+      Programm, das nach Schriftdateien sucht, nennt einen dritten Typ,
+      <literal>pdf.FontFiles.PdfFontFiles</literal>.</para>
+    <para>Ist die Datei als
+      <filename role="made">hello.scaly</filename> gespeichert, wird das
+      Programm so gebaut und ausgeführt:</para>
+    <programlisting language="sh">scaly build hello.scaly -o hello
+./hello</programlisting>
+    <para><command>scaly run hello.scaly</command> erledigt beides auf
+      einmal.</para>
+  </section>
+
+  <section xml:id="install-project-fetch">
+    <title>Der erste Build holt das Paket</title>
+    <para><indexterm significance="preferred"><primary>Holen des Pakets</primary></indexterm>Wird auf einem Rechner zum ersten Mal ein Programm gebaut, das
+      das Paket deklariert, holt das Werkzeug das Paket und meldet das.
+      Hier sind dieser erste Build, ein Lauf des Programms, ein Blick auf
+      das, was geholt wurde, und ein zweiter Build:</para>
+    <screen>scaly: fetching pdf 0.2.0 from github.com/rschleitzer/pdf
+install-hello.pdf is written
+kept: pdf pdf.scaly 
+published: no
+built again</screen>
+    <para>(Dieser Lauf ist eines der Beispiele, die zusammen mit diesen
+      Büchern aufbewahrt und wieder ausgeführt werden, wenn sich das Paket
+      ändert. Damit er ohne Netz auskommt, holt er das Paket aus einer
+      Kopie des Repositorys auf dem Rechner und zeigt an deren Stelle die
+      Adresse, und was er holt, bewahrt er in einem eigenen Verzeichnis
+      auf.)</para>
+    <para>Die erste Zeile stammt vom Werkzeug. Danach läuft das Programm.
+      Geholt wurde nur das eine Verzeichnis der Version, mit der
+      Wurzeldatei <filename role="made">pdf.scaly</filename> und dem
+      Verzeichnis der Module; keine andere Datei des Repositorys wird
+      abgelegt. (Daneben unterhält das Werkzeug einen kleinen eigenen
+      Git-Speicher, <filename role="made">.git-store</filename>.) Der
+      zweite Build holt nichts und meldet nichts.</para>
+    <para><indexterm><primary>geholte Pakete</primary></indexterm><indexterm><primary><envar role="scaly">SCALY_PACKAGES</envar></primary></indexterm>Geholte Pakete werden für alle Programme eines Benutzers
+      aufbewahrt, und zwar in
+      <filename role="made">~/.scaly/packages</filename> oder in dem
+      Verzeichnis, das die Variable
+      <envar role="scaly">SCALY_PACKAGES</envar> nennt. pdf liegt dort
+      unter
+      <filename role="made">github.com/rschleitzer/pdf/packages/pdf/0.2.0</filename>.
+      Neben das Verzeichnis schreibt das Werkzeug eine kleine Datei,
+      <filename role="made">0.2.0.fetched</filename>. In ihr stehen der
+      Commit und der Git-Tree dessen, was geholt wurde, die Adresse und ob
+      die Version veröffentlicht war; die Zeile <literal>published:
+      no</literal> (veröffentlicht: nein) oben stammt daraus. Die Dateien
+      können Sie jederzeit lesen, sie sind aber schreibgeschützt abgelegt:
+      Geändert wird das Paket in einer Kopie innerhalb eines Projekts
+      (<xref linkend="install-project-copy"/>), nicht hier.</para>
+  </section>
+
+  <section xml:id="install-project-newer">
+    <title>Welche Dateien zu einer Version gehören, und ein neuerer Stand</title>
+    <para><indexterm><primary>veröffentlichte Version</primary></indexterm>Von einer veröffentlichten Version bekommt ein Build immer die
+      Dateien des Commits, bei dem sie veröffentlicht wurde, gleich wann
+      er sie verlangt. Was nicht diesen Dateien entspricht, lehnt das
+      Werkzeug beim Holen ab.</para>
+    <para><indexterm><primary><command>scaly update</command></primary></indexterm>Ist eine Version noch nicht veröffentlicht – so wie 0.2.0 zu
+      der Zeit, in der diese Bücher geschrieben werden –, nimmt der erste
+      Build die Spitze des Hauptbranches des Repositorys, und der Rechner bleibt bei diesem
+      Commit: Von selbst ändert sich für ein Programm nichts. So
+      kommen Sie zu dem Stand, den das Repository inzwischen hat:</para>
+    <programlisting language="sh">scaly update hello.scaly</programlisting>
+    <para>Der Befehl holt die Pakete des Programms, deren Version nicht
+      veröffentlicht ist, noch einmal und meldet für jedes, ob sich die
+      Spitze bewegt hat; wenn nicht, lautet die Meldung
+      <computeroutput>pdf 0.2.0: the head is still</computeroutput> (die
+      Spitze ist noch immer), gefolgt vom Commit. Eine veröffentlichte
+      Version lässt er unangetastet.</para>
+  </section>
+
+  <section xml:id="install-project-copy">
+    <title>Eine Kopie im Projekt</title>
+    <para><indexterm><primary>Kopie des Pakets in einem Projekt</primary></indexterm><indexterm><primary><filename role="made">packages</filename> (das Verzeichnis eines Projekts)</primary></indexterm>Das Werkzeug sucht ein Paket an drei Orten, in dieser
+      Reihenfolge: unter den Paketen der Scaly-Installation; im
+      Verzeichnis <filename role="made">packages</filename> des
+      Verzeichnisses, in dem es gestartet wird; und, wenn die Deklaration
+      eine Adresse nennt, unter dem, was von dort geholt wurde. Ein
+      Projekt, das auf seiner obersten Ebene
+      <filename role="made">packages/pdf/0.2.0/</filename> hat, wird also
+      mit dieser Kopie gebaut und holt nichts, ob in seiner Deklaration
+      eine Adresse steht oder nicht. So lässt sich ohne Netz arbeiten, ein
+      Projekt auf die Dateien festlegen, mit denen es getestet wurde, und
+      eine Änderung am Paket ausprobieren:</para>
+    <programlisting language="sh">git clone https://github.com/rschleitzer/pdf.git
+mkdir -p <replaceable>project</replaceable>/packages
+cp -R pdf/packages/pdf <replaceable>project</replaceable>/packages/</programlisting>
+    <para>Ein Link anstelle der Kopie genügt ebenso. Das Werkzeug wird
+      dann in <replaceable>Projekt</replaceable> gestartet; ein Build, der
+      anderswo gestartet wird, sieht das Verzeichnis nicht, es sei denn,
+      die Variable
+      <envar role="scaly">SCALY_PROJECT</envar> nennt das Projekt.</para>
+    <para>Eine Deklaration ohne Adresse,
+      <literal>package pdf 0.2.0</literal>, lässt sich nur durch eine
+      solche Kopie oder durch die Installation erfüllen. Die Tests des
+      Pakets deklarieren es so, weil sie im Repository selbst gebaut
+      werden.</para>
+  </section>
+
+  <section xml:id="install-project-away">
+    <title>Das Paket entfernen</title>
+    <para>Ein Programm benutzt das Paket nicht mehr, sobald die Zeile
+      daraus verschwunden ist. Was geholt wurde, bleibt unter
+      <filename role="made">~/.scaly/packages</filename> liegen, bis dort
+      das Verzeichnis
+      <filename role="made">github.com/rschleitzer/pdf</filename> gelöscht
+      wird; das Werkzeug holt das Paket noch einmal, wenn ein Build es
+      verlangt.</para>
+  </section>
+</chapter>

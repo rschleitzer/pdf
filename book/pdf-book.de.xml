@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE set PUBLIC "-//dazy//DTD DocBook V5.2.1-Based Variant dazy V1.0//EN"
+  "docbook/dazy.dtd" [
+  <!ENTITY install-what SYSTEM "chapters/de/install-what.xml">
+  <!ENTITY install-project SYSTEM "chapters/de/install-project.xml">
+  <!ENTITY install-tests SYSTEM "chapters/de/install-tests.xml">
+
+  <!ENTITY first SYSTEM "chapters/de/first.xml">
+  <!ENTITY text SYSTEM "chapters/de/text.xml">
+  <!ENTITY fonts SYSTEM "chapters/de/fonts.xml">
+  <!ENTITY drawing SYSTEM "chapters/de/drawing.xml">
+  <!ENTITY images SYSTEM "chapters/de/images.xml">
+  <!ENTITY navigation SYSTEM "chapters/de/navigation.xml">
+  <!ENTITY twice SYSTEM "chapters/de/twice.xml">
+  <!ENTITY ref-units SYSTEM "chapters/de/ref-units.xml">
+  <!ENTITY ref-document SYSTEM "chapters/de/ref-document.xml">
+  <!ENTITY ref-font SYSTEM "chapters/de/ref-font.xml">
+  <!ENTITY ref-fontfiles SYSTEM "chapters/de/ref-fontfiles.xml">
+  <!ENTITY ref-fonts SYSTEM "chapters/de/ref-fonts.xml">
+  <!ENTITY ref-images SYSTEM "chapters/de/ref-images.xml">
+  <!ENTITY ref-beneath SYSTEM "chapters/de/ref-beneath.xml">
+  <!ENTITY not-here SYSTEM "chapters/de/not-here.xml">
+
+  <!ENTITY dev-overview SYSTEM "chapters/de/dev-overview.xml">
+  <!ENTITY dev-file SYSTEM "chapters/de/dev-file.xml">
+  <!ENTITY dev-fonts SYSTEM "chapters/de/dev-fonts.xml">
+  <!ENTITY dev-images SYSTEM "chapters/de/dev-images.xml">
+  <!ENTITY dev-testing SYSTEM "chapters/de/dev-testing.xml">
+  <!ENTITY dev-change SYSTEM "chapters/de/dev-change.xml">
+  <!ENTITY dev-books SYSTEM "chapters/de/dev-books.xml">
+]>
+<set xmlns="http://docbook.org/ns/docbook" version="5.2" xml:lang="de" xml:id="pdf">
+  <info>
+    <title>Das pdf-Buch</title>
+    <subtitle>PDF-Dateien aus einem Scaly-Programm schreiben</subtitle>
+    <releaseinfo>Für Version 0.2.0 des Pakets</releaseinfo>
+    <abstract>
+      <para>pdf ist ein Paket für die Programmiersprache Scaly. Es
+        schreibt PDF-Dateien: Seiten mit Text, Linien, Formen und
+        Bildern, mit benannten Sprungzielen, Links, einer Gliederung
+        und Seitenbezeichnungen. Es setzt Seitenelemente dorthin, wo
+        ein Programm sie haben will, und braucht keine Bibliothek.
+        Dies sind die drei Bücher zu dem Paket.
+        <citetitle>Installation</citetitle> bringt es in ein Programm.
+        Das <citetitle>Benutzerhandbuch</citetitle> ist zuerst ein
+        Rundgang vom ersten Dokument bis zu einer Seite mit Schriften,
+        Bildern und Links und dann die Referenz aller Prozeduren. Das
+        <citetitle>Entwicklerhandbuch</citetitle> sagt, wie das Paket
+        gemacht ist und was gelten muss, wenn es geändert wird.</para>
+      <para>Die drei sind ein einziges DocBook-Dokument, eine Reihe von
+        Büchern. Jedes Programm, das sie zeigen, wurde kompiliert und
+        ausgeführt, und die Datei, die es schrieb, wurde wieder
+        eingelesen.</para>
+    </abstract>
+  </info>
+
+  <book xml:id="book-install">
+    <info>
+      <title>Installation</title>
+      <subtitle>Wie das Paket in ein Scaly-Programm kommt</subtitle>
+      <releaseinfo>Für Version 0.2.0 des Pakets</releaseinfo>
+      <abstract>
+        <para>Wie das Paket pdf in ein Programm kommt: was es braucht,
+          die eine Zeile, die es deklariert, woher das Werkzeug es holt
+          und wo es das Paket aufbewahrt, welche Version ein Programm
+          bekommt und wie es eine neuere bekommt, eine Kopie des Pakets
+          in einem Projekt und das Repository mit seinen Tests.</para>
+        <para>Dies ist das erste der drei Bücher des
+          <citetitle>pdf-Buchs</citetitle>. Wie man das Paket benutzt,
+          ist Thema des <citetitle>Benutzerhandbuchs</citetitle>; wie es
+          gemacht ist, steht im
+          <citetitle>Entwicklerhandbuch</citetitle>.</para>
+      </abstract>
+    </info>
+
+    &install-what;
+    &install-project;
+    &install-tests;
+
+    <index xml:id="index-install"/>
+  </book>
+
+  <book xml:id="book-user">
+    <info>
+      <title>Benutzerhandbuch</title>
+      <subtitle>Seiten, Text, Formen, Bilder und Links aus einem Scaly-Programm</subtitle>
+      <releaseinfo>Für Version 0.2.0 des Pakets</releaseinfo>
+      <abstract>
+        <para>Die Anleitung zum Paket pdf, in zwei Teilen. Der Rundgang
+          führt vom ersten Dokument zu Seiten mit eigenen Schriften,
+          Formen, Bildern, Links, einer Gliederung und
+          Seitenbezeichnungen; jedes seiner Programme wurde kompiliert
+          und ausgeführt. Die Referenz führt jede Prozedur auf, die ein
+          Programm aufruft, mit dem, was sie erwartet, und dem, was sie
+          liefert: Einheiten und Koordinaten, das Dokument, die
+          Standardschriften, die Schriftdateien eines Verzeichnisses,
+          was von einer Schrift und von einem Bild in die Datei kommt,
+          die Module unter dem Dokument und am Ende, was nicht enthalten
+          ist.</para>
+        <para>Dies ist das zweite der drei Bücher des
+          <citetitle>pdf-Buchs</citetitle>. Wie das Paket in ein
+          Programm kommt, ist Thema von
+          <citetitle>Installation</citetitle>; wie es gemacht ist, steht
+          im <citetitle>Entwicklerhandbuch</citetitle>.</para>
+      </abstract>
+    </info>
+
+    <part xml:id="part-tour">
+      <title>Ein Rundgang</title>
+      &first;
+      &text;
+      &fonts;
+      &drawing;
+      &images;
+      &navigation;
+      &twice;
+    </part>
+
+    <part xml:id="part-reference">
+      <title>Referenz</title>
+      &ref-units;
+      &ref-document;
+      &ref-font;
+      &ref-fontfiles;
+      &ref-fonts;
+      &ref-images;
+      &ref-beneath;
+    </part>
+
+    &not-here;
+
+    <index xml:id="index"/>
+  </book>
+
+  <book xml:id="book-developer">
+    <info>
+      <title>Entwicklerhandbuch</title>
+      <subtitle>Wie das Paket gemacht ist – für alle, die es ändern</subtitle>
+      <releaseinfo>Für Version 0.2.0 des Pakets</releaseinfo>
+      <abstract>
+        <para>Wie das Paket pdf gebaut ist und warum es so gebaut ist:
+          seine Module, wie die Datei Objekt für Objekt geschrieben
+          wird, wie eine Schrift gelesen, auf die benutzten Glyphen
+          beschränkt und eingebettet wird, wie ein Bild in die Datei
+          kommt, die Tests und die Werkzeuge, wie eine Änderung entsteht
+          und eine Version veröffentlicht wird, und diese Bücher. Jedes
+          Kapitel sagt, wozu sein Baustein da ist, wie dessen Teile
+          zusammenarbeiten und was darin gelten muss: die Regeln, die
+          man bricht, wenn man das Naheliegende tut, jede mit dem Test,
+          der sie sichert.</para>
+        <para>Dies ist das dritte der drei Bücher des
+          <citetitle>pdf-Buchs</citetitle>. Wie das Paket in ein
+          Programm kommt, ist Thema von
+          <citetitle>Installation</citetitle>; wie man es benutzt, steht
+          im <citetitle>Benutzerhandbuch</citetitle>.</para>
+      </abstract>
+    </info>
+
+    &dev-overview;
+    &dev-file;
+    &dev-fonts;
+    &dev-images;
+    &dev-testing;
+    &dev-change;
+    &dev-books;
+
+    <index xml:id="index-developer"/>
+  </book>
+</set>

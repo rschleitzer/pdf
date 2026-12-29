@@ -135,10 +135,10 @@
       </tgroup>
     </informaltable>
     <para>The document is the largest by far, some 2700 lines of the
-      8000 the repository has in Scaly and Python, tests and tools
-      included and the books' own scripts aside; the font module
-      is about 1150, the module that reads PDF objects and the decoder about
-      700 and 440, and the rest are small.</para>
+      8400 the repository has in Scaly and Python, tests and tools
+      included and the books' own scripts aside; the module that reads
+      font files is about 1270, the module that reads PDF objects and
+      the decoder about 700 and 440, and the rest are small.</para>
     <para><indexterm><primary>types of the package</primary></indexterm>The six types are of two kinds.
       <classname>PdfDocument</classname>,
       <classname>PdfFontFiles</classname> and
@@ -149,8 +149,8 @@
       <classname>PdfObjects</classname> are only names under which
       functions are gathered; their one field, where they have one,
       is never used, and everything they work on is handed to them.
-      That is how the font module can answer every question about
-      a font without a font object: the font is a record in a list of
+      That is how the module that reads font files can answer every
+      question about a font without a font object: the font is a record in a list of
       its caller.</para>
   </section>
 

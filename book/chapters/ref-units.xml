@@ -228,8 +228,8 @@
     <para><indexterm><primary>-1 (the answer for what is refused)</primary></indexterm>-1 is the answer for what could not be taken or is not
       there: a file that is no font or no image, a name no destination
       has. It is an answer to look at. Handed on, it stops nothing and
-      is reported by nothing: a call that names a font, an image or a
-      page there is not does nothing, and a question about one answers
+      is reported by nothing: a call that names a font or an image
+      there is not does nothing, and a question about one answers
       0, false or nothing, or the value its section in
       <xref linkend="ref-document"/> names. So a program that does not
       look has pages without their text or their images and no word

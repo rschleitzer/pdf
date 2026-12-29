@@ -1,0 +1,275 @@
+<chapter xml:id="ref-units">
+  <title>Einheiten, Koordinaten und Farben</title>
+  <para>Dieser Teil ist die Referenz: was jede Prozedur erwartet und was
+    sie liefert. Sein erstes Kapitel erklärt, was die Zahlen bedeuten,
+    die allen Prozeduren gemeinsam sind.</para>
+
+  <section xml:id="ref-units-lengths">
+    <title>Eine Länge ist eine ganze Zahl von Tausendsteln eines Punkts</title>
+    <para><indexterm significance="preferred"><primary>Tausendstel eines Punkts</primary></indexterm><indexterm><primary>Längen, ihre Einheit</primary></indexterm>Jede Länge – eine Seitengröße, eine Position, eine
+      Schriftgröße, eine Stärke, ein Radius, ein Abstand – ist ein
+      <literal>int</literal> in Tausendsteln eines Punkts. Ein Zoll hat
+      72 Punkt, also gilt:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>eine Länge</entry>
+            <entry>in Tausendsteln eines Punkts</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>ein Punkt</entry>
+            <entry>1000</entry>
+          </row>
+          <row>
+            <entry>ein Zoll</entry>
+            <entry>72000</entry>
+          </row>
+          <row>
+            <entry>ein Millimeter</entry>
+            <entry>72000 / 25,4, etwa 2835</entry>
+          </row>
+          <row>
+            <entry>ein Zentimeter</entry>
+            <entry>etwa 28346</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary>Seitengrößen</primary></indexterm><indexterm><primary>A4</primary></indexterm><indexterm><primary>Letter (Papierformat)</primary></indexterm>Die üblichen Papierformate, hochkant, auf ganze
+      Einheiten gerundet:</para>
+    <informaltable>
+      <tgroup cols="3">
+        <thead>
+          <row>
+            <entry>Format</entry>
+            <entry>Breite</entry>
+            <entry>Höhe</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>A3 (297 mal 420 mm)</entry>
+            <entry>841890</entry>
+            <entry>1190551</entry>
+          </row>
+          <row>
+            <entry>A4 (210 mal 297 mm)</entry>
+            <entry>595276</entry>
+            <entry>841890</entry>
+          </row>
+          <row>
+            <entry>A5 (148 mal 210 mm)</entry>
+            <entry>419528</entry>
+            <entry>595276</entry>
+          </row>
+          <row>
+            <entry>Letter (8,5 mal 11 Zoll)</entry>
+            <entry>612000</entry>
+            <entry>792000</entry>
+          </row>
+          <row>
+            <entry>Legal (8,5 mal 14 Zoll)</entry>
+            <entry>612000</entry>
+            <entry>1008000</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Bei einem querliegenden Blatt sind die beiden Zahlen
+      vertauscht. Das Programm <literal>first-units</literal> aus
+      <xref linkend="first"/> zeigt eine Funktion, die Millimeter
+      umrechnet.</para>
+    <para>In der Datei steht eine Länge in Punkt, mit so vielen ihrer
+      drei Nachkommastellen, wie nicht null sind: 72000 wird als
+      <literal>72</literal> geschrieben, 500 als
+      <literal>0.5</literal>, 595276 als <literal>595.276</literal>.
+      Gerundet wird dabei nichts.</para>
+  </section>
+
+  <section xml:id="ref-units-coordinates">
+    <title>Eine Position wird von der linken oberen Ecke aus gemessen</title>
+    <para><indexterm significance="preferred"><primary>Koordinaten</primary></indexterm>x wächst nach rechts und y nach unten, beide von der linken
+      oberen Ecke der offenen Seite aus. Die Datei selbst zählt von der
+      linken unteren Ecke; das Paket rechnet jedes y mit der Höhe der
+      offenen Seite um.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Text</term>
+        <listitem>
+          <para><indexterm><primary>Grundlinie</primary></indexterm>wird mit dem linken Ende seiner Grundlinie an die
+            Position gesetzt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Ein Rechteck, ein Bild, ein Link</term>
+        <listitem>
+          <para>ist durch seine linke obere Ecke, seine Breite und seine
+            Höhe gegeben.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Ein Kreis</term>
+        <listitem>
+          <para>ist durch seinen Mittelpunkt und seinen Radius
+            gegeben.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Eine Linie, ein Punkt eines Pfads</term>
+        <listitem>
+          <para>ist durch die zugehörigen Punkte gegeben. Die Stärke
+            einer Linie liegt je zur Hälfte auf beiden Seiten dieser
+            Punkte.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Ein Sprungziel</term>
+        <listitem>
+          <para>ist eine Höhe auf seiner Seite, also nur ein y.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Nichts hält ein Seitenelement auf der Seite fest: Eine Position
+      darf negativ sein oder jenseits der Seitengröße liegen, und was
+      außerhalb liegt, steht in der Datei und wird nicht gezeigt.</para>
+  </section>
+
+  <section xml:id="ref-units-fonts">
+    <title>Größen, Breiten und die eigenen Einheiten einer Schrift</title>
+    <para><indexterm><primary>Einheiten einer Schrift</primary></indexterm><indexterm><primary>Schriftgröße</primary></indexterm>Eine Schriftgröße ist eine Länge wie jede andere: 12000 sind
+      zwölf Punkt. Was für eine Schriftgröße gemessen wird – mit
+      <function>text_width</function>,
+      <function>unkerned_width</function>,
+      <function>line_height</function>, <function>descent</function>,
+      <function>underline</function>,
+      <function>score_thickness</function>, <function>strike</function>
+      und <function>cap_height</function> –, wird in der Einheit
+      geliefert, in der die Größe angegeben war. Wer Tausendstel eines
+      Punkts übergibt, bekommt Tausendstel eines Punkts.</para>
+    <para>Drei Funktionen liefern ihren Wert stattdessen in den eigenen
+      Einheiten der Schrift, weil sie wiedergeben, was in der Schrift
+      steht, und keine Größe erwarten: <function>advance</function>, die Breite
+      eines einzelnen Zeichens; <function>kern</function>, die
+      Verschiebung eines Paars; und <function>math_value</function>.
+      <function>units</function> liefert, wie viele dieser Einheiten die
+      Schriftgröße ausmachen: 1000 bei einer Standardschrift, bei einer
+      übergebenen Schrift das, was ihre Datei angibt, oft 1000 oder 2048.
+      Die Breite bei einer bestimmten Größe ist der Vorschub mal die
+      Größe, geteilt durch die Einheiten.</para>
+    <para>Divisionen sind ganzzahlig und lassen den Rest fallen. Eine
+      Breite wird aus der Summe der Vorschübe und Unterschneidungen eines
+      Textlaufs berechnet und nur einmal am Ende geteilt; ein langer
+      Textlauf ist deshalb so genau wie ein kurzer.</para>
+  </section>
+
+  <section xml:id="ref-units-colours">
+    <title>Farben</title>
+    <para><indexterm significance="preferred"><primary>Farbe</primary></indexterm>Farben bestehen aus Rot, Grün und Blau. Angegeben werden sie
+      auf zwei Arten:</para>
+    <itemizedlist>
+      <listitem>
+        <para><function>set_color</function>,
+          <function>fill_rectangle</function> und
+          <function>fill_circle</function> erwarten drei Zahlen, jede
+          von 0 bis 255.</para>
+      </listitem>
+      <listitem>
+        <para><function>begin_path</function> erwartet eine Farbe als
+          eine einzige Zahl, <literal>0xRRGGBB</literal>: Rot steht im
+          höchsten ihrer drei Bytes. Hier bedeutet -1 keine Farbe: Der
+          Pfad wird nicht gefüllt, oder seine Linie wird nicht
+          gezeichnet.</para>
+      </listitem>
+    </itemizedlist>
+    <para>In der Datei steht eine Farbe als drei Zahlen von 0 bis 1 mit
+      drei Nachkommastellen; ein Farbanteil von 200 wird als
+      <literal>0.784</literal> geschrieben. Jeder der 256 Werte ergibt
+      eine eigene Zahl. Ein Farbanteil unter 0 zählt als 0, einer über
+      255 als 255. Von der einen Zahl, die
+      <function>begin_path</function> erwartet, zählen die drei
+      niedrigsten Bytes, und jede negative Zahl bedeutet keine Farbe.
+      Seitenelemente stehen im Farbraum der Bildschirme, DeviceRGB; einen
+      anderen gibt es nicht.</para>
+  </section>
+
+  <section xml:id="ref-units-numbers">
+    <title>Die Nummern, die ein Dokument vergibt</title>
+    <para><indexterm><primary>Nummer</primary><secondary>einer Schrift</secondary></indexterm><indexterm><primary>Nummer</primary><secondary>eines Bildes</secondary></indexterm>Schriften, Bilder und Einträge der Gliederung werden mit
+      Nummern bezeichnet, jede ein <literal>int</literal>:</para>
+    <variablelist>
+      <varlistentry>
+        <term>Eine Schrift</term>
+        <listitem>
+          <para>0 bis 11 sind die Standardschriften
+            (<xref linkend="ref-font"/>). Die einem Dokument übergebenen
+            Schriften haben die Nummern 12, 13 und so weiter, in der
+            Reihenfolge, in der sie übergeben wurden; diese Nummern
+            gelten nur in diesem Dokument.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Ein Bild</term>
+        <listitem>
+          <para>0, 1 und so weiter, in der Reihenfolge, in der ein
+            Dokument die Bilder angenommen hat, gleich welcher Art sie
+            sind. <function>clear</function> vergisst die Bilder, und die
+            Zählung beginnt von vorn.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Ein Eintrag der Gliederung</term>
+        <listitem>
+          <para>0, 1 und so weiter, in der Reihenfolge, in der die
+            Einträge hinzugefügt wurden. <function>clear</function>
+            vergisst auch sie.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Eine Seite</term>
+        <listitem>
+          <para>hat keine Nummer, die ein Programm sich merkt. Wo eine
+            Seite genannt wird – in <function>add_page_label</function>
+            und in der Antwort von
+            <function>destination_page</function> –, ist die erste Seite
+            0.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary>-1 (die Antwort auf Abgelehntes)</primary></indexterm>-1 ist die Antwort auf das, was nicht angenommen werden konnte
+      oder nicht da ist: eine Datei, die keine Schrift oder kein Bild
+      ist, ein Name, den kein Sprungziel hat. Diese Antwort will geprüft
+      sein. Wird sie weitergereicht, hält sie nichts an und wird auch
+      nirgends gemeldet: Ein Aufruf, der eine Schrift oder ein Bild nennt,
+      die es nicht gibt, tut nichts, und eine Frage danach liefert 0, den
+      Wert falsch oder nichts, oder aber den Wert, den der zugehörige
+      Abschnitt in <xref linkend="ref-document"/> nennt. Ein Programm,
+      das die Antwort nicht prüft, bekommt also Seiten ohne ihren Text
+      oder ihre Bilder und erfährt davon kein Wort.</para>
+  </section>
+
+  <section xml:id="ref-units-text">
+    <title>Text, Bytes und Pfade</title>
+    <para><indexterm><primary>UTF-8</primary></indexterm><indexterm><primary><literal>Slice[u8]</literal></primary></indexterm>Text ist überall UTF-8, wo das Paket ihn erwartet: der
+      gesetzte Text, ein Titel, der Titel eines Eintrags der Gliederung.
+      Er wird als <literal>Slice[u8]</literal> übergeben, als Folge von
+      Bytes; ein Zeichenkettenliteral eines Programms ist eine solche. Ein
+      Byte, mit dem kein UTF-8-Zeichen beginnt, gilt als U+FFFD, das
+      Ersatzzeichen, das eine Standardschrift nicht hat. Auch die Namen
+      von Sprungzielen und die Adressen von Links sind Bytes; ein Name
+      bleibt am besten bei ASCII-Buchstaben, Ziffern, Bindestrichen,
+      Unterstrichen und Punkten, die unverändert in die Datei
+      kommen.</para>
+    <para>Die Bytes einer Schriftdatei oder einer Bilddatei sind
+      ebenfalls ein <literal>Slice[u8]</literal>:
+      <literal>File.read_to_string(path).as_slice()</literal> liest eine
+      Datei. Der Pfad, den <function>write</function> erwartet, und die
+      Pfade, die <classname>PdfFontFiles</classname> erwartet und
+      liefert, sind Werte des Typs <literal>String</literal>.</para>
+    <para>Ein einzelnes Zeichen ist ein <literal>u32</literal>, nämlich
+      seine Nummer in Unicode: <literal>0x20AC</literal> für das
+      Eurozeichen.</para>
+  </section>
+</chapter>

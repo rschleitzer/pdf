@@ -1,0 +1,415 @@
+<chapter xml:id="dev-overview">
+  <title>Woraus das Paket besteht</title>
+  <para>Dieses Buch ist für alle, die das Paket ändern: die einen Fehler
+    beheben, etwas hinzufügen oder wissen wollen, warum es so gebaut ist,
+    wie es ist. Es setzt voraus, dass Sie programmieren können, das
+    <citetitle>Benutzerhandbuch</citetitle> gesehen haben und ungefähr
+    wissen, was eine PDF-Datei ist. Es setzt nicht voraus, dass Sie je in
+    eine Schriftdatei oder ein PNG hineingesehen haben. Dieses erste
+    Kapitel ist die Landkarte: wo alles liegt, welche Module es gibt und
+    die eine Art, auf die überall Daten gehalten werden.</para>
+
+  <section xml:id="dev-overview-layout">
+    <title>Das Repository</title>
+    <para><indexterm><primary>Verzeichnisse des Repositorys</primary></indexterm>Das Repository enthält ein einziges Paket, seine Tests, die
+      Werkzeuge, die zwei Arten seiner Dateien generieren, und diese
+      Bücher:</para>
+    <variablelist>
+      <varlistentry>
+        <term><filename>packages/pdf/0.2.0/</filename></term>
+        <listitem>
+          <para><indexterm><primary><filename>packages/pdf/0.2.0/</filename></primary></indexterm>das Paket, im Verzeichnis seiner Version. Die
+            Wurzeldatei <filename>packages/pdf/0.2.0/pdf.scaly</filename>
+            nennt die Module; sie liegen in
+            <filename>packages/pdf/0.2.0/pdf/</filename>. Der Quellbaum
+            enthält ein einziges Versionsverzeichnis; für die nächste
+            Version wird dieses Verzeichnis umbenannt
+            (<xref linkend="dev-change"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>packages/pdf/published</filename></term>
+        <listitem>
+          <para><indexterm><primary><filename>packages/pdf/published</filename></primary></indexterm>das Register der veröffentlichten Versionen: für jede
+            eine Zeile mit ihrer Nummer, dem Commit, mit dem sie
+            veröffentlicht wurde, und dem Git-Tree ihres Verzeichnisses.
+            Das Scaly-Werkzeug schreibt das Register; eine Zeile darin
+            ändert sich nicht mehr.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>tests/</filename></term>
+        <listitem>
+          <para>zwanzig Testprogramme, das Skript, das sie ausführt
+            (<filename>tests/run.sh</filename>), zwei Skripte zu den
+            veröffentlichten Versionen und in
+            <filename>tests/data/</filename> die Schriften, Bilder und
+            PDF-Dateien, die sie lesen
+            (<xref linkend="dev-testing"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>tools/</filename></term>
+        <listitem>
+          <para><filename>tools/metrics.py</filename> generiert die
+            Breitentabelle der Standardschriften aus den Metrikdateien
+            von Adobe in <filename>tools/afm/</filename>, und
+            <filename>tools/tinyfont.py</filename> schreibt die
+            Schriften der Tests.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>book/</filename></term>
+        <listitem>
+          <para>diese Bücher, ihre Beispiele und die Skripte, die sie
+            prüfen und setzen (<xref linkend="dev-books"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>README.md</filename>, <filename>LICENSE</filename></term>
+        <listitem>
+          <para>in Kürze, was das Paket kann, und die Lizenz. Die Datei
+            <filename>.gitattributes</filename> weist git an, nie ein
+            Zeilenende zu ändern: Die Dateien hier werden Byte für Byte
+            verglichen.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="dev-overview-modules">
+    <title>Die Module</title>
+    <para><indexterm><primary>Module des Pakets</primary></indexterm><indexterm><primary><filename>packages/pdf/0.2.0/pdf.scaly</filename></primary></indexterm>Die Wurzeldatei deklariert, dass das Paket die
+      Standardbibliothek von Scaly braucht und sonst nichts. Sie nennt
+      sieben Module, und zwar so geordnet, dass jedes nur Module braucht,
+      die vor ihm stehen:</para>
+    <informaltable>
+      <tgroup cols="3">
+        <thead>
+          <row>
+            <entry>Modul</entry>
+            <entry>sein Typ</entry>
+            <entry>was es ist</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><filename>packages/pdf/0.2.0/pdf/Metrics.scaly</filename></entry>
+            <entry>keiner: zwei Tabellen</entry>
+            <entry>die Breiten der Standardschriften und die Zeichen auf
+              den oberen Codes ihrer Kodierung; generiert</entry>
+          </row>
+          <row>
+            <entry><filename>packages/pdf/0.2.0/pdf/Font.scaly</filename></entry>
+            <entry><classname>PdfFont</classname></entry>
+            <entry>die Standardschriften: wie eine gewählt wird, ihre
+              Kodierung, ihre Breiten; außerdem das Lesen von UTF-8 für
+              das ganze Paket</entry>
+          </row>
+          <row>
+            <entry><filename>packages/pdf/0.2.0/pdf/Inflate.scaly</filename></entry>
+            <entry><classname>PdfInflate</classname></entry>
+            <entry>dekodiert DEFLATE und schreibt die
+              Lauflängenkodierung von PDF</entry>
+          </row>
+          <row>
+            <entry><filename>packages/pdf/0.2.0/pdf/TrueType.scaly</filename></entry>
+            <entry><classname>PdfTrueType</classname></entry>
+            <entry>liest eine TrueType- oder OpenType-Schriftdatei:
+              Glyphen, Breiten, Unterschneidung, Zeilenmaße; und schreibt
+              eine Schrift neu, nur mit den benutzten Glyphen</entry>
+          </row>
+          <row>
+            <entry><filename>packages/pdf/0.2.0/pdf/FontFiles.scaly</filename></entry>
+            <entry><classname>PdfFontFiles</classname></entry>
+            <entry>die Schriftdateien eines Verzeichnisses nach Familie
+              und Schnitt</entry>
+          </row>
+          <row>
+            <entry><filename>packages/pdf/0.2.0/pdf/Objects.scaly</filename></entry>
+            <entry><classname>PdfObjects</classname></entry>
+            <entry>liest die Objekte einer PDF-Datei, soweit es nötig
+              ist, um ihre erste Seite als Bild anzunehmen</entry>
+          </row>
+          <row>
+            <entry><filename>packages/pdf/0.2.0/pdf/Document.scaly</filename></entry>
+            <entry><classname>PdfDocument</classname></entry>
+            <entry>das Dokument: alles, was ein Aufrufer platziert, und
+              das Schreiben der Datei</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Das Dokument ist bei weitem das größte Modul: rund 2700 der 8400
+      Zeilen, die das Repository in Scaly und Python enthält, Tests und
+      Werkzeuge mitgezählt, die Skripte der Bücher nicht. Das Modul, das
+      Schriftdateien liest, hat etwa 1270 Zeilen, das Modul, das die
+      Objekte eines PDF liest, etwa 700 und der Decoder etwa 440; die
+      übrigen sind klein.</para>
+    <para><indexterm><primary>Typen des Pakets</primary></indexterm>Die sechs Typen sind von zweierlei Art.
+      <classname>PdfDocument</classname>,
+      <classname>PdfFontFiles</classname> und
+      <classname>PdfInflate</classname> sind Werte mit Feldern. Werte der
+      ersten beiden Typen legt ein Programm selbst an und ruft ihre
+      Funktionen auf; ein Decoder wird innerhalb des Pakets angelegt, für
+      jeden Stream ein eigener.
+      <classname>PdfFont</classname>,
+      <classname>PdfTrueType</classname> und
+      <classname>PdfObjects</classname> sind nur Namen, unter denen
+      Funktionen versammelt sind. Soweit sie überhaupt ein Feld haben,
+      wird es nie benutzt, und alles, womit sie arbeiten, wird ihnen
+      übergeben. Deshalb kann das Modul, das Schriftdateien liest, jede
+      Frage zu einer Schrift beantworten, ohne dass es ein Schriftobjekt gibt: Die
+      Schrift ist ein Datensatz in einer Liste des Aufrufers.</para>
+  </section>
+
+  <section xml:id="dev-overview-data">
+    <title>Ein Puffer, flache Datensätze</title>
+    <para><indexterm><primary>flache Datensätze</primary></indexterm><indexterm><primary>Datensätze und ihre Schrittweiten</primary></indexterm>Für eine Seite, eine Schrift, ein Bild oder einen Link gibt es
+      kein Objekt. Ein Dokument hält alles in Arrays von zweierlei Art: in
+      Puffern aus Bytes und in Listen ganzer Zahlen, in denen jedes Ding
+      als Zahlenfolge fester Länge steht, als Datensatz. Ein Datensatz
+      enthält Zahlen; für alles, was länger ist, enthält er die Stelle und
+      die Länge der zugehörigen Bytes in einem der Puffer.</para>
+    <informaltable>
+      <tgroup cols="4">
+        <thead>
+          <row>
+            <entry>was</entry>
+            <entry>die Liste</entry>
+            <entry>Zahlen je Datensatz</entry>
+            <entry>seine Bytes liegen in</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>eine Seite</entry>
+            <entry><property>page_start</property>,
+              <property>page_width</property>,
+              <property>page_height</property></entry>
+            <entry>in jeder eine</entry>
+            <entry><property>content</property></entry>
+          </row>
+          <row>
+            <entry>ein Bild</entry>
+            <entry><property>images</property></entry>
+            <entry><constant>PDF_IMAGE_REC</constant>, 11</entry>
+            <entry><property>image_data</property></entry>
+          </row>
+          <row>
+            <entry>ein Sprungziel</entry>
+            <entry><property>dests</property></entry>
+            <entry><constant>PDF_DEST_REC</constant>, 4</entry>
+            <entry><property>dest_names</property></entry>
+          </row>
+          <row>
+            <entry>ein Link</entry>
+            <entry><property>links</property></entry>
+            <entry><constant>PDF_LINK_REC</constant>, 8</entry>
+            <entry><property>link_uris</property></entry>
+          </row>
+          <row>
+            <entry>eine Seitenbezeichnung</entry>
+            <entry><property>labels</property></entry>
+            <entry><constant>PDF_LABEL_REC</constant>, 3</entry>
+            <entry>keinem</entry>
+          </row>
+          <row>
+            <entry>ein Eintrag der Gliederung</entry>
+            <entry><property>outlines</property></entry>
+            <entry><constant>PDF_OUTLINE_REC</constant>, 5</entry>
+            <entry><property>outline_texts</property></entry>
+          </row>
+          <row>
+            <entry>eine übergebene Schrift</entry>
+            <entry><property>font_records</property> und
+              <property>font_state</property> für das, was sich das
+              Dokument selbst zu ihr merkt</entry>
+            <entry><constant>PTT_SIZE</constant>, 47, und
+              <constant>PDF_FONT_REC</constant>, 3</entry>
+            <entry><property>font_data</property>,
+              <property>font_names</property></entry>
+          </row>
+          <row>
+            <entry>eine benutzte Glyphe</entry>
+            <entry><property>glyph_characters</property></entry>
+            <entry>3</entry>
+            <entry>ein Bit in <property>glyphs_used</property></entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Die Nummer, die ein Aufrufer für ein Bild oder einen Eintrag der
+      Gliederung hat, ist die Nummer des Datensatzes. Bei einer
+      übergebenen Schrift kommt <constant>PDF_FONT_COUNT</constant> hinzu,
+      die Zahl der zwölf Standardschriften. Was jede Zahl eines
+      Datensatzes bedeutet, sagen die Kommentare über den Listen und bei
+      den Konstanten, in
+      <filename>packages/pdf/0.2.0/pdf/Document.scaly</filename> und am
+      Anfang von
+      <filename>packages/pdf/0.2.0/pdf/TrueType.scaly</filename>. Hat eine
+      Art von Bild für ein Feld keine Verwendung, kann darin etwas anderes
+      stehen; auch das sagen die Kommentare
+      (<xref linkend="dev-images-kind-first"/>).</para>
+    <para>Das macht den Code etwas mühsamer zu lesen – ein Feld heißt
+      <literal>images[rec + 3]</literal> und hat keinen Namen –, bringt
+      aber dreierlei ein. Ein Dokument ist eine Handvoll Arrays, die alle
+      im eigenen Speicher des Dokuments angelegt werden
+      (<literal>Array[u8]^this()</literal>); deshalb muss nichts Stück für
+      Stück freigegeben werden, und <function>clear</function> besteht aus
+      wenigen Zeilen. Alles, was geschrieben wird, kommt in der
+      Reihenfolge heraus, in der es hineinkam; so bleibt die Datei von
+      Lauf zu Lauf dieselbe. Und die Module zum Lesen von Schriften und
+      PDF-Objekten arbeiten mit den Bytes dort, wo sie liegen: Eine
+      Schriftdatei wird ein einziges Mal kopiert, nach
+      <property>font_data</property>, und nie zerlegt.</para>
+  </section>
+
+  <section xml:id="dev-overview-call">
+    <title>Der Weg eines Aufrufs</title>
+    <para><indexterm><primary>Weg eines Aufrufs durch das Paket</primary></indexterm>Ein Beispiel ist <literal>doc.text(font, 12000, 20000, 40000,
+      "Tide")</literal>. <function>text</function> ruft
+      <function>show_text</function> auf. Diese Prozedur hängt an
+      <property>content</property> die Operatoren an, die Schrift und
+      Schriftgröße wählen, zu der Stelle gehen und den Textlauf zeigen.
+      Bei einer Standardschrift wandelt sie jedes Zeichen mit
+      <function>PdfFont.encode</function> in seinen Code um und vermerkt
+      in <property>fonts_used</property>, dass die Schrift benutzt wird.
+      Bei einer übergebenen Schrift fragt sie
+      <function>PdfTrueType.glyph</function> nach der Glyphe jedes
+      Zeichens und <function>PdfTrueType.kern</function> nach jedem Paar,
+      und sie vermerkt jede Glyphe in <property>glyphs_used</property>.
+      Dann kehrt sie zurück. Mehr geschieht nicht, bis das Programm die
+      Datei verlangt.</para>
+    <para>Dann dekodiert <function>finish</function>, sofern das Dokument
+      eine Seite hat, die Bilder, die bis dahin gewartet haben, gibt jedem
+      Objekt der Datei seine Nummer und schreibt die Objekte: die
+      Standardschriften mit ihrem Namen; jede übergebene Schrift über
+      <function>write_font</function>, das
+      <function>PdfTrueType.subset</function> aufruft; jedes Bild über
+      <function>write_image</function>; jede Seite mit ihrem Bereich von
+      <property>content</property>; die Links, die Sprungziele, die
+      Gliederung, die Tabelle der Objekte. <xref linkend="dev-file"/>
+      verfolgt das Schritt für Schritt.</para>
+    <para>Das Messen hat mit beidem nichts zu tun.
+      <function>text_width</function> und die verwandten Funktionen ändern
+      nichts am Dokument; für eine Standardschrift brauchen sie überhaupt
+      keines.</para>
+  </section>
+
+  <section xml:id="dev-overview-must">
+    <title>Was gelten muss</title>
+
+    <section xml:id="dev-overview-no-library">
+      <title>Das Paket braucht keine Bibliothek</title>
+      <para><indexterm><primary>Bibliotheken, das Paket braucht keine</primary></indexterm>Das Paket deklariert eine einzige Abhängigkeit, die
+        Standardbibliothek von Scaly, von der es sich auch den Inhalt
+        eines Verzeichnisses auflisten lässt. Die C-Bibliothek ruft es
+        selbst nur auf, um eine Datei zu lesen und zu schreiben:
+        <literal>fopen</literal>,
+        <literal>fread</literal>, <literal>fwrite</literal>,
+        <literal>fclose</literal>. Es gibt kein zlib, keine Bibliothek für
+        Bilder, keine für Schriften. Deshalb lässt sich das Paket überall
+        dort bauen, wo Scaly baut: Nichts ist zu installieren,
+        keine Bibliothek muss in der passenden Version vorliegen. Und
+        deshalb kann das, was es schreibt, nicht von der Bibliothek eines
+        Rechners abhängen.</para>
+      <para>Auch seine Gestalt hat das Paket aus diesem Grund. Ein Bild
+        wird so übernommen, wie seine Datei es enthält, weil dafür kein
+        Decoder nötig ist. Für die eine Art, bei der das nicht geht, ein
+        PNG mit Alphakanal, gibt es einen eigenen Decoder von rund 440
+        Zeilen. Komprimiert wird nichts, weil dafür die andere Hälfte von
+        zlib nötig wäre. Eine Änderung, die mit einer Bibliothek kurz
+        wäre, ändert diese Entscheidung und ist keine Einzelheit.
+        <filename>tests/run.sh</filename> baut jeden Test mit
+        <command>scaly build</command> und nennt dabei keine Bibliothek;
+        ein Paket, das eine brauchte, ließe sich dort nicht
+        linken.</para>
+    </section>
+
+    <section xml:id="dev-overview-root">
+      <title>Ein Modul wird in der Wurzeldatei genannt, hinter den Modulen, die es braucht</title>
+      <para>Eine Datei im Verzeichnis des Pakets gehört nur dann zum Paket,
+        wenn <filename>packages/pdf/0.2.0/pdf.scaly</filename> sie nennt.
+        Ein Modul, das dort nicht genannt ist, lässt sich nicht benutzen,
+        und ein Build scheitert, wenn eine andere Datei es nennt. Die
+        sieben Module stehen in der Reihenfolge ihrer Abhängigkeiten, und
+        ein neues kommt an die Stelle, die diese Reihenfolge erhält. Der
+        Kopfkommentar der Wurzeldatei sagt, was das Paket ist, und zählt
+        die Module auf; er wird mit ihnen geändert.</para>
+    </section>
+
+    <section xml:id="dev-overview-stride">
+      <title>Ein Datensatz wird nach seiner Konstante und seinem Kommentar gelesen</title>
+      <para>Die Zahl der Felder eines Datensatzes ist eine Konstante, und
+        jede Schleife über eine Liste geht in Schritten dieser Weite vor.
+        Ein neues Feld kommt ans Ende seines Datensatzes, die Konstante
+        wird erhöht, und jede Stelle, die einen Datensatz anhängt, hängt
+        auch das neue Feld an: Ein Datensatz, dem eine Zahl fehlt,
+        verschiebt jeden Datensatz hinter ihm, und nichts meldet das. Bei
+        den Bildern gibt es vier solche Stellen,
+        <function>add_jpeg</function>, <function>add_png</function>,
+        <function>add_png_alpha</function> und
+        <function>add_pdf</function>. Was jedes Feld bedeutet, sagt der
+        Kommentar über der Liste oder bei ihrer Konstante, und nur er; er
+        wird im selben Commit geändert. Wird ein Datensatz falsch gelesen,
+        schlagen die Tests fehl, die eine Datei mit Dingen dieser Art
+        erzeugen: Deren Bytes stimmen dann nicht.</para>
+    </section>
+
+    <section xml:id="dev-overview-places">
+      <title>Eine Stelle in einem Puffer wird als Zahl aufbewahrt</title>
+      <para>Ein Datensatz bezeichnet seine Bytes dadurch, wo sie in ihrem
+        Puffer beginnen und wie lang sie sind, nie durch einen Zeiger oder
+        ein aufbewahrtes Slice. Die Puffer wachsen, während ein Dokument
+        gefüllt wird, und ein Array, das wächst, kann verschoben werden:
+        Eine Zahl bleibt gültig, eine Adresse nicht. Aus demselben Grund
+        zählen die Stellen im Datensatz einer Schrift vom Anfang von
+        <property>font_data</property> an, dem einen Puffer aller
+        Schriftdateien, und nicht vom Anfang der eigenen Datei der
+        Schrift. Wer sich ein Slice eines Puffers holt, benutzt es sofort,
+        wie <function>finish</function> es tut, wenn es die Bytes eines
+        Bildes schreibt. Zwei Slices bekommt der Aufrufer, und sie sind
+        nur eine Zeit lang gültig, wie ihre Beschreibungen sagen: das von
+        <function>form_content</function>, bis das nächste Bild
+        angenommen, die Datei erzeugt oder das Dokument geleert wird,
+        und das von <function>finish</function>, bis das Dokument geleert
+        wird.</para>
+    </section>
+
+    <section xml:id="dev-overview-utf8">
+      <title>Text ist UTF-8, und ein einziger Decoder liest ihn</title>
+      <para>Überall, wo das Paket Text annimmt – einen Textlauf, der
+        gesetzt oder gemessen werden soll, einen Titel –, ist er UTF-8,
+        und er wird Zeichen für Zeichen mit
+        <function>PdfFont.decode</function> und
+        <function>PdfFont.decoded</function> gelesen. Keine Prozedur liest
+        die Zeichen eines Textes auf andere Weise. (Auch die Namen der
+        Schriftfamilien sind UTF-8; sie werden Byte für Byte verglichen,
+        bei den Buchstaben A bis Z ohne Rücksicht auf Groß- und
+        Kleinschreibung: <xref linkend="dev-fonts-family-utf8"/>.) Für ein
+        Byte, mit dem kein Zeichen beginnt, und für eine Folge, die zu
+        früh abbricht, liefern die beiden U+FFFD und ein Byte. So bringt
+        kein noch so beschädigter Text eine Schleife dazu, stehen zu
+        bleiben oder über sein Ende hinaus zu lesen. Eine neue Prozedur,
+        die Text annimmt, durchläuft ihn ebenso. Dann stimmen Messen und
+        Setzen darin überein, welche Zeichen es sind.
+        <filename>tests/fonts.scaly</filename> setzt einen Textlauf mit
+        Zeichen von einem bis vier Byte und misst Textläufe mit Zeichen
+        von einem, zwei und vier Byte.</para>
+    </section>
+
+    <section xml:id="dev-overview-machine">
+      <title>Nichts hängt vom Datum oder vom Rechner ab</title>
+      <para>Das Paket fragt nach keiner Uhrzeit, keinem Namen, keiner
+        Zufallszahl und keiner Einstellung des Systems, und es rechnet nur
+        mit ganzen Zahlen. Aus seiner Umgebung nimmt es allein das, was
+        ein Aufrufer ihm übergibt, und die Dateien, auf die ein
+        <classname>PdfFontFiles</classname> verwiesen wird – und, wenn
+        zwei Dateien eines Verzeichnisses dieselbe Familie und denselben
+        Schnitt haben, welche von ihnen das System zuerst aufführt. Was
+        daraus für die Datei folgt, ist die erste Regel in
+        <xref linkend="dev-file-must"/>.</para>
+    </section>
+  </section>
+</chapter>

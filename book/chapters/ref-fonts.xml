@@ -106,7 +106,8 @@
           without, such as its names or its kerning.</para>
       </listitem>
       <listitem>
-        <para>It counts at least one glyph.</para>
+        <para>It counts at least one glyph, and says how many of its own
+          units make its size.</para>
       </listitem>
       <listitem>
         <para>It has a character map for Unicode. Of several the

@@ -1,0 +1,136 @@
+<chapter xml:id="ref-beneath">
+  <title>Die Module darunter</title>
+  <para><indexterm><primary>Module unter dem Dokument</primary></indexterm>Ein Dokument baut auf drei weiteren Typen des Pakets auf:
+    einem, der Schriftdateien liest, dem Decoder für komprimierte Daten
+    und einem, der die Objekte eines PDF liest. Scaly verbirgt sie
+    nicht; ein Programm kann sie also nennen und aufrufen. Sie sind die
+    eigenen Werkzeuge des Pakets, gemacht für das, was
+    <classname>PdfDocument</classname> von ihnen braucht, und für nicht
+    mehr. Ihre Gestalt darf sich von einer Version zur nächsten ändern,
+    anders als die eines Dokuments. Dieses Kapitel beschreibt, was jeder
+    dieser Typen ist, und nennt seine wichtigsten Einstiegspunkte; wie
+    sie arbeiten, steht in <xref linkend="dev-fonts"/> und
+    <xref linkend="dev-images"/>.</para>
+  <para>Zwei der drei sind nur Namen für eine Gruppe von Prozeduren, die
+    für den Typ aufgerufen werden und mit Puffern arbeiten, die der
+    Aufrufer ihnen übergibt; vom dritten, dem Decoder, legt ein Programm einen
+    Wert an.</para>
+
+  <section xml:id="ref-beneath-inflate">
+    <title><classname>PdfInflate</classname>: DEFLATE dekodieren</title>
+    <para><indexterm significance="preferred"><primary><classname>PdfInflate</classname></primary></indexterm><indexterm><primary>DEFLATE</primary></indexterm><indexterm><primary>Lauflängenkodierung</primary></indexterm>Das Modul <literal>pdf.Inflate</literal> dekodiert die
+      Komprimierung von PNG-Dateien, zlib und gzip (DEFLATE, RFC 1951)
+      und schreibt die Lauflängenkodierung von PDF. Von diesem Typ wird
+      ein Wert angelegt, denn das Dekodieren braucht Tabellen:</para>
+    <programlisting language="scaly" role="source">var inflate PdfInflate()
+procedure run(mutable this, data: Slice[u8], mutable out: ref[Array[u8]]) returns bool
+procedure run_lengths(data: Slice[u8], mutable out: ref[Array[u8]])</programlisting>
+    <para><function>run</function> dekodiert <literal>data</literal>, den
+      reinen DEFLATE-Stream – hinter den zwei Bytes eines zlib-Kopfs,
+      falls er einen hat –, und hängt den Inhalt an
+      <literal>out</literal> an. Für einen Stream, der beschädigt ist
+      oder zu früh endet, antwortet die Prozedur mit falsch; was bis dahin
+      dekodiert wurde, bleibt in <literal>out</literal>. Die Komprimierung
+      verweist auf zuvor Dekodiertes zurück, und ein Stream sieht nur,
+      was er selbst geschrieben hat: Enthielt <literal>out</literal>
+      schon Bytes, so gilt ein Stream als beschädigt, wenn einer seiner
+      Verweise bis zu ihnen zurückreicht.
+      <function>run_lengths</function> wird für den Typ aufgerufen und hängt
+      <literal>data</literal> so kodiert an, wie der Filter
+      RunLengthDecode eines PDF-Readers es liest. Eine Prozedur, die mit
+      DEFLATE komprimiert, gibt es nicht.</para>
+  </section>
+
+  <section xml:id="ref-beneath-truetype">
+    <title><classname>PdfTrueType</classname>: eine Schriftdatei lesen</title>
+    <para><indexterm significance="preferred"><primary><classname>PdfTrueType</classname></primary></indexterm>Das Modul <literal>pdf.TrueType</literal> liest
+      TrueType- und OpenType-Schriftdateien. Es baut aus einer Schrift
+      nichts auf: Die Bytes der Datei liegen in einem Puffer des
+      Aufrufers, und eine Schrift ist ein Datensatz aus Zahlen – wo in
+      diesem Puffer ihre Tabellen liegen und dazu die wenigen Werte, die
+      ein PDF verlangt –, der an eine Liste des Aufrufers angehängt wird.
+      Jede Frage zur Schrift wird dann aus den Bytes beantwortet; dafür
+      werden der Puffer, die Liste und die Stelle des Datensatzes darin
+      übergeben. <classname>PdfDocument</classname> führt einen solchen
+      Puffer und eine solche Liste für die Schriften, die ihm übergeben
+      werden.</para>
+    <programlisting language="scaly" role="source">procedure parse(data: Slice[u8], file: size_t, mutable records: ref[Array[int]], mutable names: ref[Array[u8]]) returns bool
+function glyph(data: Slice[u8], records: ref[Array[int]], r: size_t, ch: u32) returns int
+function advance(data: Slice[u8], records: ref[Array[int]], r: size_t, glyph: int) returns int
+function kern(data: Slice[u8], records: ref[Array[int]], r: size_t, first: int, second: int) returns int
+procedure name_as(data: Slice[u8], table: size_t, which: int, all: bool, mutable to: ref[Array[u8]])
+procedure subset(data: Slice[u8], records: ref[Array[int]], r: size_t, mutable used: ref[Array[u8]], used_at: size_t, mutable out: ref[Array[u8]])</programlisting>
+    <para><function>parse</function> liest die Schriftdatei, die in
+      <literal>data</literal> bei <literal>file</literal> beginnt, und
+      hängt ihren Datensatz an <literal>records</literal> und ihren
+      PostScript-Namen an <literal>names</literal> an. Für alles, was
+      keine für das Paket brauchbare Schrift ist
+      (<xref linkend="ref-fonts-refused"/>), antwortet die Prozedur mit
+      falsch und hängt nichts an. <function>glyph</function> liefert die
+      Nummer der Glyphe eines Zeichens, und 0, wenn es keine gibt oder wenn
+      sie jenseits der Glyphen liegt, die die Schrift zählt;
+      <function>advance</function>
+      liefert die Breite einer Glyphe und <function>kern</function> die
+      Unterschneidung zweier Glyphen, in den Einheiten der Schrift.
+      <function>name_as</function> hängt einen der Namen einer Schrift an
+      – <literal>which</literal> ist 1 für die Familie, 6 für den
+      PostScript-Namen –, und zwar aus der Namenstabelle, die bei
+      <literal>table</literal> beginnt: als UTF-8, wenn
+      <literal>all</literal> wahr ist, sonst in ASCII mit einem
+      Fragezeichen für jedes andere Zeichen.
+      <function>subset</function> schreibt die Schrift neu, nur mit den
+      Umrissen der Glyphen, die als benutzt markiert sind.
+      <function>single</function> schreibt die Schriftdatei einer Schrift
+      mit PostScript-Umrissen: die Bytes, wie sie übergeben wurden, oder
+      bei einer Schriftsammlung die Tabellen der ersten Schrift als eigene
+      Datei. Sie alle lesen eine Schrift nur so weit, wie deren eigene
+      Datei reicht. Die Felder eines Datensatzes werden durch Konstanten
+      benannt, die mit <literal>PTT_</literal> beginnen;
+      <constant>PTT_SIZE</constant> gibt an, wie viele Zahlen ein
+      Datensatz hat.</para>
+  </section>
+
+  <section xml:id="ref-beneath-objects">
+    <title><classname>PdfObjects</classname>: die Objekte eines PDF lesen</title>
+    <para><indexterm significance="preferred"><primary><classname>PdfObjects</classname></primary></indexterm>Das Modul <literal>pdf.Objects</literal> liest eine PDF-Datei
+      so weit, wie es nötig ist, um ihre erste Seite in ein anderes
+      Dokument zu übernehmen: Es findet Objekte an ihren Köpfen, folgt
+      Verweisen, schlägt Schlüssel in Dictionarys nach, dekodiert einen
+      Stream und kopiert einen Wert mit allem, worauf er verweist. Ein
+      allgemeines Modul zum Lesen von PDF ist es nicht.</para>
+    <programlisting language="scaly" role="source">procedure first_page(data: Slice[u8]) returns size_t
+procedure media_box(data: Slice[u8], mutable x: ref[int], mutable y: ref[int], mutable width: ref[int], mutable height: ref[int]) returns bool
+procedure page_box(data: Slice[u8], mutable x: ref[int], mutable y: ref[int], mutable width: ref[int], mutable height: ref[int], mutable turn: ref[int]) returns bool
+procedure lookup(data: Slice[u8], dict: size_t, key: Slice[u8]) returns size_t
+procedure resolve(data: Slice[u8], from: size_t) returns size_t
+procedure stream_data(data: Slice[u8], dict: size_t, mutable out: ref[Array[u8]]) returns bool
+procedure copy_direct(data: Slice[u8], from: size_t, mutable out: ref[Array[u8]], depth: int) returns bool</programlisting>
+    <para>Sie alle erwarten als <literal>data</literal> die Bytes der
+      ganzen Datei und geben Stellen darin an:
+      <function>first_page</function> liefert, wo das Dictionary der
+      ersten Seite beginnt, <function>lookup</function>, wo in dem
+      Dictionary an einer Stelle der Wert eines Schlüssels beginnt, und
+      <function>resolve</function> die Stelle eines Werts, nachdem jedem
+      Verweis gefolgt wurde; 0 heißt durchweg <quote>nicht
+      gefunden</quote>. Eine Seite, deren Dictionary in der Datei nicht zu
+      Ende geht, wird nicht gefunden. Gibt es in der Datei zu einer Nummer
+      mehrere Objekte, so wird das letzte gefunden. Übersprungen wird ein
+      Wert nur bis zu einer Tiefe von
+      <constant>PDF_NESTED_MOST</constant>, das sind 256 ineinander
+      verschachtelte Arrays und Dictionarys: Geht ein Wert tiefer, so gilt
+      er als bis zum Ende der Datei reichend, und hinter ihm wird nichts
+      gefunden. Kopiert wird ein Wert samt dem, worauf er verweist, nur
+      32 Ebenen tief und höchstens bis zum
+      <constant>PDF_COPIED_MOST</constant>-Fachen der Dateilänge, dem
+      256-Fachen. <function>media_box</function> liefert die MediaBox der
+      ersten Seite in Tausendsteln eines Punkts,
+      <function>page_box</function> das, was ein PDF-Reader von der Seite
+      zeigt: diese Box, auf die CropBox beschnitten, mit ihrer linken
+      unteren Ecke und ihrer Größe vor jeder Drehung, und in
+      <literal>turn</literal> die Gradzahl, um die die Seite im
+      Uhrzeigersinn gedreht gezeigt wird.
+      <function>stream_data</function> dekodiert einen Stream ohne Filter
+      oder einen, der nur FlateDecode und keinen Prädiktor hat, und
+      antwortet für jeden anderen mit falsch.</para>
+  </section>
+</chapter>

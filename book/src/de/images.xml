@@ -1,0 +1,129 @@
+<chapter xml:id="images">
+  <title>Bilder</title>
+  <para>Ein Dokument nimmt Fotos als JPEG-Dateien an, Zeichnungen und
+    Bildschirmfotos als PNG-Dateien und die erste Seite eines PDF als
+    Zeichnung. Ein Bild wird einmal angenommen und darf dann beliebig oft
+    und in jeder Größe platziert werden.</para>
+  <para>Die Bilder dieses Kapitels sind die der Tests des Pakets, 40
+    Pixel breit und 20 hoch: <filename>tests/data/photo.jpg</filename>,
+    eine Farbfläche, die von Blau und Magenta oben zu Grün und Gelb unten
+    verläuft; <filename>tests/data/alpha.png</filename>, ein Orangerot,
+    das an der linken Kante durchsichtig und an der rechten deckend ist;
+    und <filename>tests/data/box.pdf</filename>, eine Seite von 20 mal
+    14 Punkt mit einem Rechteck und seinen beiden Diagonalen.</para>
+
+  <section xml:id="images-placing">
+    <title>Ein Bild annehmen und platzieren</title>
+    <programlisting language="scaly">@@file 06-images/images.scaly@@</programlisting>
+    <screen>@@exp 06-images/images.out@@</screen>
+    <para>Die Seite zeigt links oben die Farbfläche, zwei Zoll breit und
+      einen hoch; rechts oben ein gelbes Rechteck und darauf die rote
+      Zeichnung, durch deren linke Hälfte das Gelb scheint; und unter dem
+      Foto noch einmal die Zeichnung, klein, wo das Weiß der Seite durch
+      sie hindurchscheint.</para>
+    <variablelist>
+      <varlistentry>
+        <term><function>add_jpeg</function>, <function>add_png</function></term>
+        <listitem>
+          <para><indexterm><primary><function>add_jpeg</function></primary></indexterm><indexterm><primary><function>add_png</function></primary></indexterm>erwarten die Bytes einer Datei und liefern die Nummer des
+            Bildes: 0 für das erste Bild, das ein Dokument annimmt, 1 für
+            das nächste. Das Programm liest die Datei selbst;
+            <literal>File.read_to_string</literal> aus der
+            Standardbibliothek liest jede Datei, ob Text oder nicht.
+            Jede der beiden Prozeduren nimmt nur ihre eigene Art von
+            Datei an und liefert -1 für alles andere und für eine
+            abgeschnittene Datei.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>image</function></term>
+        <listitem>
+          <para><indexterm><primary><function>image</function></primary></indexterm>platziert ein Bild auf der offenen Seite und erwartet
+            dessen Nummer, die linke obere Ecke eines Rechtecks sowie
+            Breite und Höhe des Rechtecks. Das Bild wird so gestreckt,
+            dass es das Rechteck füllt, gleichgültig, welches
+            Seitenverhältnis es selbst hat.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>image_width</function>, <function>image_height</function></term>
+        <listitem>
+          <para><indexterm><primary><function>image_width</function></primary></indexterm><indexterm><primary><function>image_height</function></primary></indexterm><indexterm><primary>Seitenverhältnis eines Bildes</primary></indexterm>liefern die Pixelmaße eines angenommenen Bildes. Aus ihnen
+            berechnet das Programm die Höhe, die zu einer Breite
+            gehört.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary>Transparenz</primary></indexterm><indexterm><primary>Alphakanal</primary></indexterm>Ein PNG kann für jedes Pixel angeben, wie viel von dem
+      durchscheint, was darunter liegt; das ist sein Alphakanal. Das
+      Paket übernimmt ihn in die Datei. Das Programm muss dafür nur eines
+      tun: das Bild nach dem platzieren, was darunter liegen soll.</para>
+    <screen>@@exp 06-images/images.pdf.facts@@</screen>
+    <para>Die Datei enthält für die zwei Bilder drei Bildobjekte: das
+      Foto, wie die JPEG-Datei es enthält; die Farben der Zeichnung; und
+      deren Transparenz als eigenes Bild, das in der Datei weiche Maske
+      heißt. Die Zeichnung ist zweimal platziert und steht einmal in der
+      Datei. Welche Dateien unverändert übernommen und welche dekodiert
+      werden, steht in <xref linkend="ref-images"/>.</para>
+  </section>
+
+  <section xml:id="images-size">
+    <title>Die Größe eines Bildes, und ein PDF als Bild</title>
+    <para><indexterm><primary>Größe eines Bildes</primary></indexterm><indexterm><primary>Auflösung eines Bildes</primary></indexterm>Auf dem Papier hat ein Bild keine Größe, bis ein Programm ihm
+      eine gibt. Viele Dateien nennen allerdings eine Auflösung – so und
+      so viele Pixel pro Zoll – und damit eine eigene Größe. Drei
+      Prozeduren lesen eine Datei ohne ein Dokument; sie werden für den
+      Typ aufgerufen, nicht für ein Dokument:</para>
+    <programlisting language="scaly">@@file 06-images/images-size.scaly@@</programlisting>
+    <screen>@@exp 06-images/images-size.out@@</screen>
+    <variablelist>
+      <varlistentry>
+        <term><function>PdfDocument.probe</function></term>
+        <listitem>
+          <para><indexterm><primary><function>probe</function></primary></indexterm>liest die Pixelmaße eines JPEG oder eines PNG aus dem Kopf
+            der Datei in die beiden übergebenen Variablen und liefert,
+            ob das gelungen ist. So kann ein Programm eine Seite planen,
+            bevor es ein Bild annehmen lässt; ob das Bild angenommen
+            wird, zeigt erst <function>add_jpeg</function> oder
+            <function>add_png</function>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>PdfDocument.resolution</function></term>
+        <listitem>
+          <para><indexterm><primary><function>resolution</function></primary></indexterm>liest die Auflösung, die eine Datei nennt, waagerecht und
+            senkrecht, in Tausendsteln eines Pixels pro Zoll. Nennt eine
+            Datei keine, wie hier das Foto, gelten 72 Pixel pro Zoll;
+            ein Pixel ist dann ein Punkt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>PdfDocument.pdf_size</function></term>
+        <listitem>
+          <para><indexterm><primary><function>pdf_size</function></primary></indexterm>liest die Größe der ersten Seite eines PDF in Tausendsteln
+            eines Punkts, so wie ein PDF-Reader die Seite zeigt.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary><function>add_pdf</function></primary></indexterm><indexterm><primary>PDF als Bild</primary></indexterm><function>add_pdf</function> nimmt die erste Seite einer
+      PDF-Datei als Bild an. Sie wird wie jedes andere Bild mit
+      <function>image</function> platziert, hier in vierfacher Größe, und
+      bleibt, was sie war: Linien und Text, die in jeder Größe scharf
+      sind. Die Seite des Programms zeigt das Rechteck mit seinen
+      Diagonalen, 80 mal 56 Punkt groß.</para>
+    <screen>@@exp 06-images/images-size.pdf.facts@@</screen>
+    <para><indexterm><primary>Bilddateien</primary><secondary>abgelehnte</secondary></indexterm>Die letzten Zeilen des Programms zeigen, was abgelehnt
+      wird. Ein im Interlace-Verfahren gespeichertes PNG wird nicht
+      angenommen. Von
+      den PDF-Dateien werden diejenigen angenommen, deren Seite nichts
+      als ihre eigenen Zeichenanweisungen braucht;
+      <filename>tests/data/stream-resource.pdf</filename>, deren Seite
+      ein eigenes Bild enthält, gehört nicht dazu. Und ein PNG, das
+      <function>add_jpeg</function> übergeben wird, ist kein JPEG. In
+      jedem dieser Fälle ist die Antwort -1. Ein Programm prüft die
+      Nummer, bevor es weitermacht: Für eine Nummer, zu der es kein Bild
+      gibt, platziert <function>image</function> nichts, und
+      <function>image_width</function> und
+      <function>image_height</function> liefern 0.</para>
+  </section>
+</chapter>

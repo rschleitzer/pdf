@@ -1,0 +1,92 @@
+<chapter xml:id="install-what">
+  <title>Was installiert wird</title>
+  <para>pdf ist ein Paket für die Programmiersprache Scaly. Es ist kein
+    Programm zu installieren und vorher nichts zu bauen: Ein Paket ist ein
+    Verzeichnis mit Quelltexten, die das Werkzeug <command>scaly</command>
+    holt, kompiliert und in jedes Programm linkt, das das Paket deklariert.
+    Um pdf zu installieren, genügt eine Zeile in diesem Programm. Dieses
+    Kapitel sagt, was vorher auf dem Rechner vorhanden sein muss und
+    welche Versionen es gibt; das nächste fügt die Zeile ein und
+    baut ein erstes Programm; im letzten geht es um das Repository und
+    seine Tests, für alle, die hineinsehen wollen.</para>
+
+  <section xml:id="install-what-needs">
+    <title>Was ein Rechner braucht</title>
+    <variablelist>
+      <varlistentry>
+        <term>Scaly</term>
+        <listitem>
+          <para><indexterm><primary>Scaly</primary></indexterm>Das Werkzeug <command>scaly</command> mit seinem Compiler
+            und seiner Standardbibliothek, zu haben unter
+            <literal>https://scaly.io</literal>. Das Paket deklariert die
+            Versionslinie 0.2 der Standardbibliothek. Alle Programme und
+            Befehle dieser Bücher wurden mit der Toolchain 0.2.38
+            ausgeführt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>git</term>
+        <listitem>
+          <para><indexterm><primary>git</primary></indexterm>Das Werkzeug holt ein Paket mit git aus dessen Repository.
+            Deshalb muss git im <envar role="system">PATH</envar> stehen,
+            wenn ein Programm, das die Adresse des Pakets nennt, zum
+            ersten Mal gebaut wird. Spätere Builds dieses Programms
+            brauchen es nicht mehr.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary>Bibliothek</primary></indexterm>Das ist alles. Das Paket braucht keine Bibliothek: kein zlib,
+      nichts für Bilder, nichts für Schriften. Es liest und schreibt
+      Dateien und verlangt sonst nichts von einem System.</para>
+  </section>
+
+  <section xml:id="install-what-versions">
+    <title>Die Versionen</title>
+    <para><indexterm><primary>Versionen des Pakets</primary></indexterm>Eine Version eines Pakets ist ein Verzeichnis in seinem
+      Repository, hier <filename>packages/pdf/0.2.0/</filename>, und ein
+      Programm nennt die Version, für die es geschrieben ist. Es gibt
+      zwei:</para>
+    <variablelist>
+      <varlistentry>
+        <term>0.2.0</term>
+        <listitem>
+          <para>Die Version, die diese Bücher beschreiben und die im
+            Repository liegt. An ihr wird gearbeitet: Sie ist noch nicht
+            veröffentlicht, und ein Build nimmt sie von der Spitze des
+            Hauptbranches des Repositorys, so wie sie am Tag des ersten
+            Builds ist (<xref linkend="install-project-newer"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>0.1.0</term>
+        <listitem>
+          <para>Die erste Version und bisher die einzige veröffentlichte:
+            Ein Build, der sie verlangt, bekommt auf Dauer genau die
+            Dateien, die sie am Tag ihrer Veröffentlichung hatte. Sie kann
+            weniger – Seiten mit Text in den Standardschriften und in
+            TrueType-Schriften, Linien, gefüllte Rechtecke, Bilder in den
+            Formaten JPEG und PNG, Sprungziele und Seitenbezeichnungen –
+            und wurde für die Versionslinie 0.1 der Standardbibliothek von
+            Scaly geschrieben. Diese Bücher beschreiben sie nicht.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary><filename>packages/pdf/published</filename></primary></indexterm>Welche Versionen veröffentlicht sind, steht in der Datei
+      <filename>packages/pdf/published</filename> des Repositorys: für
+      jede eine Zeile mit dem Commit, bei dem sie veröffentlicht wurde.
+      Eine veröffentlichte Version ändert sich nicht; genau das
+      verspricht das Wort.</para>
+  </section>
+
+  <section xml:id="install-what-where">
+    <title>Woher das Paket kommt</title>
+    <para><indexterm><primary>Repository</primary><secondary>seine Adresse</secondary></indexterm>Das Repository ist
+      <literal>https://github.com/rschleitzer/pdf</literal>, und die
+      Adresse, die ein Programm nennt, ist dieselbe ohne ihren Anfang:
+      <literal>github.com/rschleitzer/pdf</literal>. Das Paket steht unter
+      der MIT-Lizenz; die Breiten der Standardschriften darin sind aus den
+      Metrikdateien von Adobe abgeleitet, die mitsamt ihrem Vermerk
+      benutzt und weitergegeben werden dürfen. Beide Texte liegen im
+      Repository.</para>
+  </section>
+</chapter>

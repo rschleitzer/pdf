@@ -1,0 +1,79 @@
+<chapter xml:id="twice">
+  <title>Die Datei schreiben, und Seiten zweimal setzen</title>
+  <para>Bis zu seinem Ende teilt ein Programm dem Dokument nur mit, was auf
+    dessen Seiten steht. Dieses Kapitel handelt von diesem Ende – von der
+    Datei, als Bytes oder auf der Platte – und von einem Dokument, das
+    zweimal gesetzt werden muss, weil auf seinen Seiten etwas steht, das
+    erst bekannt ist, wenn alle gesetzt sind.</para>
+  <programlisting language="scaly">@@file 08-twice/twice.scaly@@</programlisting>
+  <screen>@@exp 08-twice/twice.out@@</screen>
+  <para>Die Datei hat drei Seiten, jede mit einer Textzeile und darunter
+    <quote>Page 1 of 3</quote> (Seite 1 von 3), <quote>Page 2 of
+    3</quote>, <quote>Page 3 of 3</quote>.</para>
+
+  <section xml:id="twice-clear">
+    <title>Die Seiten noch einmal setzen</title>
+    <para><indexterm><primary><function>clear</function></primary></indexterm><indexterm><primary>Seiten, zweimal gesetzt</primary></indexterm>Wie viele Seiten ein Dokument hat, ist erst bekannt, wenn die
+      letzte gesetzt ist, und schon auf der ersten soll das stehen. Einem
+      Programm, das ein Buch umbricht, geht es mit jedem Verweis auf eine
+      spätere Seite ebenso. Der Ausweg besteht darin, die Seiten zweimal
+      zu setzen: einmal, um zu sehen, wo alles zu stehen kommt, und noch
+      einmal mit diesem Wissen. <function>page_count</function> liefert die
+      Zahl der bisherigen Seiten, und <function>clear</function> vergisst
+      diese, sodass der zweite Durchgang mit einem leeren Dokument
+      beginnt.</para>
+    <para><function>clear</function> vergisst die Seiten mit allen ihren
+      Seitenelementen, die angenommenen Bilder, die Sprungziele, die Links,
+      die Seitenbezeichnungen und die Einträge der Gliederung. All das wird
+      im zweiten Durchgang mit denselben Aufrufen noch einmal angegeben.
+      Was für das Dokument als Ganzes gesagt wurde, bleibt: die übergebenen
+      Schriften – eine Schrift wird nur einmal gelesen, und ihre Nummer
+      bleibt gültig –, der Titel und wie viel von der Gliederung
+      aufgeklappt ist.</para>
+  </section>
+
+  <section xml:id="twice-finish">
+    <title>Die Datei als Bytes oder auf der Platte</title>
+    <para><indexterm><primary><function>finish</function></primary></indexterm><indexterm><primary><function>write</function></primary><secondary>die Datei auf der Platte</secondary></indexterm><function>finish</function> erzeugt die Datei und liefert ihre
+      Bytes, für ein Programm, das sie selbst irgendwohin sendet.
+      <function>write</function> tut dasselbe wie
+      <function>finish</function> und schreibt die Bytes unter einem Pfad
+      in eine Datei; es antwortet mit falsch, wenn sich die Datei nicht
+      anlegen lässt. Ein Dokument ohne Seite ergibt keine Datei, die ein
+      PDF-Reader öffnet: <function>finish</function> liefert dafür keine
+      Bytes, und <function>write</function> antwortet mit falsch und legt
+      keine Datei an.</para>
+    <para>Die Datei wird nur einmal erzeugt. Ein zweites
+      <function>finish</function> liefert wieder dieselben Bytes, wie das
+      Programm zeigt, und auch ein <function>write</function> nach einem
+      <function>finish</function> schreibt dieselben. Was ein Programm
+      danach noch setzt, ist nicht darin enthalten: Ein fertiges Dokument
+      nimmt nichts mehr an, bis <function>clear</function> es für einen
+      weiteren Durchgang leert.</para>
+    <para><indexterm><primary><function>set_title</function></primary></indexterm><indexterm><primary>Titel eines Dokuments</primary></indexterm><function>set_title</function> gibt dem Dokument seinen Titel.
+      Er steht in den Angaben der Datei über sich selbst, und ein Reader
+      zeigt ihn unter den Eigenschaften der Datei. Er kann jederzeit
+      angegeben werden, bevor die Datei erzeugt wird.</para>
+    <screen>@@exp 08-twice/twice.pdf.facts@@</screen>
+    <para>Neben dem Titel sagt die Datei nur eines über sich selbst: dass
+      das Paket sie erzeugt hat. Sie enthält kein Datum und keinen
+      Autor.</para>
+  </section>
+
+  <section xml:id="twice-on">
+    <title>Wie es weitergeht</title>
+    <para>Der Rundgang hat das meiste von dem benutzt, was das Paket kann.
+      Die folgenden Kapitel sind die Referenz: <xref linkend="ref-units"/>
+      für die Zahlen; <xref linkend="ref-document"/> für jede Prozedur
+      eines Dokuments mit allen ihren Argumenten und ihrem Verhalten in
+      Grenzfällen; <xref linkend="ref-font"/> und
+      <xref linkend="ref-fontfiles"/> für die beiden Typen daneben;
+      <xref linkend="ref-fonts"/> und <xref linkend="ref-images"/> für das,
+      was von einer Schrift und von einem Bild in die Datei kommt; und
+      <xref linkend="not-here"/> für das, was das Paket nicht tut – vor
+      allem umbricht es Text nicht in Zeilen und Seiten. Ein Programm, das
+      dies braucht, baut es auf dem hier gezeigten Messen auf. So hält es
+      auch die Satzmaschine dazzle, deren PDF-Dateien mit diesem Paket
+      geschrieben werden.</para>
+  </section>
+</chapter>

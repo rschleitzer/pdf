@@ -1,0 +1,214 @@
+<chapter xml:id="first">
+  <title>Das erste Dokument</title>
+  <para>Dieser Teil ist ein Rundgang. Er beginnt mit dem kleinsten
+    Programm, das ein PDF schreibt, und endet mit Seiten, die eigene
+    Schriften, Bilder, Links und eine Gliederung haben. Jedes Programm
+    darin ist vollständig: Es wurde genau so kompiliert und ausgeführt,
+    wie es dasteht, und was es ausgegeben hat und was in der geschriebenen
+    Datei steht, wird unverändert gezeigt. Die Kapitel des zweiten Teils
+    sagen dann alles über jede einzelne Prozedur.</para>
+  <para>Wie das Paket in Ihr Programm kommt, beschreibt
+    <xref linkend="install-project"/>: mit einer Zeile, die es
+    deklariert.</para>
+
+  <section xml:id="first-program">
+    <title>Eine Seite, ein Wort und eine Linie</title>
+    <para><indexterm><primary>Dokument</primary><secondary>das erste</secondary></indexterm><indexterm><primary><classname>PdfDocument</classname></primary><secondary>ein erstes Programm</secondary></indexterm>Ein Dokument ist ein Wert des Typs
+      <classname>PdfDocument</classname>. Ein Programm öffnet darin eine
+      Seite, setzt Seitenelemente darauf, schließt die Seite und lässt am
+      Ende die Datei schreiben:</para>
+    <programlisting language="scaly">package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+var doc PdfDocument()
+doc.begin_page(595276, 841890)                  ; A4
+let font PdfFont.select("Times", true, false)   ; bold, upright
+doc.text(font, 24000, 72000, 100000, "Hello")
+doc.line(72000, 110000, 523276, 110000, 500)
+doc.end_page()
+if doc.write(String("first.pdf"))
+    print "first.pdf: `doc.page_count()` page"</programlisting>
+    <para>Die ersten beiden Zeilen deklarieren, woraus das Programm
+      besteht: aus der Standardbibliothek von Scaly und aus dem Paket, mit
+      der Adresse, von der es geholt wird. Die beiden Zeilen, die mit
+      <literal>use</literal> beginnen, nennen die zwei Typen, von denen im
+      Programm die Rede ist, damit es sie mit ihren kurzen Namen
+      ansprechen kann.</para>
+    <variablelist>
+      <varlistentry>
+        <term><function>begin_page</function></term>
+        <listitem>
+          <para><indexterm><primary><function>begin_page</function></primary></indexterm>öffnet eine Seite mit einer Breite und einer Höhe. Die
+            beiden Zahlen sind die eines Blatts im Format A4. Jede Seite
+            nennt ihre eigene Größe; ein Dokument kann Seiten
+            verschiedener Größe haben.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>PdfFont.select</function></term>
+        <listitem>
+          <para>liefert eine der Standardschriften, die ein PDF-Reader
+            mitbringt, ausgewählt nach dem Namen einer Familie und danach,
+            ob die Schrift fett und ob sie kursiv ist. Eine Schrift ist
+            eine Nummer; das Programm merkt sie sich und übergibt sie jedem
+            Aufruf, der Text setzt oder misst.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>text</function></term>
+        <listitem>
+          <para>setzt einen Textlauf: Übergeben werden die Schrift, ihre
+            Größe, die Stelle, an der der Textlauf beginnt, und der Text
+            selbst.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>line</function></term>
+        <listitem>
+          <para>zieht eine Gerade von einem Punkt zu einem anderen, in
+            einer bestimmten Stärke.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>end_page</function></term>
+        <listitem>
+          <para>schließt die Seite.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>write</function></term>
+        <listitem>
+          <para><indexterm><primary><function>write</function></primary><secondary>im ersten Programm</secondary></indexterm>schreibt die Datei und antwortet, ob das gelungen ist. Bis
+            dahin steht nichts auf der Platte: Das Dokument behält, was
+            ihm gesagt wird, und erzeugt die Datei erst am Ende.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Wird das Programm gebaut und ausgeführt, gibt es aus:</para>
+    <screen>first.pdf: 1 page</screen>
+    <para>Die Seite, die es geschrieben hat, ist weiß. Auf ihr steht, einen
+      Zoll von der linken Kante entfernt, das Wort <quote>Hello</quote> in einer
+      fetten Times und darunter eine dünne Linie, die einen Zoll vor der
+      rechten Kante endet.</para>
+  </section>
+
+  <section xml:id="first-units">
+    <title>Längen sind Tausendstel eines Punkts</title>
+    <para><indexterm><primary>Tausendstel eines Punkts</primary></indexterm><indexterm><primary>Längen, ihre Einheit</primary></indexterm>Jede Länge, die das Paket erwartet, ist eine ganze Zahl von
+      Tausendsteln eines Punkts. Ein Punkt ist der typografische Punkt, den
+      PDF verwendet: 72 davon ergeben einen Zoll. Ein Zoll ist also 72000,
+      eine Schriftgröße von zwölf Punkt ist 12000, und die Linie des
+      Programms oben hat die Stärke 500: einen halben Punkt. So gibt es
+      keine Brüche zu runden und nichts, was sich zwischen zwei Rechnern
+      unterscheidet.</para>
+    <para><indexterm><primary>Koordinaten</primary></indexterm>Eine Position wird von der linken oberen Ecke der Seite aus
+      gemessen: x nach rechts, y nach unten, so wie man liest. Das Wort des
+      ersten Programms beginnt 72000 von der linken und 100000 von der
+      oberen Kante entfernt. PDF selbst zählt anders, nämlich von unten; das Paket
+      rechnet die Zahlen beim Schreiben um.</para>
+    <para><indexterm><primary>Grundlinie</primary></indexterm>Das y eines Textes ist die Lage seiner Grundlinie, der Linie,
+      auf der die Buchstaben stehen: Das <quote>H</quote> von
+      <quote>Hello</quote> ragt von 100000 aus nach oben, und ein
+      <quote>g</quote> würde darunter reichen. Ein Text, der bei y 0
+      gesetzt würde, stünde oberhalb der Seite.</para>
+    <para><indexterm><primary>Millimeter</primary></indexterm>Ein Programm, das in Millimetern denkt, rechnet einmal um. Ein
+      Zoll hat 25,4 Millimeter, also ist ein Millimeter 72000 / 25,4
+      Tausendstel eines Punkts:</para>
+    <programlisting language="scaly">package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+; millimetres as thousandths of a point: an inch is 25.4 mm and 72000 units
+function mm(length: int) returns int
+    (length * 720000 + 127) / 254
+
+let width mm(210)
+let height mm(297)
+let margin mm(25)
+var doc PdfDocument()
+doc.begin_page(width, height)
+let font PdfFont.select("Helvetica", false, false)
+; the first baseline: a margin from the top, and the size of the text below it
+doc.text(font, 12000, margin, margin + 12000, "25 mm from the left edge")
+; a rule along the bottom margin, half a point thick
+doc.line(margin, height - margin, width - margin, height - margin, 500)
+doc.end_page()
+doc.write(String("first-units.pdf"))
+print "the page: `width` by `height`, the margin: `margin`"</programlisting>
+    <screen>the page: 595276 by 841890, the margin: 70866</screen>
+    <para>Die Funktion rundet auf die nächste ganze Einheit. Deshalb
+      ergeben 210 und 297 Millimeter genau die Werte 595276 und 841890, die
+      das erste Programm für A4 angegeben hat. Auf der Seite, die dieses
+      Programm schreibt, steht eine Textzeile, deren Buchstaben 25 Millimeter von der linken Kante
+      entfernt beginnen und unter dem oberen Rand hängen, und eine Linie verläuft
+      entlang des unteren Rands. <xref linkend="ref-units"/> nennt die
+      Zahlen der üblichen Papierformate und alles Übrige über
+      Einheiten.</para>
+  </section>
+
+  <section xml:id="first-file">
+    <title>Was in der Datei steht</title>
+    <para><indexterm><primary>Kenndaten einer Datei</primary></indexterm><indexterm><primary><filename>book/tools/pdfcheck.py</filename></primary></indexterm>Auf diesem Rundgang wird eine Datei stets so gezeigt, wie ein
+      kleines Skript aus dem Repository des Pakets sie liest:
+      <filename>book/tools/pdfcheck.py</filename> folgt der Tabelle der
+      Datei zu jedem Objekt, zählt die Seiten und meldet, was es gefunden
+      hat. Zur Datei des ersten Programms meldet es:</para>
+    <screen>version 1.4
+bytes 784 sum 53333
+pages 1
+page 1: 595.276 x 841.89 points, 77 bytes of content, 0 links
+font Times-Bold (standard)</screen>
+    <para>Die Datei ist ein PDF der Version 1.4 und kürzer als ein
+      Kilobyte. Sie hat eine Seite von 595,276 mal 841,89 Punkt, deren
+      Inhalt – die beiden Seitenelemente – ein paar Dutzend Bytes
+      umfasst. Sie nennt eine einzige Schrift, die Standardschrift
+      Times-Bold, die sie nicht enthält: Ein PDF-Reader hat diese Schrift
+      oder einen Schriftschnitt, der sie vertritt.</para>
+    <para><indexterm><primary>dieselben Bytes für dieselben Aufrufe</primary></indexterm>Die Zeile <literal>bytes</literal> verdient einen zweiten
+      Blick. Die Datei enthält kein Datum, keinen Namen eines Rechners und
+      keine zufällig gezogene Zahl. Deshalb schreiben dieselben Aufrufe
+      dieselben Bytes, heute und auf einem anderen System. Die Zahl hinter
+      <literal>sum</literal> ist die Summe aller Bytes der Datei modulo
+      65521; wenn Sie das Programm ausführen, hat Ihre Datei diese Länge
+      und diese Summe.</para>
+  </section>
+
+  <section xml:id="first-order">
+    <title>Die Reihenfolge der Aufrufe</title>
+    <para><indexterm><primary>offene Seite</primary></indexterm>Seitenelemente gehören zu der Seite, die gerade offen ist. Das
+      Paket wacht nicht über die Reihenfolge der Aufrufe; auf sie muss das
+      Programm achten:</para>
+    <itemizedlist>
+      <listitem>
+        <para>Was vor dem ersten <function>begin_page</function> gesetzt
+          wird, steht auf keiner Seite und nicht in der Datei.</para>
+      </listitem>
+      <listitem>
+        <para>Was nach <function>end_page</function> gesetzt wird, kommt
+          noch auf die Seite, die zuletzt offen war. Eine Seite endet dort,
+          wo die nächste beginnt.</para>
+      </listitem>
+      <listitem>
+        <para>Die Seitenelemente liegen auf der Seite in der Reihenfolge,
+          in der sie gesetzt wurden: Ein späteres verdeckt ein
+          früheres.</para>
+      </listitem>
+      <listitem>
+        <para>Sobald <function>write</function> oder
+          <function>finish</function> die Datei erzeugt hat, nimmt das
+          Dokument keine Seiten mehr an
+          (<xref linkend="twice"/>).</para>
+      </listitem>
+    </itemizedlist>
+    <para>Das Paket setzt Seitenelemente an die Stelle, die ihm genannt
+      wird. Es umbricht einen Text weder in Zeilen noch in Seiten: Ein Textlauf,
+      der länger ist, als die Seite breit ist, läuft über ihre Kante
+      hinaus. Wie ein Textlauf gemessen wird, bevor er gesetzt wird, ist
+      das Thema des nächsten Kapitels.</para>
+  </section>
+</chapter>

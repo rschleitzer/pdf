@@ -1,0 +1,297 @@
+<chapter xml:id="ref-font">
+  <title>PdfFont: die Standardschriften</title>
+  <para><indexterm significance="preferred"><primary><classname>PdfFont</classname></primary></indexterm><indexterm significance="preferred"><primary>Standardschriften</primary></indexterm>Die Standardschriften sind zwölf Schriftschnitte, die ein PDF-Reader
+    mitbringt oder durch eigene Schriften ersetzt: Helvetica, Times und
+    Courier, jeweils aufrecht und kursiv, normal und fett. Ein Dokument
+    nennt nur ihren Namen und bettet nichts ein.
+    <classname>PdfFont</classname> aus dem Modul
+    <literal>pdf.Font</literal> ist der Typ, der sie kennt; er liest auch
+    UTF-8 für das ganze Paket. Seine Funktionen werden für den Typ
+    aufgerufen, <literal>PdfFont.select(...)</literal>: Ein Wert dieses
+    Typs wird nicht angelegt.</para>
+  <programlisting language="scaly" role="source">use pdf.Font.PdfFont</programlisting>
+
+  <section xml:id="ref-font-numbers">
+    <title>Die zwölf Schriften und ihre Nummern</title>
+    <para><indexterm><primary>Nummer</primary><secondary>einer Standardschrift</secondary></indexterm>Eine Standardschrift ist eine Nummer von 0 bis 11: die Nummer ihrer
+      Familie, plus 1, wenn sie fett ist, plus 2, wenn sie kursiv
+      ist.</para>
+    <programlisting language="scaly" role="source">define PDF_HELVETICA: int 0
+define PDF_TIMES: int 4
+define PDF_COURIER: int 8
+define PDF_BOLD: int 1
+define PDF_ITALIC: int 2
+define PDF_FONT_COUNT: int 12</programlisting>
+    <informaltable>
+      <tgroup cols="4">
+        <thead>
+          <row>
+            <entry>Nummer</entry>
+            <entry>die Schrift, wie die Datei sie nennt</entry>
+            <entry>Nummer</entry>
+            <entry>die Schrift</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>0</entry>
+            <entry>Helvetica</entry>
+            <entry>2</entry>
+            <entry>Helvetica-Oblique</entry>
+          </row>
+          <row>
+            <entry>1</entry>
+            <entry>Helvetica-Bold</entry>
+            <entry>3</entry>
+            <entry>Helvetica-BoldOblique</entry>
+          </row>
+          <row>
+            <entry>4</entry>
+            <entry>Times-Roman</entry>
+            <entry>6</entry>
+            <entry>Times-Italic</entry>
+          </row>
+          <row>
+            <entry>5</entry>
+            <entry>Times-Bold</entry>
+            <entry>7</entry>
+            <entry>Times-BoldItalic</entry>
+          </row>
+          <row>
+            <entry>8</entry>
+            <entry>Courier</entry>
+            <entry>10</entry>
+            <entry>Courier-Oblique</entry>
+          </row>
+          <row>
+            <entry>9</entry>
+            <entry>Courier-Bold</entry>
+            <entry>11</entry>
+            <entry>Courier-BoldOblique</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary><constant>PDF_FONT_COUNT</constant></primary></indexterm>Bei <constant>PDF_FONT_COUNT</constant> beginnen die Schriften, die
+      einem Dokument übergeben werden: Die erste von ihnen ist Schrift 12.
+      Ein Programm kann die Nummer einer Standardschrift selbst
+      berechnen, <literal>PDF_TIMES + PDF_BOLD</literal>, oder mit einem
+      Namen danach fragen.</para>
+  </section>
+
+  <section xml:id="ref-font-choosing">
+    <title>Eine Schrift wählen</title>
+
+    <section xml:id="ref-font-select">
+      <title><function>select</function></title>
+      <programlisting language="scaly" role="source">function select(family: Slice[u8], bold: bool, italic: bool) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>select</function></primary></indexterm><indexterm><primary>Familienname</primary><secondary>einer Standardschrift</secondary></indexterm>Liefert die Nummer der Standardschrift, die ein Familienname
+        verlangt, fett oder nicht, kursiv oder nicht. Im Namen wird nach
+        bestimmten Wörtern gesucht, an beliebiger Stelle und ohne
+        Rücksicht auf Groß- und Kleinschreibung, und zwar in dieser
+        Reihenfolge:</para>
+      <orderedlist>
+        <listitem>
+          <para><literal>courier</literal>, <literal>mono</literal>,
+            <literal>typewriter</literal>: Courier;</para>
+        </listitem>
+        <listitem>
+          <para><literal>sans</literal>, <literal>helvetica</literal>,
+            <literal>arial</literal>: Helvetica;</para>
+        </listitem>
+        <listitem>
+          <para><literal>times</literal>, <literal>serif</literal>,
+            <literal>roman</literal>, <literal>palatino</literal>,
+            <literal>georgia</literal>, <literal>schoolbook</literal>,
+            <literal>bookman</literal>, <literal>garamond</literal>:
+            Times;</para>
+        </listitem>
+        <listitem>
+          <para>keines davon oder ein leerer Name: Helvetica.</para>
+        </listitem>
+      </orderedlist>
+      <para>Enthält ein Name zwei der Wörter, entscheidet die Reihenfolge:
+        <quote>DejaVu Sans Mono</quote> ist Courier, <quote>Sans
+        Serif</quote> ist Helvetica, <quote>Liberation Serif</quote> ist
+        Times. Die Funktion liefert immer eine Schrift; ob ein Name
+        bekannt ist, lässt sich mit ihr nicht feststellen.</para>
+    </section>
+
+    <section xml:id="ref-font-names">
+      <title><function>names</function></title>
+      <programlisting language="scaly" role="source">function names(family: Slice[u8], word: Slice[u8]) returns bool</programlisting>
+      <para><indexterm significance="preferred"><primary><function>names</function></primary></indexterm>Damit sucht <function>select</function>: Die Funktion antwortet mit wahr, wenn
+        <literal>word</literal> in <literal>family</literal> vorkommt. Das
+        gesuchte Wort muss in Kleinbuchstaben geschrieben sein; die
+        ASCII-Großbuchstaben des Familiennamens zählen als kleine.</para>
+    </section>
+
+    <section xml:id="ref-font-base-name">
+      <title><function>base_name</function></title>
+      <programlisting language="scaly" role="source">function base_name(font: int) returns Slice[u8]</programlisting>
+      <para><indexterm significance="preferred"><primary><function>base_name</function></primary></indexterm>Liefert den Namen, den eine Schrift in einer PDF-Datei trägt, so wie
+        er in der Tabelle oben steht. Für eine Nummer, die keine der zwölf
+        ist, ist die Antwort der Name von Schrift 11.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-font-characters">
+    <title>Die Zeichen einer Standardschrift</title>
+    <para><indexterm significance="preferred"><primary>Codepage 1252</primary></indexterm><indexterm><primary>WinAnsiEncoding</primary></indexterm><indexterm significance="preferred"><primary>Zeichen</primary><secondary>einer Standardschrift</secondary></indexterm>Text in einer Standardschrift wird mit einem Byte pro Zeichen
+      geschrieben, in der Kodierung, die in einem PDF WinAnsiEncoding heißt;
+      das ist die Codepage 1252 von Windows. Eine Standardschrift hat also
+      diese Zeichen und keine anderen:</para>
+    <itemizedlist>
+      <listitem>
+        <para>U+0020 bis U+007E, die druckbaren Zeichen von
+          ASCII;</para>
+      </listitem>
+      <listitem>
+        <para>U+00A0 bis U+00FF, die obere Hälfte von Latin-1: die
+          Buchstaben mit Akzenten der westeuropäischen Sprachen, das
+          geschützte Leerzeichen, Guillemets, Zeichen für Währungen, Brüche
+          und so weiter;</para>
+      </listitem>
+      <listitem>
+        <para>die 27 Zeichen, die in der Codepage 1252 auf den Codes 128
+          bis 159 liegen: das Eurozeichen; die tiefen und die hohen
+          Anführungszeichen, einfach und doppelt; die beiden einfachen
+          Guillemets; die Auslassungspunkte; der Halbgeviertstrich und
+          der Geviertstrich; das einfache und das doppelte Kreuz; der
+          Aufzählungspunkt; das Promillezeichen; das Trademark-Zeichen; das
+          Florinzeichen; der Zirkumflex und die kleine Tilde; und die
+          Buchstaben Š, š, Ž, ž, Œ, œ und Ÿ.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Einige Zeichen, die der Kodierung fehlen, werden durch das
+      Zeichen ersetzt, das genauso aussieht: der Bindestrich U+2010, der
+      geschützte Bindestrich U+2011 und das Minuszeichen U+2212 durch das
+      Bindestrich-Minus; die Leerzeichen fester Breite, U+2000 bis U+200A,
+      durch das Leerzeichen; der waagerechte Strich U+2015 durch den
+      Geviertstrich.</para>
+    <para><indexterm><primary>Fragezeichen</primary></indexterm>Jedes andere Zeichen wird als Fragezeichen gesetzt und auch so
+      gemessen: griechische und kyrillische Buchstaben, die Buchstaben
+      Mitteleuropas außer den sieben genannten, Pfeile, mathematische
+      Zeichen – und jedes Zeichen unterhalb von U+0020, darunter
+      Tabulator und Zeilenende.</para>
+
+    <section xml:id="ref-font-encode">
+      <title><function>encode</function></title>
+      <programlisting language="scaly" role="source">function encode(ch: u32) returns u8</programlisting>
+      <para><indexterm significance="preferred"><primary><function>encode</function></primary></indexterm>Liefert den Code eines Zeichens in der Kodierung oder 0, wenn es
+        dort keinen hat. <function>has_character</function> eines
+        Dokuments fragt bei einer Standardschrift diese Funktion.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-font-measuring">
+    <title>Messen ohne Dokument</title>
+    <para>Die Breiten der Standardschriften gehören zum Paket; deshalb lässt
+      sich ein Textlauf messen, bevor es ein Dokument gibt.
+      <function>PdfDocument.text_width</function> und die verwandten
+      Funktionen rufen für eine Standardschrift die Funktionen dieses
+      Abschnitts auf.</para>
+
+    <section xml:id="ref-font-text-width">
+      <title><function>text_width</function></title>
+      <programlisting language="scaly" role="source">function text_width(font: int, size: int, text: Slice[u8]) returns int</programlisting>
+      <para><indexterm><primary><function>text_width</function></primary><secondary>von <classname>PdfFont</classname></secondary></indexterm>Liefert die Breite eines Textlaufs in einer Standardschrift bei einer
+        Schriftgröße, in der Einheit der Größe. Ein Zeichen, das die
+        Schriften nicht haben, ist so breit wie das Fragezeichen, das
+        dafür gesetzt wird. Die Schrift ist eine Nummer von 0 bis 11: Bei
+        einer negativen Nummer ist die Antwort 0, und bei einer Nummer
+        über 11 wird wie bei Courier gemessen.</para>
+    </section>
+
+    <section xml:id="ref-font-width">
+      <title><function>width</function></title>
+      <programlisting language="scaly" role="source">function width(font: int, code: u8) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>width</function></primary></indexterm>Liefert den Vorschub eines Codes der Kodierung – also dessen, was
+        <function>encode</function> geliefert hat, nicht eines Zeichens –
+        in Tausendsteln der Schriftgröße. In den vier Courier-Schriften
+        ist er für jeden Code 600. In den anderen Schriften ist er 0 für
+        einen Code unter 32 und für einen Code, den die Kodierung
+        undefiniert lässt. Bei einer negativen Schriftnummer ist er für
+        jeden Code 0; eine Nummer über 11 liefert dasselbe wie
+        Courier.</para>
+    </section>
+
+    <section xml:id="ref-font-ascender">
+      <title><function>ascender</function></title>
+      <programlisting language="scaly" role="source">function ascender(font: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>ascender</function></primary></indexterm><indexterm significance="preferred"><primary><function>descender</function></primary></indexterm>Liefert, wie weit eine Familie über die Grundlinie hinaufreicht,
+        und <function>descender</function>, wie weit sie darunter
+        hinabreicht, beides als positive Zahl und in Tausendsteln der
+        Schriftgröße:</para>
+      <programlisting language="scaly" role="source">function descender(font: int) returns int</programlisting>
+      <informaltable>
+        <tgroup cols="3">
+          <thead>
+            <row>
+              <entry>Familie</entry>
+              <entry><function>ascender</function></entry>
+              <entry><function>descender</function></entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>Helvetica</entry>
+              <entry>718</entry>
+              <entry>207</entry>
+            </row>
+            <row>
+              <entry>Times</entry>
+              <entry>683</entry>
+              <entry>217</entry>
+            </row>
+            <row>
+              <entry>Courier</entry>
+              <entry>629</entry>
+              <entry>157</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </informaltable>
+      <para>Die vier Schriften einer Familie haben dieselben Werte.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-font-utf8">
+    <title>UTF-8 lesen und schreiben</title>
+    <para><indexterm><primary>UTF-8</primary></indexterm>Mit den ersten beiden der folgenden drei Funktionen liest das
+      Paket Text, mit der dritten schreibt es ein Zeichen. Auch ein
+      Programm, das einen Text selbst durchläuft – um ihn Zeichen für
+      Zeichen zu setzen oder in Zeilen umzubrechen –, kann sie
+      verwenden.</para>
+
+    <section xml:id="ref-font-decode">
+      <title><function>decode</function></title>
+      <programlisting language="scaly" role="source">function decode(text: Slice[u8], at: size_t) returns u32</programlisting>
+      <para><indexterm significance="preferred"><primary><function>decode</function></primary></indexterm>Liefert das Zeichen, das bei <literal>text[at]</literal> beginnt,
+        oder U+FFFD, das Ersatzzeichen, wenn die Bytes dort kein UTF-8
+        sind: wenn mit dem Byte kein Zeichen beginnen kann oder wenn seine
+        Folgebytes fehlen oder keine Fortsetzungsbytes sind. Geprüft wird
+        die Form, nicht die Zahl: Eine überlange Form, ein Surrogat und
+        eine Zahl jenseits von U+10FFFF, die UTF-8 verbietet, werden als
+        die Zahlen geliefert, für die ihre Bytes stehen.</para>
+    </section>
+
+    <section xml:id="ref-font-decoded">
+      <title><function>decoded</function></title>
+      <programlisting language="scaly" role="source">function decoded(text: Slice[u8], at: size_t) returns size_t</programlisting>
+      <para><indexterm significance="preferred"><primary><function>decoded</function></primary></indexterm>Liefert, wie viele Bytes das Zeichen bei
+        <literal>text[at]</literal> belegt, 1 bis 4; für ein Byte, mit
+        dem kein Zeichen beginnt, 1, sodass ein Durchlauf immer vorankommt.
+        Eine Schleife über einen Text ruft <function>decode</function> auf
+        und zählt dann <function>decoded</function> zu ihrer Stelle
+        hinzu.</para>
+    </section>
+
+    <section xml:id="ref-font-append">
+      <title><function>append</function></title>
+      <programlisting language="scaly" role="source">procedure append(mutable to: ref[Array[u8]], ch: u32)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>append</function></primary></indexterm>Hängt ein Zeichen als UTF-8 an ein Array von Bytes an, in einem bis
+        vier Bytes.</para>
+    </section>
+  </section>
+</chapter>

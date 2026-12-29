@@ -32,8 +32,8 @@
       <constant>PDF_TIMES</constant> 4, <constant>PDF_COURIER</constant>
       8 -- plus <constant>PDF_BOLD</constant> 1 plus
       <constant>PDF_ITALIC</constant> 2. Nothing is kept for one; every
-      function of <classname>PdfFont</classname> takes the number and
-      computes. <constant>PDF_FONT_COUNT</constant>, 12, is where the
+      function of <classname>PdfFont</classname> about a font takes the
+      number and computes. <constant>PDF_FONT_COUNT</constant>, 12, is where the
       numbers of the fonts given begin, and every procedure of the
       document that takes a font asks first on which side of it the
       number lies. A number below 0 is no font, and neither is one
@@ -1258,7 +1258,7 @@ function find(this, family: Slice[u8], bold: bool, italic: bool) returns String<
         <filename>tests/lines.scaly</filename> read the tables of a
         second, third and fourth font of one document;
         <filename>tests/damaged.scaly</filename> reads and embeds
-        three behind the bytes of five that were refused;
+        four behind the bytes of four that were refused;
         <filename>tests/fonts.scaly</filename> sets its pages, clears
         the document and sets them again with the same fonts.</para>
     </section>

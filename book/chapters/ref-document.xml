@@ -16,8 +16,8 @@
   <para><indexterm significance="preferred"><primary>errors</primary></indexterm><indexterm><primary>refused calls</primary></indexterm>No call stops the program for a number, a name or a text it is
     handed. What cannot be taken is refused, and the refusal is an
     answer: -1 for the bytes of a file, no bytes and false for a
-    document without a page. A call that names a font, an image or a
-    page there is not does nothing, and a question about one answers
+    document without a page. A call that names a font or an image
+    there is not does nothing, and a question about one answers
     0, false or nothing, or the value named at the question. None of
     this is reported in another way, so what a program must look at is
     what the procedures that take a file answer.</para>
@@ -451,11 +451,13 @@
         colour and filled here is filled in the colour the page had,
         and the same holds for its line. Such a line, begun without a
         line colour, also has no thickness, ends and corners of its
-        own: it is as thick as the last line or circle of the page
-        was, one point if there was none. The current colour is
-        afterwards what it was before the path, whatever was set while
-        it was open. Without an open path the call does
-        nothing.</para>
+        own: it is as thick as the last <function>line</function> or
+        <function>circle</function> drawn on the page before it, one
+        point if there was none; a dashed line does not count, nor,
+        after a <function>restore</function>, what was drawn since its
+        <function>save</function>. The current colour is afterwards what it was before the path,
+        whatever was set while it was open. Without an open path the
+        call does nothing.</para>
     </section>
   </section>
 

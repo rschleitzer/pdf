@@ -1,0 +1,889 @@
+<chapter xml:id="ref-document">
+  <title>PdfDocument</title>
+  <para><indexterm significance="preferred"><primary><classname>PdfDocument</classname></primary></indexterm>Ein <classname>PdfDocument</classname> ist eine PDF-Datei, solange sie
+    entsteht: ihre Seiten mit allem, was darauf steht, die Schriften und
+    Bilder, die ihr übergeben wurden, ihre Sprungziele, ihre Links, ihre
+    Gliederung und ihre Seitenbezeichnungen. Es ist der Typ des Moduls
+    <literal>pdf.Document</literal>:</para>
+  <programlisting language="scaly" role="source">use pdf.Document.PdfDocument</programlisting>
+  <para>Dieses Kapitel führt alle Prozeduren und Funktionen des Typs auf,
+    die ein Programm aufruft, jede unter ihrer Deklaration, wie sie im
+    Quelltext steht. In einer Deklaration ist <literal>this</literal> das
+    Dokument, für das der Aufruf gilt, und <literal>mutable this</literal>
+    besagt, dass der Aufruf es ändert; was danach folgt, sind die Argumente
+    des Aufrufs. Was die Zahlen bedeuten – Längen, Positionen, Farben, die
+    Nummern von Schriften und Bildern –, steht in
+    <xref linkend="ref-units"/> und wird nicht bei jeder Prozedur
+    wiederholt.</para>
+  <para><indexterm significance="preferred"><primary>Fehler</primary></indexterm><indexterm><primary>abgelehnte Aufrufe</primary></indexterm>Kein Aufruf hält das Programm an, welche Zahl, welcher Name oder
+    welcher Text ihm auch übergeben wird. Was nicht angenommen werden kann,
+    wird abgelehnt, und die Ablehnung ist eine Antwort: -1 für die Bytes
+    einer Datei, keine Bytes und der Wert falsch für ein Dokument ohne
+    Seite. Ein Aufruf, der eine Schrift oder ein Bild nennt, die
+    es nicht gibt, tut nichts, und die Antwort auf eine Frage danach ist 0,
+    der Wert falsch oder nichts, oder aber der Wert, der bei der Frage
+    genannt ist. Auf anderem Weg wird nichts davon gemeldet. Ein Programm
+    muss also prüfen, was die Prozeduren liefern, die eine Datei
+    annehmen.</para>
+
+  <section xml:id="ref-document-pages">
+    <title>Ein Dokument und seine Seiten</title>
+    <para><indexterm><primary>Dokument</primary><secondary>anlegen</secondary></indexterm>Ein Dokument wird leer angelegt und gehört dem Programm, das es
+      angelegt hat:</para>
+    <programlisting language="scaly" role="source">var doc PdfDocument()</programlisting>
+
+    <section xml:id="ref-document-begin-page">
+      <title><function>begin_page</function></title>
+      <programlisting language="scaly" role="source">procedure begin_page(mutable this, width: int, height: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>begin_page</function></primary></indexterm>Beginnt eine Seite mit einer Breite und einer Höhe in
+        Tausendsteln eines Punkts. Von da an ist die Seite offen:
+        Seitenelemente werden auf sie gesetzt, und Positionen werden von
+        ihrer linken oberen Ecke aus gemessen. Die aktuelle Farbe ist wieder
+        Schwarz, und es gilt kein Zeichenabstand, was auch immer auf der
+        Seite davor galt. Ist noch eine Seite offen, wenn eine neue begonnen
+        wird, so endet die offene dort.</para>
+    </section>
+
+    <section xml:id="ref-document-end-page">
+      <title><function>end_page</function></title>
+      <programlisting language="scaly" role="source">procedure end_page(mutable this)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>end_page</function></primary></indexterm>Vermerkt, dass keine Seite offen ist. In der Datei ändert das
+        nichts: Ein Seitenelement, das danach gesetzt wird, kommt trotzdem
+        auf die Seite, die zuletzt offen war, und eine Seite endet dort, wo
+        die nächste beginnt oder die Datei erzeugt wird. Dasselbe gilt für
+        ein Sprungziel und einen Link. Ein Seitenelement, das vor dem ersten
+        <function>begin_page</function> gesetzt wird, steht auf keiner
+        Seite und nicht in der Datei.</para>
+    </section>
+
+    <section xml:id="ref-document-page-count">
+      <title><function>page_count</function></title>
+      <programlisting language="scaly" role="source">function page_count(this) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>page_count</function></primary></indexterm>Liefert, wie viele Seiten bisher begonnen wurden; 0 bei einem
+        neuen Dokument.</para>
+    </section>
+
+    <section xml:id="ref-document-clear">
+      <title><function>clear</function></title>
+      <programlisting language="scaly" role="source">procedure clear(mutable this)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>clear</function></primary></indexterm>Vergisst die Seiten mit allem, was darauf steht, die
+        angenommenen Bilder, die Sprungziele, die Links, die
+        Seitenbezeichnungen, die Einträge der Gliederung, welche Glyphen der
+        übergebenen Schriften benutzt wurden, und die Datei, falls sie schon
+        erzeugt war. Behalten wird, was dem Dokument gilt und nicht seinen
+        Seiten: die übergebenen Schriften, deren Nummern gültig bleiben, der
+        Titel und was mit <function>set_outline_open</function> festgelegt
+        wurde. Die Prozedur ist für ein Programm gedacht, das seine Seiten
+        zweimal setzt (<xref linkend="twice"/>): Der zweite Durchgang macht
+        dieselben Aufrufe wie der erste, auch die von
+        <function>add_outline</function>, und die Nummern der Bilder und der
+        Einträge beginnen wieder bei 0.</para>
+    </section>
+
+    <section xml:id="ref-document-set-title">
+      <title><function>set_title</function></title>
+      <programlisting language="scaly" role="source">procedure set_title(mutable this, text: Slice[u8])</programlisting>
+      <para><indexterm significance="preferred"><primary><function>set_title</function></primary></indexterm>Legt den Titel in den Angaben der Datei über sich selbst fest;
+        ein PDF-Reader zeigt ihn bei den Eigenschaften der Datei. Der Text
+        ist UTF-8; ein Titel mit einem Zeichen außerhalb von ASCII wird in
+        der Zwei-Byte-Form geschrieben, die ein PDF dafür hat. Ein zweiter
+        Aufruf ersetzt den Titel. Hat ein Dokument keinen Titel, steht auch
+        in der Datei keiner.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-document-setting">
+    <title>Text</title>
+    <para>Text wird in einer Schrift und einer Schriftgröße auf der offenen
+      Seite gesetzt. Die Schrift wird mit der Nummer einer Standardschrift
+      oder einer übergebenen Schrift angegeben, die Größe in Tausendsteln
+      eines Punkts; x und y bezeichnen die Stelle, an der die Grundlinie des
+      Textlaufs beginnt. Ein Textlauf wird gesetzt, wie er übergeben wird,
+      und zwar in einer Zeile: Nichts bricht ihn um, und keines seiner
+      Zeichen rückt die Position nach unten.</para>
+
+    <section xml:id="ref-document-text">
+      <title><function>text</function></title>
+      <programlisting language="scaly" role="source">procedure text(mutable this, font: int, size: int, x: int, y: int, text: Slice[u8])</programlisting>
+      <para><indexterm significance="preferred"><primary><function>text</function></primary></indexterm>Setzt einen Textlauf, der bei x beginnt und dessen Grundlinie
+        bei y liegt. In einer übergebenen Schrift werden die Zeichenpaare
+        unterschnitten, wie die Schrift es angibt
+        (<xref linkend="ref-fonts"/>). Ein leerer Text setzt nichts, und
+        ebenso wenig eine Nummer, zu der es keine Schrift gibt: eine ab 12,
+        die keine übergebene Schrift hat, oder eine unter 0, etwa die -1
+        eines abgelehnten <function>add_font</function>.</para>
+      <para>In einer Standardschrift wird ein Zeichen, das ihr fehlt, als
+        Fragezeichen gesetzt, auch ein Tabulator und ein Zeilenende. In einer
+        übergebenen Schrift wird ein solches Zeichen als die Glyphe gesetzt,
+        die die Schrift für fehlende Zeichen hat.</para>
+    </section>
+
+    <section xml:id="ref-document-spaced-text">
+      <title><function>spaced_text</function></title>
+      <programlisting language="scaly" role="source">procedure spaced_text(mutable this, font: int, size: int, x: int, y: int, text: Slice[u8], spacing: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>spaced_text</function></primary></indexterm>Tut dasselbe, fügt aber nach jedem Zeichen des Textlaufs, auch
+        nach dem letzten und nach einem Leerzeichen, den Abstand
+        <literal>spacing</literal> in Tausendsteln eines Punkts hinzu; ein
+        negativer Abstand rückt die Zeichen zusammen. Die Funktionen, die
+        messen, rechnen ihn nicht mit. Der Abstand gehört zu diesem Textlauf:
+        Das nächste <function>text</function> setzt ohne ihn.</para>
+    </section>
+
+    <section xml:id="ref-document-unkerned-text">
+      <title><function>unkerned_text</function></title>
+      <programlisting language="scaly" role="source">procedure unkerned_text(mutable this, font: int, size: int, x: int, y: int, text: Slice[u8], spacing: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>unkerned_text</function></primary></indexterm>Setzt einen Textlauf, in dem kein Paar unterschnitten wird:
+        Jedes Zeichen rückt um seinen eigenen Vorschub und um
+        <literal>spacing</literal> weiter; 0 bedeutet keinen zusätzlichen
+        Abstand. Die Breite des Textlaufs ist die, die
+        <function>unkerned_width</function> liefert. In einer
+        Standardschrift ist die Prozedur dasselbe wie
+        <function>spaced_text</function>.</para>
+    </section>
+
+    <section xml:id="ref-document-show-text">
+      <title><function>show_text</function></title>
+      <programlisting language="scaly" role="source">procedure show_text(mutable this, font: int, size: int, x: int, y: int, text: Slice[u8], spacing: int, pairs: bool)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>show_text</function></primary></indexterm>Diese Prozedur wird von den drei vorigen aufgerufen: Sie setzt
+        einen Textlauf mit einem Abstand und unterschneidet seine Paare, wenn
+        <literal>pairs</literal> wahr ist.</para>
+    </section>
+
+    <section xml:id="ref-document-set-color">
+      <title><function>set_color</function></title>
+      <programlisting language="scaly" role="source">procedure set_color(mutable this, red: int, green: int, blue: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>set_color</function></primary></indexterm>Legt die aktuelle Farbe fest: Rot, Grün und Blau, jeweils von 0
+        bis 255; eine kleinere Zahl zählt als 0, eine größere als 255. In
+        dieser Farbe erscheint der Text, der danach auf der offenen Seite
+        gesetzt wird, und was <function>line</function>,
+        <function>dashed_line</function> und <function>circle</function>
+        danach auf ihr zeichnen; jede Seite beginnt mit Schwarz. Die gefüllten
+        Formen und die Pfade bringen ihre eigenen Farben mit und lassen die
+        aktuelle, wie sie ist. Ein Aufruf mit der Farbe, die ohnehin gilt,
+        schreibt nichts in die Datei. Nach einem
+        <function>restore</function> hat die Seite wieder die Farbe, die vor
+        dem <function>save</function> galt, was auch immer dazwischen
+        festgelegt wurde, und nach einem <function>end_path</function> die
+        Farbe, die vor dem <function>begin_path</function> galt.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-document-fonts">
+    <title>Übergebene Schriften, und das Messen</title>
+    <para>Die Funktionen dieses Abschnitts erwarten die Nummer einer
+      Schrift. Wo nichts anderes steht, ist das die Nummer einer
+      Standardschrift oder einer übergebenen Schrift. Zu einer Nummer unter 0
+      und zu einer ab 12, die keine übergebene Schrift hat, gibt es keine
+      Schrift; was die Funktionen dafür liefern, ist bei jeder vermerkt. Nur
+      <function>add_font</function> ändert das Dokument.</para>
+
+    <section xml:id="ref-document-add-font">
+      <title><function>add_font</function></title>
+      <programlisting language="scaly" role="source">procedure add_font(mutable this, data: Slice[u8]) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_font</function></primary></indexterm>Nimmt die Bytes einer TrueType- oder einer
+        OpenType-Schriftdatei an und liefert die Nummer der Schrift: 12 für
+        die erste Schrift, die diesem Dokument übergeben wird, 13 für die
+        nächste. Die Bytes werden kopiert; das Programm braucht sie nicht zu
+        behalten. Eine Schrift steht nur dann in der Datei, wenn auf
+        einer Seite Text in ihr gesetzt wird.</para>
+      <para>Ergeben die Bytes keine Schrift, die das Paket verwenden kann, so
+        ist die Antwort -1 (<xref linkend="ref-fonts-refused"/>). Eine solche
+        Datei bekommt keine Nummer, und die nächste übergebene Schrift
+        bekommt die nächste Nummer, als wäre der Versuch nicht gewesen. Zur
+        -1 gibt es keine Schrift: Ein Programm, das mit ihr weiterarbeitet,
+        setzt keinen Text, und jede Breite, die es misst, ist 0.</para>
+    </section>
+
+    <section xml:id="ref-document-text-width">
+      <title><function>text_width</function></title>
+      <programlisting language="scaly" role="source">function text_width(this, font: int, size: int, text: Slice[u8]) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>text_width</function></primary></indexterm>Liefert die Breite eines Textlaufs in einer Schrift und einer
+        Größe, in der Einheit der Größe: wie weit
+        <function>text</function> mit ihm weiterrückt, bei einer übergebenen
+        Schrift einschließlich der Unterschneidung. In einer Standardschrift
+        zählt ein Zeichen, das ihr fehlt, wie das Fragezeichen, das dafür
+        gesetzt wird, in einer übergebenen Schrift wie ihre Glyphe für
+        fehlende Zeichen. 0 für eine Nummer, zu der es keine Schrift
+        gibt.</para>
+    </section>
+
+    <section xml:id="ref-document-unkerned-width">
+      <title><function>unkerned_width</function></title>
+      <programlisting language="scaly" role="source">function unkerned_width(this, font: int, size: int, text: Slice[u8]) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>unkerned_width</function></primary></indexterm>Liefert die Breite eines Textlaufs ohne Unterschneidung: die
+        Summe der Vorschübe seiner Zeichen, so wie
+        <function>unkerned_text</function> ihn setzt. Bei einer
+        Standardschrift ist sie dieselbe wie bei
+        <function>text_width</function>. 0 für eine Nummer, zu der es keine
+        Schrift gibt.</para>
+    </section>
+
+    <section xml:id="ref-document-kern">
+      <title><function>kern</function></title>
+      <programlisting language="scaly" role="source">function kern(this, font: int, first: u32, second: u32) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>kern</function></primary></indexterm>Liefert die Unterschneidung zweier Zeichen, die aufeinander
+        folgen, in den eigenen Einheiten der Schrift: um wie viel das zweite
+        über den Vorschub des ersten hinaus weiterrückt, negativ, wenn es
+        näher heranrückt. 0 für ein Paar, das die Schrift nicht
+        unterschneidet, für eine Standardschrift und für eine Nummer, zu der
+        es keine Schrift gibt.</para>
+    </section>
+
+    <section xml:id="ref-document-advance">
+      <title><function>advance</function></title>
+      <programlisting language="scaly" role="source">function advance(this, font: int, ch: u32) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>advance</function></primary></indexterm>Liefert den Vorschub eines einzelnen Zeichens in den eigenen
+        Einheiten der Schrift: um wie viel ein Text nach dem Zeichen
+        weiterrückt. Für ein Zeichen, das einer Standardschrift fehlt, ist es
+        der Vorschub des Fragezeichens, für eines, das einer übergebenen
+        Schrift fehlt, der Vorschub ihrer Glyphe für fehlende Zeichen. 0 für
+        eine Nummer, zu der es keine Schrift gibt.</para>
+    </section>
+
+    <section xml:id="ref-document-units">
+      <title><function>units</function></title>
+      <programlisting language="scaly" role="source">function units(this, font: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>units</function></primary></indexterm>Liefert, wie viele Einheiten einer Schrift ihre Größe ausmachen:
+        1000 bei einer Standardschrift, die Einheiten pro Geviert bei einer
+        übergebenen Schrift, 1000 für eine Nummer, zu der es keine Schrift
+        gibt.</para>
+    </section>
+
+    <section xml:id="ref-document-line-height">
+      <title><function>line_height</function></title>
+      <programlisting language="scaly" role="source">function line_height(this, font: int, size: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>line_height</function></primary></indexterm>Liefert die Höhe einer Zeile, die in der Schrift und einer Größe
+        ohne zusätzlichen Raum gesetzt ist, in der Einheit der Größe: was
+        eine Textverarbeitung den Zeilenabstand der Schrift nennt. Bei einer
+        übergebenen Schrift besteht sie aus der Oberlänge, der Unterlänge und
+        dem Zwischenraum zwischen den Zeilen, wie die Schriftdatei sie angibt
+        (<xref linkend="ref-fonts-line"/>). Bei einer Standardschrift und für
+        eine Nummer, zu der es keine Schrift gibt, ist es das 1,15-Fache der
+        Größe.</para>
+    </section>
+
+    <section xml:id="ref-document-descent">
+      <title><function>descent</function></title>
+      <programlisting language="scaly" role="source">function descent(this, font: int, size: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>descent</function></primary></indexterm>Liefert, wie weit die Zeile einer Schrift in einer Größe unter
+        ihre Grundlinie reicht, als positive Länge in der Einheit der Größe.
+        Bei einer Standardschrift stammt der Wert aus den Metriken der
+        Schrift: das 0,207-Fache der Größe bei Helvetica, das 0,217-Fache bei
+        Times, das 0,157-Fache bei Courier. Ein Fünftel der Größe für eine
+        Nummer, zu der es keine Schrift gibt.</para>
+    </section>
+
+    <section xml:id="ref-document-underline">
+      <title><function>underline</function></title>
+      <programlisting language="scaly" role="source">function underline(this, font: int, size: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>underline</function></primary></indexterm>Liefert, wie weit unter der Grundlinie eine Unterstreichung
+        liegt, in einer Größe und deren Einheit, wie die Schrift es angibt.
+        Ein Zehntel der Größe, wenn sie es nicht angibt, bei einer
+        Standardschrift und für eine Nummer, zu der es keine Schrift
+        gibt.</para>
+    </section>
+
+    <section xml:id="ref-document-score-thickness">
+      <title><function>score_thickness</function></title>
+      <programlisting language="scaly" role="source">function score_thickness(this, font: int, size: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>score_thickness</function></primary></indexterm>Liefert, wie stark eine Unterstreichung oder eine
+        Durchstreichung ist, wie die Schrift es angibt; ein Zwanzigstel der
+        Größe, wenn sie es nicht angibt, bei einer Standardschrift und für
+        eine Nummer, zu der es keine Schrift gibt.</para>
+    </section>
+
+    <section xml:id="ref-document-strike">
+      <title><function>strike</function></title>
+      <programlisting language="scaly" role="source">function strike(this, font: int, size: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>strike</function></primary></indexterm>Liefert, wie weit über der Grundlinie eine Durchstreichung
+        liegt, wie die Schrift es angibt; drei Zehntel der Größe, wenn sie es
+        nicht angibt, bei einer Standardschrift und für eine Nummer, zu der
+        es keine Schrift gibt.</para>
+    </section>
+
+    <section xml:id="ref-document-cap-height">
+      <title><function>cap_height</function></title>
+      <programlisting language="scaly" role="source">function cap_height(this, font: int, size: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>cap_height</function></primary></indexterm>Liefert die Höhe der Großbuchstaben, wie die Schrift sie
+        angibt; sieben Zehntel der Größe, wenn sie nichts angibt, bei einer
+        Standardschrift und für eine Nummer, zu der es keine Schrift
+        gibt.</para>
+    </section>
+
+    <section xml:id="ref-document-has-character">
+      <title><function>has_character</function></title>
+      <programlisting language="scaly" role="source">function has_character(this, font: int, ch: u32) returns bool</programlisting>
+      <para><indexterm significance="preferred"><primary><function>has_character</function></primary></indexterm>Liefert, ob eine Schrift ein Zeichen hat: bei einer
+        Standardschrift, ob das Zeichen zu denen gehört, die sie setzen kann
+        (<xref linkend="ref-font-characters"/>), bei einer übergebenen
+        Schrift, ob ihre Zeichentabelle zu einer Glyphe führt, die in der
+        Schrift enthalten ist. Für eine Nummer, zu der es keine Schrift gibt,
+        antwortet die Funktion mit falsch.</para>
+    </section>
+
+    <section xml:id="ref-document-has-math">
+      <title><function>has_math</function></title>
+      <programlisting language="scaly" role="source">function has_math(this, font: int) returns bool</programlisting>
+      <para><indexterm significance="preferred"><primary><function>has_math</function></primary></indexterm>Liefert, ob eine übergebene Schrift für Formeln gemacht ist:
+        ob sie eine Tabelle namens MATH hat. Bei einer Standardschrift und
+        für eine Nummer, zu der es keine Schrift gibt, antwortet die Funktion
+        mit falsch.</para>
+    </section>
+
+    <section xml:id="ref-document-math-value">
+      <title><function>math_value</function></title>
+      <programlisting language="scaly" role="source">function math_value(this, font: int, k: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>math_value</function></primary></indexterm>Liefert eine der Konstanten aus der Tabelle MATH einer Schrift
+        in den eigenen Einheiten der Schrift; welche davon
+        <literal>k</literal> nennt, steht in
+        <xref linkend="ref-fonts-math"/>. 0 für eine Schrift ohne diese
+        Tabelle, für eine Standardschrift, für eine Nummer, zu der es keine
+        Schrift gibt, und für ein <literal>k</literal>, das keine Konstante
+        nennt.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-document-shapes">
+    <title>Linien und Formen</title>
+
+    <section xml:id="ref-document-line">
+      <title><function>line</function></title>
+      <programlisting language="scaly" role="source">procedure line(mutable this, x1: int, y1: int, x2: int, y2: int, thickness: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>line</function></primary></indexterm>Zeichnet eine gerade Linie von (x1, y1) nach (x2, y2) in der
+        aktuellen Farbe und in der Stärke <literal>thickness</literal>. Ihre
+        Enden sind an ihren beiden Punkten gerade abgeschnitten.</para>
+    </section>
+
+    <section xml:id="ref-document-dashed-line">
+      <title><function>dashed_line</function></title>
+      <programlisting language="scaly" role="source">procedure dashed_line(mutable this, x1: int, y1: int, x2: int, y2: int, thickness: int, pattern: Slice[int], phase: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>dashed_line</function></primary></indexterm>Zeichnet eine solche Linie mit einem Strichmuster.
+        <literal>pattern</literal> enthält abwechselnd die Längen der Striche
+        und der Lücken dazwischen und beginnt mit einem Strich; das Muster
+        wiederholt sich entlang der Linie. Bei einer ungeraden Zahl von
+        Längen tauschen Striche und Lücken mit jeder Wiederholung die Plätze.
+        <literal>phase</literal> gibt an, wie weit im Muster die Linie
+        beginnt. Ein leeres Muster ergibt eine durchgezogene Linie. Das
+        Muster gilt nur für diese eine Linie.</para>
+    </section>
+
+    <section xml:id="ref-document-fill-rectangle">
+      <title><function>fill_rectangle</function></title>
+      <programlisting language="scaly" role="source">procedure fill_rectangle(mutable this, x: int, y: int, width: int, height: int, red: int, green: int, blue: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>fill_rectangle</function></primary></indexterm>Füllt das Rechteck, dessen linke obere Ecke (x, y) ist, in der
+        Farbe, die mit übergeben wird: Rot, Grün und Blau, wie
+        <function>set_color</function> sie erwartet. Die aktuelle Farbe
+        bleibt, wie sie war. Um das Rechteck läuft keine Linie; wer eine
+        will, zeichnet sie mit vier Aufrufen von <function>line</function>
+        oder als Pfad.</para>
+    </section>
+
+    <section xml:id="ref-document-circle">
+      <title><function>circle</function></title>
+      <programlisting language="scaly" role="source">procedure circle(mutable this, x: int, y: int, radius: int, thickness: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>circle</function></primary></indexterm>Zeichnet die Linie eines Kreises um (x, y) in der aktuellen
+        Farbe und in der übergebenen Stärke. Der Kreis besteht aus vier Kurven
+        zu je einem Viertel und weicht von einem echten Kreis um weniger als
+        drei Zehntausendstel seines Radius ab.</para>
+    </section>
+
+    <section xml:id="ref-document-fill-circle">
+      <title><function>fill_circle</function></title>
+      <programlisting language="scaly" role="source">procedure fill_circle(mutable this, x: int, y: int, radius: int, red: int, green: int, blue: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>fill_circle</function></primary></indexterm>Füllt einen Kreis um (x, y) in der Farbe, die mit übergeben
+        wird; die aktuelle Farbe bleibt, wie sie war.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-document-paths">
+    <title>Pfade</title>
+    <para><indexterm><primary>Pfad</primary></indexterm>Ein Pfad wird begonnen, bekommt seine Punkte und wird ausgemalt,
+      in dieser Reihenfolge, und dazwischen wird nichts anderes gesetzt:
+      kein Text und keine andere Form. Ein Pfad ist von
+      <function>begin_path</function> bis <function>end_path</function>
+      offen. Ist keiner offen, so tun die Punkte und
+      <function>end_path</function> nichts. Ein Pfad muss auf seiner Seite
+      beendet werden: Ist er noch offen, wenn die nächste Seite begonnen oder
+      die Datei erzeugt wird, so wird er nicht ausgemalt, und der Inhalt
+      seiner Seite bleibt unvollständig.</para>
+    <para>Womit ein Pfad ausgemalt wird, legt
+      <function>begin_path</function> fest. Ein
+      <function>set_color</function> bei offenem Pfad ersetzt dessen beide
+      Farben, die der Füllung und die der Linie, und gilt nur bis zum Ende
+      des Pfads: Danach gilt wieder die Farbe, die davor galt. Der Aufruf
+      gehört vor das erste <function>move_to</function>, denn ein PDF erlaubt
+      zwischen den Punkten eines Pfads keinen Farbwechsel.</para>
+
+    <section xml:id="ref-document-begin-path">
+      <title><function>begin_path</function></title>
+      <programlisting language="scaly" role="source">procedure begin_path(mutable this, fill: int, stroke: int, thickness: int, cap: int, join: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>begin_path</function></primary></indexterm>Beginnt einen Pfad und legt fest, wie er ausgemalt wird.
+        <literal>fill</literal> und <literal>stroke</literal> sind die Farbe,
+        mit der er gefüllt wird, und die Farbe seiner Linie, jeweils als
+        <literal>0xRRGGBB</literal> oder -1 für keine. Solange ein Pfad offen
+        ist, tut der Aufruf nichts, und der offene Pfad geht weiter.
+        <literal>thickness</literal> ist die Stärke der Linie.
+        <literal>cap</literal> gibt an, wie die Enden der Linie aussehen: 0
+        am letzten Punkt gerade abgeschnitten, 1 rund, 2 eckig und um die
+        halbe Stärke über den Punkt hinausragend. <literal>join</literal>
+        gibt an, wie ihre Ecken aussehen: 0 spitz, 1 rund, 2 abgeschnitten.
+        Eine spitze Ecke wird trotzdem abgeschnitten, wenn ihre Spitze weiter
+        als das Vierfache der Stärke reichen würde. Die letzten drei
+        Argumente werden nur verwendet, wenn eine Farbe für die Linie
+        übergeben wird.</para>
+    </section>
+
+    <section xml:id="ref-document-move-to">
+      <title><function>move_to</function></title>
+      <programlisting language="scaly" role="source">procedure move_to(mutable this, x: int, y: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>move_to</function></primary></indexterm>Der Pfad geht bei (x, y) weiter, ohne dass eine Linie dorthin
+        führt: So beginnt der Pfad, und so beginnt jedes seiner weiteren
+        Teilstücke.</para>
+    </section>
+
+    <section xml:id="ref-document-line-to">
+      <title><function>line_to</function></title>
+      <programlisting language="scaly" role="source">procedure line_to(mutable this, x: int, y: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>line_to</function></primary></indexterm>Eine Gerade von der Stelle, an der der Pfad steht, nach
+        (x, y).</para>
+    </section>
+
+    <section xml:id="ref-document-curve-to">
+      <title><function>curve_to</function></title>
+      <programlisting language="scaly" role="source">procedure curve_to(mutable this, x1: int, y1: int, x2: int, y2: int, x: int, y: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>curve_to</function></primary></indexterm>Eine kubische Kurve von der Stelle, an der der Pfad steht, nach
+        (x, y). Sie geht in Richtung auf (x1, y1) ab und kommt aus der
+        Richtung von (x2, y2) an; das sind die beiden Kontrollpunkte einer
+        Bézierkurve.</para>
+    </section>
+
+    <section xml:id="ref-document-close-path">
+      <title><function>close_path</function></title>
+      <programlisting language="scaly" role="source">procedure close_path(mutable this)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>close_path</function></primary></indexterm>Eine Gerade zurück zum Punkt des letzten
+        <function>move_to</function>, die das Teilstück schließt: Sein erster
+        und sein letzter Punkt bilden dann eine Ecke und nicht zwei
+        Enden.</para>
+    </section>
+
+    <section xml:id="ref-document-end-path">
+      <title><function>end_path</function></title>
+      <programlisting language="scaly" role="source">procedure end_path(mutable this, fill: bool, stroke: bool, even_odd: bool)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>end_path</function></primary></indexterm>Malt den Pfad aus und beendet ihn. <literal>fill</literal>: Er
+        wird gefüllt; <literal>stroke</literal>: Seine Linie wird gezeichnet,
+        und zwar über der Füllung, wenn beides verlangt ist; keines von
+        beiden: Es wird nichts gemalt. <literal>even_odd</literal> wählt die
+        Regel, nach der ein Punkt innerhalb des Pfads liegt: Mit dem Wert
+        falsch gilt die Nicht-Null-Regel, nach der Teilstücke mit demselben
+        Umlaufsinn gemeinsam innen liegen; mit dem Wert wahr gilt die
+        Gerade-ungerade-Regel, nach der ein Teilstück innerhalb eines anderen
+        ein Loch ist. Die Farben sind die von
+        <function>begin_path</function>; ein Pfad, der ohne Füllfarbe
+        begonnen und hier gefüllt wird, wird in der Farbe gefüllt, die die
+        Seite hatte, und für seine Linie gilt dasselbe. Eine solche Linie,
+        die ohne Linienfarbe begonnen wurde, hat auch keine eigene Stärke und
+        keine eigenen Enden und Ecken: Sie ist so stark wie die Linie, die
+        <function>line</function> oder <function>circle</function> zuletzt auf
+        der Seite gezeichnet hat, und einen Punkt stark, wenn es keine solche
+        gab; eine gestrichelte Linie zählt nicht, und nach einem
+        <function>restore</function> zählt auch nicht, was seit dem
+        zugehörigen <function>save</function> gezeichnet wurde. Nach dem Pfad
+        gilt wieder die Farbe, die vor ihm die aktuelle war, was auch immer
+        festgelegt wurde, während er offen war. Ohne einen offenen Pfad tut
+        der Aufruf nichts.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-document-state">
+    <title>Der Grafikzustand</title>
+    <para><indexterm><primary>Grafikzustand</primary></indexterm>Zum Zustand, in dem eine Seite gezeichnet wird, gehören unter
+      anderem der Bereich, außerhalb dessen nichts zu sehen ist, und die Art,
+      wie Positionen gedreht und skaliert werden. Der Bereich lässt sich nur
+      verkleinern, und eine Drehung oder Skalierung kommt nur zu den
+      vorherigen hinzu; der Weg zurück besteht darin, den Zustand vorher zu
+      sichern und ihn nachher wiederherzustellen.</para>
+
+    <section xml:id="ref-document-save">
+      <title><function>save</function></title>
+      <programlisting language="scaly" role="source">procedure save(mutable this)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>save</function></primary></indexterm>Sichert den Grafikzustand. Diese Aufrufe dürfen verschachtelt
+        sein; zu jedem gehört sein <function>restore</function> auf derselben
+        Seite.</para>
+    </section>
+
+    <section xml:id="ref-document-restore">
+      <title><function>restore</function></title>
+      <programlisting language="scaly" role="source">procedure restore(mutable this)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>restore</function></primary></indexterm>Stellt den Zustand wieder her, wie er beim vorigen
+        <function>save</function> war: die Beschneidung, die Drehung und auch
+        die Farbe und den Zeichenabstand. Das Paket schreibt die Farbe und
+        den Zeichenabstand deshalb neu, wenn sie das nächste Mal festgelegt
+        werden, gleich welchen Wert sie haben. Es zählt nicht mit, wie oft
+        gesichert wurde: Ein <function>restore</function> ohne ein
+        <function>save</function> davor kommt in die Seite, und ein
+        PDF-Reader kann die Datei bemängeln.</para>
+    </section>
+
+    <section xml:id="ref-document-clip">
+      <title><function>clip</function></title>
+      <programlisting language="scaly" role="source">procedure clip(mutable this, x: int, y: int, width: int, height: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>clip</function></primary></indexterm>Von hier an wird nichts mehr außerhalb des Rechtecks gezeichnet,
+        dessen linke obere Ecke (x, y) ist. Ein zweites
+        <function>clip</function> verkleinert den Bereich auf das, was beiden
+        Rechtecken gemeinsam ist. Das gilt bis zum
+        <function>restore</function>, das zum <function>save</function> davor
+        gehört, oder bis zum Ende der Seite.</para>
+    </section>
+
+    <section xml:id="ref-document-turn">
+      <title><function>turn</function></title>
+      <programlisting language="scaly" role="source">procedure turn(mutable this, x: int, y: int, degrees: int, scale_x: int, scale_y: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>turn</function></primary></indexterm>Was von hier an gezeichnet wird, wird vom Punkt (x, y) aus
+        skaliert – waagerecht um <literal>scale_x</literal> und senkrecht um
+        <literal>scale_y</literal>, in Tausendsteln, wobei 1000 nichts
+        ändert – und dann um diesen Punkt gegen den Uhrzeigersinn gedreht, um
+        <literal>degrees</literal>, also 90, 180 oder 270 Grad. Jede andere
+        Gradzahl dreht nichts; mit 0 skaliert der Aufruf nur. Der Punkt
+        selbst bleibt, wo er ist. Das gilt bis zum
+        <function>restore</function>, das zum <function>save</function> davor
+        gehört, und ein zweites <function>turn</function> vorher wirkt
+        innerhalb des ersten.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-document-images">
+    <title>Bilder</title>
+    <para>Ein Bild wird aus den Bytes seiner Datei angenommen; die Antwort
+      ist seine Nummer, und mit dieser Nummer wird es platziert. Welche
+      Dateien angenommen werden und wie jede in das PDF kommt, steht in
+      <xref linkend="ref-images"/>. Jedes Bild, das ein Dokument angenommen
+      hat, wird in die Datei geschrieben, ob es platziert wurde oder
+      nicht.</para>
+
+    <section xml:id="ref-document-add-jpeg">
+      <title><function>add_jpeg</function></title>
+      <programlisting language="scaly" role="source">procedure add_jpeg(mutable this, data: Slice[u8]) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_jpeg</function></primary></indexterm>Nimmt eine JPEG-Datei an und liefert die Nummer des Bildes, oder
+        -1, wenn es kein JPEG ist, das ein PDF-Reader dekodiert: Ein solches
+        JPEG hat eine, drei oder vier Farbkomponenten zu je acht Bit und
+        gehört zur Baseline-, zur erweitert sequenziellen oder zur
+        progressiven Art. Abgelehnt wird auch eine Datei, die vor ihrer
+        Endmarke abgeschnitten ist, und eine, der der Scan fehlt, der
+        kodierte Bildinhalt selbst. Der Bildinhalt wird nicht dekodiert;
+        Schäden in seinen Daten bleiben deshalb unbemerkt
+        (<xref linkend="ref-images-refused"/>). Die Bytes werden
+        kopiert.</para>
+    </section>
+
+    <section xml:id="ref-document-add-png">
+      <title><function>add_png</function></title>
+      <programlisting language="scaly" role="source">procedure add_png(mutable this, data: Slice[u8]) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_png</function></primary></indexterm>Nimmt eine PNG-Datei an und liefert die Nummer des Bildes, oder
+        -1, wenn es kein PNG ist, wenn es im Interlace-Verfahren gespeichert
+        ist, wenn es sechzehn Bit und einen Alphakanal hat oder wenn die Datei
+        nicht bis zu ihrem End-Chunk reicht. Hat das Bild einen Alphakanal,
+        so wird auch eine Datei abgelehnt, deren Kopf mehr Pixel angibt, als
+        ihre komprimierten Bytes enthalten können. Eine Datei, deren
+        Bildzeilen beschädigt sind, wird angenommen
+        (<xref linkend="ref-images-refused"/>).</para>
+    </section>
+
+    <section xml:id="ref-document-add-pdf">
+      <title><function>add_pdf</function></title>
+      <programlisting language="scaly" role="source">procedure add_pdf(mutable this, data: Slice[u8]) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_pdf</function></primary></indexterm>Nimmt die erste Seite einer PDF-Datei als Bild an und liefert
+        dessen Nummer, oder -1, wenn es kein PDF ist oder eines, das das
+        Paket nicht liest (<xref linkend="ref-images-pdf"/>). Eine Datei,
+        deren Seite Arrays und Dictionarys enthält, die mehr als 256 Ebenen
+        tief ineinander verschachtelt sind, wird ebenfalls abgelehnt, auch
+        von <function>pdf_size</function> und <function>probe</function>. Für
+        das, was die Seite neben ihren Zeichenanweisungen braucht, ihre
+        Ressourcen, zieht allein <function>add_pdf</function> die Grenze
+        schon bei 32 Ebenen, wobei jeder Verweis, dem es folgt, als eine
+        weitere zählt. Außerdem lehnt es eine Seite ab, deren Ressourcen,
+        ausgeschrieben mit allem, worauf sie verweisen, mehr als 256-mal so
+        lang wären wie die Datei.</para>
+      <para><indexterm><primary>CropBox</primary></indexterm><indexterm><primary>MediaBox</primary></indexterm>Angenommen wird, was ein PDF-Reader von der Seite zeigt: ihre
+        MediaBox, auf ihre CropBox beschnitten, wenn sie eine hat, und so
+        gedreht, wie die Seite es angibt.</para>
+    </section>
+
+    <section xml:id="ref-document-image">
+      <title><function>image</function></title>
+      <programlisting language="scaly" role="source">procedure image(mutable this, number: int, x: int, y: int, width: int, height: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>image</function></primary></indexterm>Platziert das Bild <literal>number</literal> auf der offenen
+        Seite und streckt es auf das Rechteck, dessen linke obere Ecke (x, y)
+        ist. Die Seite eines PDF steht darin so gedreht, wie
+        <function>form_turn</function> es liefert. Eine Nummer, zu der das
+        Dokument kein Bild hat, platziert nichts.</para>
+    </section>
+
+    <section xml:id="ref-document-image-count">
+      <title><function>image_count</function></title>
+      <programlisting language="scaly" role="source">function image_count(this) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>image_count</function></primary></indexterm>Liefert, wie viele Bilder das Dokument angenommen hat; das
+        nächste, das es annimmt, bekommt diese Nummer.</para>
+    </section>
+
+    <section xml:id="ref-document-image-width">
+      <title><function>image_width</function></title>
+      <programlisting language="scaly" role="source">function image_width(this, number: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>image_width</function></primary></indexterm>Liefert die Breite eines Bildes in seinen eigenen Pixeln. Bei
+        einem Bild, das die Seite eines PDF ist, ist es die Breite der Box
+        dieser Seite in Tausendsteln eines Punkts, vor jeder Drehung: Wenn
+        <function>form_turn</function> 90 oder 270 liefert, ist das die Höhe
+        der Seite, wie sie gezeigt wird. 0 für eine Nummer, zu der es kein
+        Bild gibt, auch für die -1 einer abgelehnten Datei.</para>
+    </section>
+
+    <section xml:id="ref-document-image-height">
+      <title><function>image_height</function></title>
+      <programlisting language="scaly" role="source">function image_height(this, number: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>image_height</function></primary></indexterm>Liefert auf dieselbe Weise die Höhe.</para>
+    </section>
+
+    <section xml:id="ref-document-is-form">
+      <title><function>is_form</function></title>
+      <programlisting language="scaly" role="source">function is_form(this, number: int) returns bool</programlisting>
+      <para><indexterm significance="preferred"><primary><function>is_form</function></primary></indexterm>Liefert, ob das Bild <literal>number</literal> die Seite eines
+        PDF ist; für jedes andere Bild und für eine Nummer, zu der es kein
+        Bild gibt, antwortet die Funktion mit falsch.</para>
+    </section>
+
+    <section xml:id="ref-document-form-x">
+      <title><function>form_x</function></title>
+      <programlisting language="scaly" role="source">function form_x(this, number: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>form_x</function></primary></indexterm><indexterm significance="preferred"><primary><function>form_y</function></primary></indexterm><indexterm significance="preferred"><primary><function>form_content</function></primary></indexterm>Für ein Bild, das die Seite eines PDF ist:
+        <function>form_x</function> und <function>form_y</function> liefern
+        die linke untere Ecke der Box der Seite in Tausendsteln eines Punkts,
+        <function>form_content</function> liefert die Zeichenanweisungen der
+        Seite, dekodiert. Die Box ist der Teil der Seite, der angenommen
+        wird, in den eigenen Koordinaten der Seite, wie auch die
+        Zeichenanweisungen; ihre Größe ist die, die
+        <function>image_width</function> und
+        <function>image_height</function> liefern. Die drei Funktionen sind
+        für ein Programm gedacht, das eine solche Seite selbst zeichnet, wo
+        kein PDF-Reader ist. Für eine Nummer, für die
+        <function>is_form</function> mit falsch antwortet, ist die Ecke 0,
+        und die Zeichenanweisungen sind leer. Das Slice, das
+        <function>form_content</function> liefert, liegt im Puffer des
+        Dokuments für seine Bilder: Es ist gültig, bis das nächste Bild
+        übergeben, die Datei erzeugt oder das Dokument geleert wird.</para>
+      <programlisting language="scaly" role="source">function form_y(this, number: int) returns int
+function form_content(this, number: int) returns Slice[u8]</programlisting>
+    </section>
+
+    <section xml:id="ref-document-form-turn">
+      <title><function>form_turn</function></title>
+      <programlisting language="scaly" role="source">function form_turn(this, number: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>form_turn</function></primary></indexterm><indexterm><primary>Rotate (einer Seite eines PDF)</primary></indexterm>Für ein Bild, das die Seite eines PDF ist: um wie viel Grad im
+        Uhrzeigersinn gedreht die Seite gezeigt wird, 0, 90, 180 oder 270,
+        wie ihre Datei es unter dem Namen Rotate angibt. Steht dort etwas
+        anderes als ein Vielfaches von 90, so wird die Seite ungedreht
+        gezeigt, und die Antwort ist 0; ebenso für eine Nummer, für die
+        <function>is_form</function> mit falsch antwortet.
+        <function>image</function> dreht die Seite von selbst. Ein Programm
+        braucht die Antwort, wenn es die Seite nach
+        <function>form_content</function> zeichnet und wenn es ein Rechteck
+        wählt, das das Seitenverhältnis bewahrt: Bei 90 und 270 ist die Seite
+        so breit, wie <function>image_height</function> es liefert, und so
+        hoch, wie <function>image_width</function> es liefert.</para>
+    </section>
+
+    <section xml:id="ref-document-probe">
+      <title><function>probe</function></title>
+      <programlisting language="scaly" role="source">procedure probe(data: Slice[u8], mutable width: ref[int], mutable height: ref[int]) returns bool</programlisting>
+      <para><indexterm significance="preferred"><primary><function>probe</function></primary></indexterm>Wird für den Typ aufgerufen,
+        <literal>PdfDocument.probe(...)</literal>, ohne ein Dokument. Liest
+        die Größe eines Bildes aus dem Kopf seiner Datei in
+        <literal>width</literal> und <literal>height</literal>, die mit
+        <literal>&amp;</literal> übergeben werden, und liefert, ob das
+        gelungen ist: bei einem JPEG oder einem PNG die Pixel, bei einem PDF
+        die Größe seiner ersten Seite, wie <function>pdf_size</function> sie
+        liefert, auf ganze Punkte gerundet. Angenommen wird dabei nichts, und
+        bei einem JPEG oder einem PNG wird nichts geprüft, was hinter der
+        Größe steht: Auch eine Datei, die <function>add_jpeg</function> oder
+        <function>add_png</function> ablehnt, etwa eine mit Interlacing oder
+        eine abgeschnittene, lässt sich so befragen.</para>
+    </section>
+
+    <section xml:id="ref-document-pdf-size">
+      <title><function>pdf_size</function></title>
+      <programlisting language="scaly" role="source">procedure pdf_size(data: Slice[u8], mutable width: ref[int], mutable height: ref[int]) returns bool</programlisting>
+      <para><indexterm significance="preferred"><primary><function>pdf_size</function></primary></indexterm>Wird für den Typ aufgerufen. Liest die Größe der ersten Seite
+        eines PDF in Tausendsteln eines Punkts und liefert, ob das gelungen
+        ist; wenn es kein PDF ist, das das Paket liest, antwortet die
+        Prozedur mit falsch. Es ist die Größe der Seite, wie ein PDF-Reader
+        sie zeigt: die ihrer MediaBox, auf ihre CropBox beschnitten, und mit
+        vertauschter Breite und Höhe, wenn die Seite um 90 oder 270 Grad
+        gedreht ist. Die Zeichenanweisungen der Seite und das, was sie
+        brauchen, werden nicht geprüft; eine Seite, die
+        <function>add_pdf</function> ihretwegen ablehnt, hat also trotzdem
+        eine Größe.</para>
+    </section>
+
+    <section xml:id="ref-document-resolution">
+      <title><function>resolution</function></title>
+      <programlisting language="scaly" role="source">procedure resolution(data: Slice[u8], mutable across: ref[int], mutable down: ref[int])</programlisting>
+      <para><indexterm significance="preferred"><primary><function>resolution</function></primary></indexterm>Wird für den Typ aufgerufen. Liest die Auflösung, die eine
+        Bilddatei angibt, waagerecht und senkrecht, in Tausendsteln eines
+        Pixels pro Zoll: bei einem PNG, was sein Chunk
+        <literal>pHYs</literal> in Pixeln pro Meter angibt, bei einem JPEG
+        die Dichte aus seinem JFIF-Kopf in Punkten pro Zoll oder pro
+        Zentimeter. Gibt eine Datei keine Auflösung an, so sind beide Werte
+        72000, ebenso bei allen anderen Bytes: 72 Pixel pro Zoll, ein Pixel
+        pro Punkt.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-document-navigation">
+    <title>Sprungziele, Links, Gliederung, Seitenbezeichnungen</title>
+
+    <section xml:id="ref-document-add-destination">
+      <title><function>add_destination</function></title>
+      <programlisting language="scaly" role="source">procedure add_destination(mutable this, name: Slice[u8], y: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_destination</function></primary></indexterm>Gibt der Höhe <literal>y</literal> der offenen Seite einen
+        Namen, für Links, für Einträge der Gliederung und für den Befehl
+        <quote>Gehe zu</quote>, den ein PDF-Reader selbst hat. Ein Name, der
+        schon vergeben ist, behält seine erste Stelle, und der Aufruf tut
+        nichts. Vor dem ersten <function>begin_page</function> gibt es keine
+        Seite, auf der das Sprungziel liegen könnte, und nichts wird
+        hinzugefügt.</para>
+    </section>
+
+    <section xml:id="ref-document-destination-page">
+      <title><function>destination_page</function></title>
+      <programlisting language="scaly" role="source">function destination_page(this, name: Slice[u8]) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>destination_page</function></primary></indexterm>Liefert die Seite, auf der ein benanntes Sprungziel liegt, wobei
+        die erste Seite 0 ist, oder -1 für einen Namen, den kein Sprungziel
+        hat.</para>
+    </section>
+
+    <section xml:id="ref-document-add-link">
+      <title><function>add_link</function></title>
+      <programlisting language="scaly" role="source">procedure add_link(mutable this, x: int, y: int, width: int, height: int, uri: Slice[u8])</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_link</function></primary></indexterm>Macht das Rechteck auf der offenen Seite, dessen linke obere
+        Ecke (x, y) ist, zu einem Link, der <literal>uri</literal> öffnet,
+        eine Adresse wie <literal>https://scaly.io/</literal>. Ein Link
+        zeichnet nichts und hat keinen Rahmen. Vor dem ersten
+        <function>begin_page</function> wird nichts hinzugefügt.</para>
+    </section>
+
+    <section xml:id="ref-document-add-goto">
+      <title><function>add_goto</function></title>
+      <programlisting language="scaly" role="source">procedure add_goto(mutable this, x: int, y: int, width: int, height: int, name: Slice[u8])</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_goto</function></primary></indexterm>Macht ein solches Rechteck zu einem Link, der zum benannten
+        Sprungziel <literal>name</literal> führt, auf welcher Seite es auch
+        liegt und ob es vorher oder nachher angelegt wird. Legt niemand ein
+        Sprungziel dieses Namens an, bleibt ein Link, der nichts tut. Vor dem
+        ersten <function>begin_page</function> wird nichts
+        hinzugefügt.</para>
+    </section>
+
+    <section xml:id="ref-document-add-outline">
+      <title><function>add_outline</function></title>
+      <programlisting language="scaly" role="source">procedure add_outline(mutable this, parent: int, title: Slice[u8], destination: Slice[u8]) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_outline</function></primary></indexterm>Fügt der Gliederung einen Eintrag hinzu: seinen Titel in UTF-8
+        und den Namen des Sprungziels, zu dem er führt und das vorher oder
+        nachher angelegt werden kann. <literal>parent</literal> ist die
+        Nummer des Eintrags, unter dem er steht, oder -1 für die oberste
+        Ebene; auch mit einer Nummer, die kein zuvor hinzugefügter Eintrag
+        hat, kommt er auf die oberste Ebene. Die Antwort ist die Nummer des
+        neuen Eintrags. Die Einträge stehen in der Reihenfolge, in der sie
+        hinzugefügt werden, jeder zusammen mit denen, die unter demselben
+        Eintrag stehen. Eine offene Seite braucht der Aufruf nicht.</para>
+    </section>
+
+    <section xml:id="ref-document-set-outline-open">
+      <title><function>set_outline_open</function></title>
+      <programlisting language="scaly" role="source">procedure set_outline_open(mutable this, levels: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>set_outline_open</function></primary></indexterm>Legt fest, wie viele Ebenen der Gliederung ein PDF-Reader
+        aufgeklappt zeigen soll, wenn er die Datei öffnet: Bei 0 sind nur die
+        Einträge der obersten Ebene zu sehen, bei 1 auch die Einträge
+        darunter, und so weiter. Wird die Prozedur nie aufgerufen, gilt
+        1.</para>
+    </section>
+
+    <section xml:id="ref-document-add-page-label">
+      <title><function>add_page_label</function></title>
+      <programlisting language="scaly" role="source">procedure add_page_label(mutable this, page: int, style: u8, first: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_page_label</function></primary></indexterm>Ab der Seite <literal>page</literal>, wobei die erste Seite 0
+        ist, nummeriert ein PDF-Reader die Seiten in einer bestimmten Zählart
+        und beginnt mit der Zahl <literal>first</literal>. Die Zählart
+        ist der Code eines Buchstabens: D (<literal>0x44</literal>) steht für
+        Dezimalzahlen, r (<literal>0x72</literal>) und R
+        (<literal>0x52</literal>) für kleine und große römische Zahlen, a
+        (<literal>0x61</literal>) und A (<literal>0x41</literal>) für
+        Buchstaben. Bei jeder anderen Zählart und bei einer Seite unter 0
+        wird nichts hinzugefügt. Eine Seite, die zweimal angegeben wird, behält
+        ihre erste Bezeichnung.</para>
+      <para>Die Bezeichnungen dürfen in beliebiger Reihenfolge hinzugefügt
+        werden: In der Datei stehen sie in der Reihenfolge ihrer Seiten, wie
+        ein PDF es verlangt. Gibt es Bezeichnungen, aber keine für die Seite
+        0, so bekommt die Datei eine dafür, dezimal ab 1; so nummeriert ein
+        PDF-Reader auch Seiten ohne Bezeichnungen. <literal>first</literal>
+        wird geschrieben, wie es übergeben wird, und ein PDF verlangt dort 1
+        oder mehr; auch ob das Dokument die angegebene Seite hat, wird nicht
+        geprüft. Eine offene Seite braucht der Aufruf nicht.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-document-file">
+    <title>Die Datei</title>
+
+    <section xml:id="ref-document-finish">
+      <title><function>finish</function></title>
+      <programlisting language="scaly" role="source">procedure finish(mutable this) returns Slice[u8]</programlisting>
+      <para><indexterm significance="preferred"><primary><function>finish</function></primary></indexterm>Erzeugt die Datei und liefert ihre Bytes. Das Slice gehört dem
+        Dokument und ist gültig, solange das Dokument nicht geleert wird. Die
+        Datei wird nur einmal erzeugt: Ein zweiter Aufruf liefert dieselben
+        Bytes, und Seiten, die nach dem ersten begonnen werden, zählt
+        <function>page_count</function> zwar mit, sie stehen aber in keiner
+        Datei. Erst nach <function>clear</function> lässt sich aus dem
+        Dokument wieder eine Datei erzeugen.</para>
+      <para><indexterm><primary>Dokument</primary><secondary>ohne Seite</secondary></indexterm>Ein Dokument, in dem keine Seite begonnen wurde, ergibt keine
+        Datei, die ein PDF-Reader annimmt: Die Antwort sind keine Bytes, ein
+        Slice der Länge 0. Erzeugt wird dann nichts; es können immer noch
+        Seiten begonnen werden, und danach kann die Datei noch einmal
+        verlangt werden.</para>
+    </section>
+
+    <section xml:id="ref-document-write">
+      <title><function>write</function></title>
+      <programlisting language="scaly" role="source">procedure write(mutable this, path: String) returns bool</programlisting>
+      <para><indexterm significance="preferred"><primary><function>write</function></primary></indexterm>Erzeugt die Datei, wie <function>finish</function> es tut, und
+        schreibt sie nach <literal>path</literal>. Die Prozedur antwortet mit
+        wahr, wenn die Datei vollständig geschrieben wurde, und mit falsch,
+        wenn sie sich nicht anlegen lässt. Eine Datei, die dort schon liegt,
+        wird überschrieben. Bei einem Dokument ohne Seite antwortet die
+        Prozedur mit falsch und legt keine Datei an; welcher der beiden Fälle
+        vorliegt, zeigt <function>page_count</function>.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-document-others">
+    <title>Was ein Programm nicht aufruft</title>
+    <para><indexterm><primary><classname>PdfDocument</classname></primary><secondary>seine eigenen Hilfsprozeduren</secondary></indexterm>Der Typ hat mehr Prozeduren als diese, nämlich die, die er selbst
+      aufruft. Scaly verbirgt sie nicht, und ein Programm lässt sie
+      unangetastet. Es sind die Prozeduren, die Werte schreiben (alle,
+      deren Namen mit <literal>put</literal> beginnen, dazu
+      <function>hex_digit</function>, <function>component</function> und
+      <function>color_operands</function>), diejenigen, die Objekte schreiben
+      (<function>begin_object</function>, <function>write_font</function>,
+      <function>write_image</function>, <function>write_outline</function>,
+      <function>image_object</function>), die Teile anderer Prozeduren
+      (<function>circle_path</function>, <function>add_link_of</function>,
+      <function>add_png_alpha</function>, <function>score_value</function>,
+      <function>be32</function>) und das Dekodieren der Bilder, bevor die
+      Datei erzeugt wird (<function>decode_images</function>,
+      <function>decode_alpha</function>). Die Felder eines Dokuments sind
+      seine Puffer und Listen; ein Programm liest keines davon. Wie all das
+      arbeitet, steht in <xref linkend="dev-file"/>.</para>
+    <para><indexterm><primary><constant>PDF_FONT_COUNT</constant></primary></indexterm>Auch die Konstanten des Moduls sind für seinen eigenen Gebrauch.
+      Eine Konstante nützt auch einem Aufrufer:
+      <constant>PDF_FONT_COUNT</constant> aus dem Modul
+      <literal>pdf.Font</literal>, 12, ist die Nummer der ersten übergebenen
+      Schrift, und eine Schriftnummer darunter gehört zu einer
+      Standardschrift.</para>
+  </section>
+</chapter>

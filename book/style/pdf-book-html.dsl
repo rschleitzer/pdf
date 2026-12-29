@@ -30,6 +30,12 @@
 ;; (SET_PDF_PREFIX of book/tools/set.sh.)
 (define %book-pdf-prefix% "pdf-")
 
+;; What stands between the name of the book and ".pdf" in the name of
+;; each PDF: ".de" where the books of two languages hang side by side,
+;; pdf-user.pdf and pdf-user.de.pdf. (SET_PDF_SUFFIX of
+;; book/tools/set.sh.)
+(define %book-pdf-suffix% "")
+
 ;; What the line that leads to a PDF says, in the language of the
 ;; element it stands under -- as the words of the stylesheets are (their
 ;; language-of: xml:lang, or what a run names). A language that is not
@@ -43,10 +49,11 @@
     (cadr (assoc key (cdr (if own own (car %book-words%)))))))
 
 ;; The address of a book's PDF: where they lie, what their names begin
-;; with, the ID of the book without its "book-", and ".pdf".
+;; with, the ID of the book without its "book-", what stands behind
+;; that, and ".pdf".
 (define (book-pdf book)
   (let ((id (attribute-string "xml:id" book)))
-    (string-append %book-pdfs% %book-pdf-prefix% (substring id 5 (string-length id)) ".pdf")))
+    (string-append %book-pdfs% %book-pdf-prefix% (substring id 5 (string-length id)) %book-pdf-suffix% ".pdf")))
 
 ;; Under the title matter of a book the line that leads to its PDF; under
 ;; that of the set one that leads to all three, each by its title.

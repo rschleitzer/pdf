@@ -1,0 +1,915 @@
+<chapter xml:id="dev-file">
+  <title>Wie die Datei geschrieben wird</title>
+  <para><indexterm><primary><filename>packages/pdf/0.2.0/pdf/Document.scaly</filename></primary></indexterm>Die ganze Datei wird von einem einzigen Modul geschrieben,
+    <filename>packages/pdf/0.2.0/pdf/Document.scaly</filename>, und zwar
+    in zwei Schritten. Während ein Programm seine Seitenelemente setzt,
+    hängt jeder Aufruf ein paar Bytes Seiteninhalt an einen einzigen
+    Puffer an und vermerkt in flachen Listen, was nicht zum Inhalt einer
+    Seite gehört. Verlangt das Programm die Datei, gibt
+    <function>finish</function> jedem Objekt seine Nummer und schreibt
+    dann die Objekte eines nach dem anderen. Dieses Kapitel folgt beiden
+    Schritten; Schriften und Bilder, die eigene Kapitel haben
+    (<xref linkend="dev-fonts"/>, <xref linkend="dev-images"/>), kommen
+    nur so weit vor, wie der Aufbau der Datei sie braucht.</para>
+
+  <section xml:id="dev-file-example">
+    <title>Eine vollständige Datei</title>
+    <para><indexterm><primary>vollständige PDF-Datei</primary></indexterm>Ein kleines Programm, in dem von allem etwas vorkommt:</para>
+    <programlisting language="scaly">@@file 21-dev-file/dev-file-small.scaly@@</programlisting>
+    <para>Und die Datei, die es schreibt, von Anfang bis Ende. Der Inhalt
+      einer Seite ist nicht komprimiert; die Datei ist also Text, bis auf
+      vier Bytes ihrer zweiten Zeile, die hier als Punkte erscheinen. Drei
+      lange Zeilen, die der Schrift, der Seite und des Links, sind
+      umbrochen.</para>
+    <screen>@@wexp 21-dev-file/dev-file-small-bytes.out@@</screen>
+    <para>Von oben nach unten: der Kopf mit der Version; Objekt 1, der
+      Katalog, von dem aus ein PDF-Reader alles andere findet; Objekt 2, die
+      Liste der Seiten; Objekt 3, die eine Schrift, die die Seite benutzt,
+      mit ihrem Namen; Objekt 4, die Seite, mit ihrer Größe, den Schriften
+      und Bildern, die ihr Inhalt nennen darf, ihrem Inhalt und ihrem
+      Link; Objekt 5, der Inhalt, drei Zeilen für drei Aufrufe; Objekt 6,
+      der Link; Objekt 7, die benannten Sprungziele; Objekt 8, die Angaben
+      der Datei über sich selbst; dann die Tabelle, die sagt, bei welchem
+      Byte jedes Objekt beginnt, und der Trailer, der den Katalog und die
+      Angaben nennt und sagt, wo die Tabelle steht.</para>
+    <para>Jede Zahl des Programms wurde auf zweierlei Weise umgerechnet.
+      Sie wurde durch tausend geteilt, denn ein PDF zählt in Punkt: Aus
+      12000 wurde <literal>12</literal>, aus 500 wurde
+      <literal>0.5</literal>. Und jedes y wurde von der Höhe der Seite
+      abgezogen, denn ein PDF zählt von unten: Die Grundlinie bei 40000
+      auf einer Seite von 100000 Höhe liegt bei
+      <literal>60</literal>.</para>
+  </section>
+
+  <section xml:id="dev-file-content">
+    <title>Der Inhalt einer Seite</title>
+    <para><indexterm><primary>Inhaltsstream</primary></indexterm><indexterm><primary><property>content</property></primary></indexterm>Das Feld <property>content</property> eines Dokuments enthält den
+      Inhalt aller seiner Seiten hintereinander, und zwar schon in den
+      Bytes, die in die Datei kommen. Eine Seite ist ein Bereich davon:
+      <function>begin_page</function> vermerkt in
+      <property>page_start</property>, wo der Puffer in diesem Augenblick
+      endet, und daneben die Breite und die Höhe der Seite. Jede Prozedur,
+      die ein Seitenelement setzt, hängt dafür die Operatoren von PDF an,
+      eine Zeile je Seitenelement:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>der Aufruf</entry>
+            <entry>was er anhängt</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><function>set_color</function></entry>
+            <entry>die Farbe zweimal, zum Füllen und für Linien:
+              <literal>r g b rg r g b RG</literal></entry>
+          </row>
+          <row>
+            <entry><function>text</function> und die verwandten
+              Prozeduren, über <function>show_text</function></entry>
+            <entry><literal>BT /F</literal><replaceable>n</replaceable>
+              <replaceable>Größe</replaceable> <literal>Tf</literal>,
+              den Zeichenabstand mit <literal>Tc</literal>, wenn er sich
+              geändert hat, <replaceable>x y</replaceable>
+              <literal>Td</literal>, den Textlauf mit
+              <literal>Tj</literal> oder <literal>TJ</literal>,
+              <literal>ET</literal></entry>
+          </row>
+          <row>
+            <entry><function>line</function></entry>
+            <entry><replaceable>Stärke</replaceable>
+              <literal>w</literal>, <literal>m</literal>,
+              <literal>l</literal>, <literal>S</literal></entry>
+          </row>
+          <row>
+            <entry><function>dashed_line</function></entry>
+            <entry><literal>q</literal>, das Strichmuster und die Phase
+              mit <literal>d</literal>, die Linie wie oben,
+              <literal>Q</literal></entry>
+          </row>
+          <row>
+            <entry><function>fill_rectangle</function></entry>
+            <entry><literal>q</literal>, die Farbe mit
+              <literal>rg</literal>, <literal>re f</literal>,
+              <literal>Q</literal></entry>
+          </row>
+          <row>
+            <entry><function>circle</function>,
+              <function>fill_circle</function></entry>
+            <entry>die Stärke und vier Kurven, geschlossen, dann
+              <literal>S</literal>; oder <literal>q</literal>, die
+              Farbe, die vier Kurven und <literal>f Q</literal></entry>
+          </row>
+          <row>
+            <entry><function>begin_path</function> bis
+              <function>end_path</function></entry>
+            <entry><literal>q</literal>, die Farben mit
+              <literal>rg</literal> und <literal>RG</literal>, die
+              Stärke, <literal>J</literal>, <literal>j</literal> und bei
+              spitzen Ecken <literal>4 M</literal>; die Punkte mit
+              <literal>m</literal>, <literal>l</literal>,
+              <literal>c</literal>, <literal>h</literal>; dann
+              <literal>B</literal>, <literal>f</literal>,
+              <literal>S</literal> oder <literal>n</literal>, mit einem
+              Stern bei der Gerade-ungerade-Regel, und
+              <literal>Q</literal></entry>
+          </row>
+          <row>
+            <entry><function>save</function>,
+              <function>restore</function></entry>
+            <entry><literal>q</literal>, <literal>Q</literal></entry>
+          </row>
+          <row>
+            <entry><function>clip</function></entry>
+            <entry><literal>re W n</literal></entry>
+          </row>
+          <row>
+            <entry><function>turn</function></entry>
+            <entry>sechs Zahlen und <literal>cm</literal></entry>
+          </row>
+          <row>
+            <entry><function>image</function></entry>
+            <entry><literal>q</literal>, eine Matrix mit
+              <literal>cm</literal>, <literal>/Im</literal><replaceable>n</replaceable>
+              <literal>Do</literal>, <literal>Q</literal></entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Eine Schrift heißt <literal>/F</literal> mit ihrer Nummer plus
+      eins, ein Bild <literal>/Im</literal> mit seiner Nummer plus eins;
+      für welche Objekte diese Namen stehen, sagt später das Objekt der
+      Seite. Ein Textlauf in einer Standardschrift ist eine Zeichenkette
+      in Klammern mit einem Byte pro Zeichen. Ein Textlauf in einer
+      übergebenen Schrift besteht aus den Nummern seiner Glyphen in
+      Hexadezimalziffern, und wenn darin Paare unterschnitten sind, aus
+      einem Array solcher Stücke mit der Unterschneidung dazwischen
+      (<xref linkend="dev-fonts"/>).</para>
+    <para><indexterm><primary><function>circle_path</function></primary></indexterm>Ein Kreis besteht aus vier kubischen Kurven, jede für ein
+      Viertel. Ihre Kontrollpunkte liegen auf den Tangenten, um das
+      0,5522847-Fache des Radius von den Enden entfernt; dadurch trifft
+      die Kurve den Kreis in der Mitte jedes Viertels.
+      <function>circle_path</function> berechnet diese Länge mit ganzen
+      Zahlen: der Radius mal 5522847, geteilt durch zehn Millionen.</para>
+    <para><indexterm><primary><function>turn</function></primary></indexterm><function>turn</function> schreibt eine einzige Matrix für das
+      Skalieren um einen Punkt und das Drehen um ihn. Mit dem Punkt in den
+      Koordinaten der Datei, (px, py), mit cos und sin der Vierteldrehung
+      – beide jeweils 0, 1 oder -1 – und mit den beiden Skalierungen in
+      Tausendsteln sind ihre sechs Zahlen a = cos sx, b = sin sx,
+      c = -sin sy, d = cos sy und die beiden, die den Punkt an seinem Ort
+      halten: e = px - (a px + c py) / 1000 und
+      f = py - (b px + d py) / 1000. Die ersten vier werden wie Längen
+      geschrieben und damit durch tausend geteilt, denn die Skalierungen
+      waren in Tausendsteln angegeben. <function>image</function> schreibt
+      die Matrix, die das Einheitsquadrat, in dem ein PDF jedes Bild
+      zeichnet, auf das Rechteck abbildet: dessen Breite, 0, 0, dessen
+      Höhe und dessen linke untere Ecke.</para>
+  </section>
+
+  <section xml:id="dev-file-state">
+    <title>Was sich das Dokument von einer offenen Seite merkt</title>
+    <para><indexterm><primary><property>cur_height</property></primary></indexterm><indexterm><primary><property>cur_color</property></primary></indexterm><indexterm><primary><property>cur_spacing</property></primary></indexterm>Drei Felder begleiten die Seite, an der gerade geschrieben wird.
+      <property>cur_height</property> ist ihre Höhe, von der jedes y
+      abgezogen wird. <property>cur_color</property> ist die Farbe, die
+      <function>set_color</function> zuletzt geschrieben hat, als eine
+      einzige Zahl; so schreibt ein Aufruf mit derselben Farbe nichts. Der
+      Wert -1 heißt <quote>nicht bekannt</quote>.
+      <property>cur_spacing</property> ist aus demselben Grund der zuletzt
+      geschriebene Zeichenabstand. <function>begin_page</function> belegt
+      alle drei neu: die Höhe; die Farbe mit <quote>nicht bekannt</quote>,
+      damit die erste Farbe einer Seite in jedem Fall geschrieben wird;
+      und den Zeichenabstand mit 0, denn damit beginnt eine Seite eines
+      PDF. Das Feld <property>open</property> wird belegt und nie
+      abgefragt.</para>
+    <para>Die Farben von <function>fill_rectangle</function> und
+      <function>fill_circle</function> werden innerhalb eines einzigen
+      Aufrufs zwischen <literal>q</literal> und <literal>Q</literal>
+      geschrieben. Danach ist der Zustand der Seite also derselbe wie
+      vorher, und <property>cur_color</property> stimmt weiterhin, ohne
+      angetastet zu werden.</para>
+    <para><indexterm><primary><property>in_path</property></primary></indexterm><indexterm><primary><property>path_color</property></primary></indexterm>Zwei weitere Felder begleiten einen Pfad.
+      <property>in_path</property> ist von
+      <function>begin_path</function> bis <function>end_path</function>
+      wahr. Ist es falsch, schreiben die Punkte eines Pfads und sein Ende
+      nichts; so steht im Inhalt kein Punkt ohne Pfad und kein
+      <literal>Q</literal> ohne sein <literal>q</literal>. Ist es wahr,
+      schreibt ein zweites <function>begin_path</function> nichts: Der
+      offene Pfad geht weiter. <property>path_color</property> ist die
+      Farbe, die das Dokument kannte, als der Pfad begann. Solange der
+      Pfad offen ist, ist <property>cur_color</property> <quote>nicht
+      bekannt</quote>, und wenn er endet, enthält das Feld wieder jene
+      Farbe (<xref linkend="dev-file-path-colour"/>).
+      <function>begin_page</function> und <function>clear</function>
+      belegen <property>in_path</property> mit falsch und schreiben
+      nichts.</para>
+  </section>
+
+  <section xml:id="dev-file-values">
+    <title>Wie Werte geschrieben werden</title>
+    <para><indexterm><primary>Schreibweise der Werte</primary></indexterm>Der letzte Teil des Moduls ist eine Handvoll Prozeduren, die je
+      einen Wert an einen Puffer anhängen, an den Inhalt oder an die Datei.
+      Jeder Wert, der geschrieben wird, geht durch sie:</para>
+    <variablelist>
+      <varlistentry>
+        <term><function>put_int</function>, <function>put_padded</function></term>
+        <listitem>
+          <para><indexterm><primary><function>put_int</function></primary></indexterm><indexterm><primary><function>put_padded</function></primary></indexterm>eine ganze Zahl in Dezimalziffern; und eine in genau zehn
+            Ziffern, für die Tabelle der Offsets.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>put_length</function></term>
+        <listitem>
+          <para><indexterm><primary><function>put_length</function></primary></indexterm>eine Anzahl von Tausendsteln als Dezimalzahl: der ganze
+            Teil und, wenn etwas übrig bleibt, ein Punkt und bis zu drei
+            Ziffern ohne Nullen am Ende. 72000 ist
+            <literal>72</literal>, 54500 ist <literal>54.5</literal>,
+            -40000 ist <literal>-40</literal>. Längen, die Zahlen einer
+            Matrix und die Farbanteile nehmen alle diesen Weg.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>put_fraction</function></term>
+        <listitem>
+          <para><indexterm><primary><function>put_fraction</function></primary></indexterm>der Quotient zweier Zahlen mit bis zu sechs
+            Nachkommastellen, abgeschnitten und nicht gerundet: die
+            Unterschneidung zwischen zwei Stücken eines Textlaufs und die
+            Matrix eines Form-Objekts, die mehr als drei Nachkommastellen
+            braucht.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>color_operands</function></term>
+        <listitem>
+          <para><indexterm><primary><function>color_operands</function></primary></indexterm>drei Farbanteile, jeder von 0 bis 255, als Zahlen von 0
+            bis 1: der Farbanteil mal 1000, geteilt durch 255, geschrieben
+            wie eine Länge. <function>component</function> bringt einen
+            Farbanteil zuvor in diesen Bereich: Aus einem unter 0 wird 0,
+            aus einem über 255 wird 255. Auch
+            <function>set_color</function> ruft diese Funktion auf, für
+            die Zahl, die es sich merkt; so sind zwei Farben, die in der
+            Datei gleich aussehen, auch für das Dokument eine
+            Farbe.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>put_string</function></term>
+        <listitem>
+          <para><indexterm><primary><function>put_string</function></primary></indexterm>eine Zeichenkette in Klammern. Vor eine Klammer und einen
+            umgekehrten Schrägstrich darin kommt ein umgekehrter
+            Schrägstrich; ein Byte unter 32 und das Byte 127 werden als
+            umgekehrter Schrägstrich mit drei Oktalziffern geschrieben;
+            jedes andere Byte bleibt, wie es ist.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>put_name</function></term>
+        <listitem>
+          <para><indexterm><primary><function>put_name</function></primary></indexterm>ein Name ohne seinen Schrägstrich: ASCII-Buchstaben,
+            Ziffern, Unterstrich, Bindestrich und Punkt, wie sie sind,
+            jedes andere Byte als Nummernzeichen mit zwei
+            Hexadezimalziffern.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>put_text</function>, <function>put_utf16</function></term>
+        <listitem>
+          <para><indexterm><primary><function>put_text</function></primary></indexterm><indexterm><primary><function>put_utf16</function></primary></indexterm>ein Text, den ein Reader zeigt, also der Titel und die
+            Titel der Gliederung: als Zeichenkette, solange jedes seiner
+            Bytes ASCII ist, sonst in Hexadezimalziffern als UTF-16 hinter
+            der Markierung <literal>FEFF</literal>, ein Zeichen jenseits
+            der Basisebene als zwei Einheiten.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>put_hex</function></term>
+        <listitem>
+          <para><indexterm><primary><function>put_hex</function></primary></indexterm>ein Byte als zwei Hexadezimalziffern, in
+            Großbuchstaben.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="dev-file-finish">
+    <title>Der Abschluss: erst die Nummern, dann die Objekte</title>
+    <para><indexterm><primary><function>finish</function></primary></indexterm><indexterm><primary>Objektnummern</primary></indexterm><function>finish</function> liefert die Datei, die es zuvor schon
+      erzeugt hat, wenn es eine gibt, und für ein Dokument ohne Seite keine
+      Bytes (<xref linkend="dev-file-no-page"/>). Sonst lässt es zuerst
+      die Bilder dekodieren, die darauf warten
+      (<xref linkend="dev-images"/>), und zählt dann durch, was das
+      Dokument enthält, um jedem Objekt seine Nummer zu geben, in der
+      Reihenfolge, in der die Objekte geschrieben werden:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Nummer</entry>
+            <entry>Objekt</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>1</entry>
+            <entry>der Katalog</entry>
+          </row>
+          <row>
+            <entry>2</entry>
+            <entry>der Seitenbaum</entry>
+          </row>
+          <row>
+            <entry>ab 3</entry>
+            <entry>eines für jede Standardschrift, die eine Seite benutzt,
+              in der Reihenfolge ihrer Nummern</entry>
+          </row>
+          <row>
+            <entry>dann</entry>
+            <entry>fünf für jede übergebene Schrift, die eine Seite
+              benutzt: die Schrift, ihr Nachkomme, ihre
+              Schriftbeschreibung, ihre Datei und die Tabelle, die zurück
+              zu den Zeichen führt</entry>
+          </row>
+          <row>
+            <entry>dann</entry>
+            <entry>eines für jedes angenommene Bild und dahinter noch
+              eines, wenn das Bild eine weiche Maske hat</entry>
+          </row>
+          <row>
+            <entry>dann</entry>
+            <entry>zwei für jede Seite: die Seite und ihr Inhalt</entry>
+          </row>
+          <row>
+            <entry>dann</entry>
+            <entry>eines für jeden Link</entry>
+          </row>
+          <row>
+            <entry>dann</entry>
+            <entry>eines für die Sprungziele, wenn es welche gibt</entry>
+          </row>
+          <row>
+            <entry>dann</entry>
+            <entry>eines für die Wurzel der Gliederung und eines für jeden
+              ihrer Einträge, wenn es welche gibt</entry>
+          </row>
+          <row>
+            <entry>zuletzt</entry>
+            <entry>die Angaben der Datei über sich selbst</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Dann wird die Datei vom ersten bis zum letzten Byte
+      geschrieben:</para>
+    <variablelist>
+      <varlistentry>
+        <term>Der Kopf</term>
+        <listitem>
+          <para><indexterm><primary>Version der Datei</primary></indexterm><literal>%PDF-1.4</literal> oder, wenn eine der übergebenen
+            Schriften PostScript-Umrisse hat,
+            <literal>%PDF-1.6</literal> – die Schleife sieht sich jede
+            übergebene Schrift an, ob benutzt oder nicht –, und eine
+            zweite Kommentarzeile aus vier Bytes über 127. Sie sagt einem
+            Programm, das den Anfang einer Datei ansieht, dass dies kein
+            Text ist.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Der Katalog</term>
+        <listitem>
+          <para>nennt den Seitenbaum und, soweit vorhanden, die
+            Sprungziele (<literal>/Dests</literal>), die Gliederung
+            (<literal>/Outlines</literal>, mit
+            <literal>/PageMode /UseOutlines</literal>, das einen Reader
+            veranlasst, sie zu zeigen) und, an Ort und Stelle
+            ausgeschrieben, die Seitenbezeichnungen
+            (<literal>/PageLabels</literal>;
+            <xref linkend="dev-file-labels"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Der Seitenbaum</term>
+        <listitem>
+          <para>ist flach: ein einziges Objekt, das die Seiten zählt und
+            sie alle aufführt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Eine Seite</term>
+        <listitem>
+          <para>hat ihre Größe als <literal>/MediaBox</literal>, ihre
+            Ressourcen, ihren Inhalt und, wenn Links auf ihr liegen, deren
+            Objekte als <literal>/Annots</literal>. Die Ressourcen sind
+            auf jeder Seite dieselben: jede Schrift, die irgendeine Seite
+            benutzt, und jedes Bild, das das Dokument angenommen hat, ob
+            diese Seite sie nennt oder nicht. Deshalb wird eine Schrift
+            für das Dokument vermerkt und nicht für die Seite.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Der Inhalt einer Seite</term>
+        <listitem>
+          <para>ist ihr Bereich von <property>content</property>, von
+            ihrem eigenen <property>page_start</property> bis zu dem der
+            nächsten Seite oder bis zum Ende des Puffers, mit seiner Länge
+            davor. Mehr hätte <function>end_page</function> nicht zu tun,
+            und deshalb tut es nichts: Was nach seinem Aufruf angehängt
+            wird, liegt vor dem Anfang der nächsten Seite und damit im
+            Bereich dieser Seite, und was vor dem Anfang der ersten Seite
+            angehängt wurde, liegt in keinem Bereich.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Ein Link</term>
+        <listitem>
+          <para><indexterm><primary>Link</primary></indexterm>ist eine Annotation mit ihrem Rechteck, ohne Rahmen, und
+            entweder mit einer Aktion, die seine Adresse öffnet, oder mit
+            dem Namen seines Sprungziels. Sein Datensatz enthält die Seite,
+            auf der er liegt, und sein Rechteck wird mit der Höhe dieser
+            Seite umgerechnet.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Die Sprungziele</term>
+        <listitem>
+          <para>sind ein einziges Dictionary, das jedem Namen das Objekt
+            einer Seite und eine Höhe zuordnet, <literal>/XYZ 0</literal>
+            <replaceable>y</replaceable> <literal>null</literal>: die
+            linke Kante, diese Höhe oben im Fenster, der Zoom
+            unverändert.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Die Gliederung</term>
+        <listitem>
+          <para>wird von <function>write_outline</function> geschrieben,
+            siehe unten.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Die Angaben der Datei über sich selbst</term>
+        <listitem>
+          <para>enthalten den Titel, wenn einer angegeben wurde, und
+            <literal>/Producer (Scaly pdf)</literal>. Sonst
+            nichts.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Die Tabelle und der Trailer</term>
+        <listitem>
+          <para><indexterm><primary>Querverweistabelle</primary></indexterm><indexterm><primary><function>begin_object</function></primary></indexterm><indexterm><primary><property>offsets</property></primary></indexterm>Jedes Objekt wird mit <function>begin_object</function>
+            begonnen. Diese Prozedur vermerkt in
+            <property>offsets</property>, wie lang die Datei in diesem
+            Augenblick ist, und schreibt den Kopf des Objekts. Die Tabelle
+            besteht aus dieser Liste, zwanzig Bytes pro Eintrag, hinter
+            einem Eintrag für das Objekt 0, das es in keiner Datei gibt. Der
+            Trailer nennt den Katalog und die Angaben der Datei über sich
+            selbst, und die letzten Zeilen sagen, bei welchem Byte die
+            Tabelle beginnt.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary><function>write</function></primary></indexterm><function>write</function> ruft <function>finish</function> auf und
+      übergibt die Bytes dann der C-Bibliothek:
+      <literal>fopen</literal>, <literal>fwrite</literal>,
+      <literal>fclose</literal>. Liefert <function>finish</function> keine
+      Bytes, antwortet die Prozedur mit falsch, bevor sie etwas
+      öffnet.</para>
+  </section>
+
+  <section xml:id="dev-file-outline">
+    <title>Die Gliederung und ihre Zählwerte</title>
+    <para><indexterm><primary><function>write_outline</function></primary></indexterm><indexterm><primary>Gliederung</primary></indexterm>Ein Eintrag der Gliederung ist ein Datensatz aus fünf Zahlen: der
+      Eintrag, unter dem er steht, und wo in
+      <property>outline_texts</property> sein Titel und der Name seines
+      Sprungziels liegen. Ein PDF verlangt von jedem Eintrag mehr: seinen
+      übergeordneten Eintrag, den vorigen und den nächsten unter demselben
+      übergeordneten Eintrag, den ersten und den letzten Eintrag unter ihm
+      selbst und einen Zählwert. <function>write_outline</function> leitet
+      das alles in zwei Durchläufen durch die Datensätze ab, einem
+      vorwärts und einem rückwärts. Das geht, weil ein Eintrag immer nach
+      dem hinzugefügt wird, unter dem er steht.</para>
+    <para>Der Zählwert eines Eintrags ist die Zahl der Einträge, die ein
+      Reader unter ihm zeigt, wenn er aufgeklappt ist, und er ist negativ,
+      wenn der Eintrag zugeklappt gezeigt werden soll. Aufgeklappt ist ein
+      Eintrag, wenn seine Ebene – 0 ist die oberste – kleiner ist als das,
+      was mit <function>set_outline_open</function> angegeben wurde.
+      Summiert werden die Zählwerte vom letzten Eintrag zum ersten, sodass
+      jeder Eintrag vor dem gezählt ist, unter dem er steht: Ein Eintrag
+      zählt bei seinem übergeordneten 1 hinzu und, wenn er selbst
+      aufgeklappt ist, auch das, was unter ihm gezeigt wird.</para>
+    <para>Der Test <filename>tests/outline.scaly</filename> hat vier
+      Einträge: <quote>One</quote>, darunter <quote>One.a</quote>, darunter
+      wiederum <quote>One.a.i</quote>, und einen vierten auf der obersten
+      Ebene, der zum Sprungziel <literal>two</literal> führt; aufgeklappt
+      ist eine Ebene. <quote>One.a.i</quote> zählt bei
+      <quote>One.a</quote> 1 hinzu. Dieser zweite Eintrag steht auf
+      Ebene 1 und ist zugeklappt: Sein Zählwert ist -1, und bei
+      <quote>One</quote> zählt er nur sich selbst hinzu.
+      <quote>One</quote> steht auf Ebene 0 und ist aufgeklappt: Sein
+      Zählwert ist 1, und bei der Wurzel zählt er sich selbst und diese 1
+      hinzu. Mit dem vierten Eintrag kommt die Wurzel auf 3, die drei
+      Einträge, die ein Reader zeigt, wenn er die Datei öffnet.</para>
+  </section>
+
+  <section xml:id="dev-file-must">
+    <title>Was gelten muss</title>
+
+    <section xml:id="dev-file-same-bytes">
+      <title>Dieselben Aufrufe schreiben dieselben Bytes</title>
+      <para><indexterm significance="preferred"><primary>dieselben Bytes</primary><secondary>für dieselben Aufrufe</secondary></indexterm><indexterm><primary>dazzle (die Satzmaschine)</primary><secondary>schreibt ihre PDF-Dateien mit dem Paket</secondary></indexterm>Eine Datei hängt von den Aufrufen ab, aus denen sie entstanden
+        ist, und von nichts sonst: nicht vom Tag, nicht vom Rechner, nicht
+        von der Reihenfolge, in der Speicher vergeben wurde. Die Angaben
+        der Datei über sich selbst enthalten kein Datum und der Trailer
+        keine Kennung; nichts wird zufällig gezogen; jede Liste wird in
+        der Reihenfolge geschrieben, in der sie gefüllt wurde.</para>
+      <para>Darauf stützen sich die Benutzer des Pakets. Die Satzmaschine
+        dazzle schreibt ihre PDF-Dateien mit ihm, und die Tests ihres
+        PDF-Backends vergleichen jede Datei, die sie schreiben, Byte für
+        Byte mit einer, die in ihrem Repository aufbewahrt wird: Ändert
+        sich hier bei Aufrufen, die es schon gab, auch nur ein einziges
+        Byte, schlagen sie alle fehl. Und wer
+        PDF-Dateien unter Versionsverwaltung hält oder zwei Läufe
+        vergleicht, um zu sehen, was eine Änderung an einem Dokument
+        bewirkt hat, ist darauf angewiesen, dass der Rest der Datei
+        bleibt, wie er war.</para>
+      <para>Die Bytes einer Datei bei bestimmten Aufrufen sind also ein
+        Vertrag. Wer sie ändert, ändert das Verhalten des Pakets; das muss
+        beabsichtigt sein, im Commit stehen und nach den Regeln aus
+        <xref linkend="dev-change"/> in der Version mitgezählt werden. Die
+        Tests selbst sichern das: Sechzehn der zwanzig geben die Länge
+        einer Datei aus, die sie erzeugt haben, und die Summe ihrer Bytes,
+        ein weiterer die Länge (<xref linkend="dev-testing-bytes"/>). Eine
+        Änderung, die ein Byte verschiebt, lässt sie fehlschlagen, und die
+        Zahl im Test wird im selben Commit geändert, mit Absicht.</para>
+    </section>
+
+    <section xml:id="dev-file-numbered-first">
+      <title>Jedes Objekt hat seine Nummer, bevor das erste geschrieben wird</title>
+      <para>Der Katalog ist Objekt 1 und nennt die Sprungziele und die
+        Gliederung, die fast am Ende geschrieben werden; der Seitenbaum
+        nennt die Seiten; eine Seite nennt die Schriften. Die Datei wird
+        in einem einzigen Durchgang von vorn nach hinten geschrieben,
+        deshalb muss <function>finish</function> jede Nummer kennen, bevor
+        es das erste Objekt schreibt. Sein erster Teil tut nichts anderes
+        als zählen.</para>
+      <para>Eine neue Art von Objekt kommt deshalb zweimal hinzu, in beiden
+        Teilen an derselben Stelle: dort, wo die Nummern vergeben werden,
+        und dort, wo die Objekte geschrieben werden. Das eine ohne das
+        andere verschiebt jede Nummer dahinter. Was darüber entscheidet,
+        wie viele Objekte etwas braucht, muss vor dem Zählen feststehen.
+        Aus diesem Grund werden die Bilder, die auf das Dekodieren warten,
+        zuerst dekodiert: Erst dann ist bekannt, welches von ihnen eine
+        weiche Maske und damit ein zweites Objekt hat. Ein Fehler an
+        dieser Stelle würde sich in jedem Test, der eine Datei erzeugt, an
+        einer anderen Länge und Summe zeigen;
+        <filename>book/tools/pdfcheck.py</filename>, das bei den
+        Beispielen dieser Bücher läuft, sagt genau, welches Objekt nicht
+        dort beginnt, wo die Tabelle es angibt.</para>
+    </section>
+
+    <section xml:id="dev-file-order">
+      <title>Objekte werden in der Reihenfolge ihrer Nummern geschrieben, jedes einmal</title>
+      <para>Die Tabelle der Offsets enthält keine Nummern: Ihr n-ter
+        Eintrag gehört zum Objekt n. <function>begin_object</function> hängt
+        an <property>offsets</property> nur an, deshalb muss das n-te
+        begonnene Objekt dasjenige sein, das sich selbst n nennt. Wird ein
+        Objekt an falscher Stelle geschrieben, ausgelassen oder zweimal
+        geschrieben, zeigen die Einträge der Tabelle von dort an auf die
+        falschen Objekte. Reader reparieren eine solche Datei oft
+        stillschweigend, und das verdeckt den Fehler;
+        <filename>book/tools/pdfcheck.py</filename> tut das nicht.</para>
+    </section>
+
+    <section xml:id="dev-file-height">
+      <title>Eine Position wird mit der Höhe ihrer eigenen Seite umgerechnet</title>
+      <para>Das y, das ein Aufrufer übergibt, zählt von oben, das y in der
+        Datei von unten, und der Unterschied ist die Höhe der Seite, auf
+        der das Seitenelement steht. Für den Inhalt ist diese Höhe
+        <property>cur_height</property> im Augenblick des Aufrufs. Links
+        und Sprungziele werden erst am Ende geschrieben, wenn
+        <property>cur_height</property> die Höhe der letzten Seite ist:
+        Sie behalten ihre Seite in ihrem Datensatz und werden mit
+        <property>page_height</property> dieser Seite umgerechnet. Kommt
+        etwas Neues hinzu, das eine Stelle auf einer Seite hat und nicht
+        zu deren Inhalt gehört, gilt dafür dasselbe. An einem
+        Dokument, dessen Seiten alle gleich groß sind, würde sich der
+        Fehler nie zeigen; in <filename>tests/links.scaly</filename> und
+        <filename>tests/outline.scaly</filename> sind die Seiten gleich
+        groß, also sichert kein Test des Pakets diese Regel für
+        verschieden große Seiten.</para>
+    </section>
+
+    <section xml:id="dev-file-integers">
+      <title>Längen sind ganze Zahlen, bis sie geschrieben werden</title>
+      <para>Nichts im Paket rechnet mit Brüchen. Eine Länge ist vom
+        Aufrufer bis zum letzten Augenblick, in dem
+        <function>put_length</function> sie schreibt, eine ganze Zahl von
+        Tausendsteln. Deshalb ist die Ausgabe auf jedem Rechner dieselbe:
+        Es gibt keine Rundung einer Gleitkommazahl, bei der ein Compiler
+        oder ein Prozessor anders verfahren könnte, und keinen Weg, auf
+        dem eine Zahl mit einem Exponenten oder mit einem Komma statt des
+        Dezimalpunkts geschrieben würde. Wenn drei Nachkommastellen nicht
+        reichen, teilt <function>put_fraction</function> zwei ganze
+        Zahlen. Eine neue Prozedur nimmt ihre Längen als ganze Zahlen
+        entgegen und schreibt sie mit einer dieser beiden Prozeduren.</para>
+    </section>
+
+    <section xml:id="dev-file-restore">
+      <title>Was sich das Dokument vom Zustand merkt, wird bei einem Wiederherstellen vergessen</title>
+      <para>Das Dokument lässt eine Farbe und einen Zeichenabstand weg, die
+        es schon geschrieben hat. Ein <literal>Q</literal> im Inhalt bringt
+        die Farbe und den Abstand zurück, die vor seinem
+        <literal>q</literal> galten, ohne dass das Dokument davon erfährt.
+        Deshalb belegt <function>restore</function>
+        <property>cur_color</property> mit -1 und
+        <property>cur_spacing</property> mit einer Zahl, die kein Aufrufer
+        angibt, und die nächste Farbe und der nächste Abstand werden in
+        jedem Fall geschrieben. Merkt sich das Dokument eines Tages noch
+        etwas anderes vom Zustand einer Seite, wird auch das dort
+        zurückgesetzt und ebenso in <function>begin_page</function>.
+        <filename>tests/states.scaly</filename> legt nach einem Sichern
+        eine Farbe fest und nach dem Wiederherstellen dieselbe noch einmal
+        und weist durch Zählen nach, dass sie beide Male geschrieben wird.
+        Bei dem <literal>Q</literal>, das <function>end_path</function>
+        schreibt, wird anders verfahren, denn dort weiß das Dokument, auf
+        welchem Stand die Datei wieder ist.</para>
+    </section>
+
+    <section xml:id="dev-file-path-colour">
+      <title>Nimmt die Datei eine Farbe zurück, tut es auch das Dokument</title>
+      <para><indexterm><primary>Farbe</primary></indexterm>Ein Pfad liegt zwischen einem <literal>q</literal> und einem
+        <literal>Q</literal>, und eine Farbe, die zwischen
+        <function>begin_path</function> und
+        <function>end_path</function> festgelegt wurde, gilt in der Datei
+        nicht mehr, wenn der Pfad endet. Deshalb bewahrt
+        <function>begin_path</function> den Wert von
+        <property>cur_color</property> in
+        <property>path_color</property> auf, und
+        <function>end_path</function> stellt ihn wieder her. Dazwischen
+        ist <property>cur_color</property> -1: Ein Pfad hat zwei eigene
+        Farben, eine zum Füllen und eine zum Zeichnen; in der Datei gilt
+        also keine, die das Dokument nennen könnte, und jede Farbe, die
+        festgelegt wird, während der Pfad offen ist, wird geschrieben. Am
+        Ende könnte das Dokument die Farbe vergessen, wie
+        <function>restore</function> es tut; aber es kennt die Farbe, die
+        vor dem Pfad galt, und so wird eine Farbe, die vor dem Pfad
+        festgelegt wurde und nach ihm noch einmal festgelegt wird, nicht
+        zweimal geschrieben.</para>
+      <para>Ohne diese Regel glaubt das Dokument an eine Farbe, die in der
+        Datei nicht mehr gilt. Legt ein Aufrufer im Pfad Blau fest und nach
+        ihm noch einmal Blau, wird der zweite Aufruf verschluckt, und der
+        Text hat die Farbe von vorher; und legt er im Pfad die Farbe fest,
+        die vor dem Pfad galt, wird dieser Aufruf verschluckt, und der Pfad
+        behält seine eigene. Schreibt eine neue Prozedur ein
+        <literal>q</literal> in einem Aufruf und dessen
+        <literal>Q</literal> in einem anderen, muss sie auf dieselbe Weise
+        aufbewahren und wiederherstellen, was sich das Dokument merkt.
+        <filename>tests/colours.scaly</filename> sichert das: Wird Blau in
+        einem Pfad und nach ihm festgelegt, steht es beide Male im Inhalt;
+        wird Rot vor einem Pfad, in ihm und nach ihm festgelegt, fehlt nur
+        das letzte.</para>
+    </section>
+
+    <section xml:id="dev-file-escaped">
+      <title>Eine Zeichenkette und ein Name werden dort maskiert, wo sie geschrieben werden</title>
+      <para>Ein Text, den ein Aufrufer übergibt, kann jedes Byte enthalten:
+        eine Klammer in einem Textlauf oder in einer Adresse, ein
+        Leerzeichen im Namen eines Sprungziels. Würde ein solcher Text
+        unverändert geschrieben, wäre die Zeichenkette oder der Name zu
+        früh zu Ende, und der Rest würde als Operatoren gelesen. Deshalb
+        wird kein Text eines Aufrufers mit <function>put</function>
+        angehängt, das allein für die festen Wörter des Formats da ist:
+        Er geht durch
+        <function>put_string</function>, <function>put_name</function>
+        oder <function>put_text</function>. Die Zählart einer
+        Seitenbezeichnung ist ein Byte des Aufrufers, das geschrieben
+        wird, wie es ist, und das ist zulässig, weil nur fünf Buchstaben
+        so weit kommen (<xref linkend="dev-file-labels"/>). Eine Textzeile
+        in <filename>tests/hello.scaly</filename> enthält Klammern und
+        einen umgekehrten Schrägstrich, und
+        <filename>tests/links.scaly</filename> hat eine Adresse mit
+        Klammern, die der Test maskiert in der Datei sucht.</para>
+    </section>
+
+    <section xml:id="dev-file-once">
+      <title>Eine Datei wird einmal erzeugt, und nur das Leeren wirft sie weg</title>
+      <para><indexterm><primary><function>clear</function></primary></indexterm><function>finish</function> bewahrt die Datei im Feld
+        <property>out</property> auf und liefert sie wieder, wenn noch
+        einmal nach ihr gefragt wird. Das Erzeugen hat Nebenwirkungen: Es
+        dekodiert Bilder und vermerkt in den übergebenen Schriften die
+        Teile zusammengesetzter Glyphen als benutzt. Deshalb gilt die
+        Regel, dass die Datei nur einmal erzeugt wird, und
+        <function>clear</function> leert mit den Seiten auch
+        <property>out</property> und <property>offsets</property>. Fügt
+        ein Aufrufer nach <function>finish</function> Seiten hinzu, ohne
+        das Dokument zu leeren, bekommt er die alten Bytes.</para>
+      <para><function>clear</function> nimmt alles weg, was mit den Seiten
+        gesagt wurde: ihren Inhalt, die Bilder, die Sprungziele, die
+        Links, die Seitenbezeichnungen, die Einträge der Gliederung und
+        welche Glyphen benutzt wurden. Es bleibt, was über das Dokument
+        gesagt wurde: die übergebenen Schriften mit ihren Nummern, der
+        Titel und wie viele Ebenen der Gliederung aufgeklappt gezeigt
+        werden. Wo die Grenze zwischen beidem verläuft, bestimmt der
+        Aufrufer, der seine Seiten zweimal setzt, das erste Mal, um zu
+        messen: Er wiederholt für seine Seiten dieselben Aufrufe; was sie
+        beim ersten Mal hinzugefügt haben, muss also weg sein, sonst steht
+        es zweimal in der Datei. Eine neue Liste, die beim Setzen der Seiten
+        gefüllt wird, wird in <function>clear</function> geleert.
+        <filename>tests/twice.scaly</filename> setzt eine Seite mit einem
+        Sprungziel, einem Link, einer Bezeichnung und zwei Einträgen der
+        Gliederung, leert das Dokument, setzt die Seite noch einmal und
+        prüft, dass die Datei alles genau einmal enthält und den Titel
+        immer noch; <filename>tests/fonts.scaly</filename> prüft, dass die
+        Schriften bleiben.</para>
+    </section>
+
+    <section xml:id="dev-file-no-page">
+      <title>Ein Dokument ohne Seite ist keine Datei</title>
+      <para><indexterm><primary>Dokument ohne Seite</primary></indexterm>Ein PDF hat mindestens eine Seite; Reader lehnen eines ab,
+        dessen Seitenbaum leer ist. Deshalb liefert
+        <function>finish</function> für ein Dokument ohne Seite keine
+        Bytes, und es schließt nichts ab: Seiten können immer noch
+        hinzukommen, und der nächste Aufruf erzeugt die Datei.
+        <function>write</function> antwortet mit falsch und legt keine
+        Datei an, auch keine leere, die dort läge, wo ein Aufrufer sein
+        Ergebnis sucht. Ob dieser Fall vorliegt oder ob eine Datei nicht
+        geschrieben werden konnte, erkennt ein Aufrufer an
+        <function>page_count</function>.
+        <filename>tests/nothing.scaly</filename> verlangt beides, die
+        Bytes und die Datei, von einem Dokument vor dessen erster Seite
+        und erzeugt danach eine Datei mit einer Seite;
+        <filename>tests/twice.scaly</filename> verlangt die Bytes von
+        einem Dokument, das geleert wurde.</para>
+    </section>
+
+    <section xml:id="dev-file-labels">
+      <title>Seitenbezeichnungen stehen in der Reihenfolge ihrer Seiten, und die erste Seite hat eine</title>
+      <para><indexterm><primary>Seitenbezeichnungen</primary></indexterm><indexterm><primary><function>add_page_label</function></primary></indexterm>Die Seitenbezeichnungen einer Datei sind eine Liste, die ein
+        Reader nach der Nummer der Seite durchsucht, und das Format
+        verlangt dreierlei von ihr: Die Seiten steigen an, keine kommt
+        zweimal vor, und Seite 0 gehört dazu. Ein Aufrufer gibt
+        Bezeichnungen in der Reihenfolge an, in der er auf sie stößt.
+        Deshalb setzt <function>add_page_label</function> eine Bezeichnung
+        an ihre Stelle in <property>labels</property>, vor die erste einer
+        späteren Seite, und eine Seite, die eine Bezeichnung hat, behält
+        sie, wie ein Name sein erstes Sprungziel behält. Und gibt es
+        Bezeichnungen, aber keine für Seite 0, schreibt
+        <function>finish</function> eine für sie: Dezimalzahlen ab 1, wie
+        ein Reader sie bei Seiten ohne Bezeichnungen zeigt.</para>
+      <para>Für eine Seite unter 0 wird nichts hinzugefügt, und ebenso
+        wenig für eine Zählart, die keiner der fünf Buchstaben
+        <literal>D</literal>, <literal>r</literal>, <literal>R</literal>,
+        <literal>a</literal> und <literal>A</literal> ist: Das Byte der
+        Zählart wird unverändert in den Katalog geschrieben, und
+        eine Klammer würde dort eine Zeichenkette öffnen, die nie endet,
+        ausgerechnet in dem Objekt, mit dem ein Reader beginnt. Eine Liste
+        in falscher Reihenfolge ist schwerer zu entdecken: Die Datei lässt
+        sich öffnen, und in manchen Readern haben manche Seiten die
+        falschen Nummern. <filename>tests/labels.scaly</filename> übergibt
+        Bezeichnungen in falscher Reihenfolge, eine Seite zweimal, eine
+        Klammer als Zählart und eine Seite -1 und prüft die Liste, wie sie
+        in der Datei steht.</para>
+    </section>
+
+    <section xml:id="dev-file-edges">
+      <title>Kein Aufruf hält das Programm an, was immer ihm übergeben wird</title>
+      <para><indexterm><primary>Übergebenes, wie es geprüft wird</primary></indexterm><indexterm><primary>abgelehnte Aufrufe</primary></indexterm>Ein Programm, das Seiten setzt, hat seine Zahlen und seine
+        Dateien von irgendwoher: ein Bild, das ein Mensch ausgesucht hat,
+        eine Schrift, die nicht gefunden wurde, die -1, mit der eine Datei
+        abgelehnt wurde und die niemand beachtet hat. Kann eine Prozedur
+        mit einer solchen Zahl oder Datei nichts anfangen, tut sie immer eines von
+        drei Dingen:</para>
+      <itemizedlist>
+        <listitem>
+          <para>Was sich nicht annehmen lässt, wird abgelehnt, mit einer
+            Antwort, die der Aufrufer abfragen kann: -1 für die Bytes
+            einer Schrift, eines Bildes oder eines PDF, keine Bytes und
+            falsch für ein Dokument ohne Seite.</para>
+        </listitem>
+        <listitem>
+          <para>Ein Aufruf, der eine Schrift oder ein Bild nennt, die es
+            nicht gibt, oder der eine Seite braucht, bevor es eine gibt,
+            tut nichts.
+            <function>show_text</function> setzt nichts in einer Schrift
+            unter 0 oder jenseits der übergebenen Schriften,
+            <function>image</function> zeichnet nichts für eine Nummer
+            ohne Datensatz, und ein Sprungziel oder ein Link vor der
+            ersten Seite wird nicht hinzugefügt, weil es noch keine Seite
+            dafür gibt.</para>
+        </listitem>
+        <listitem>
+          <para>Wird nach etwas gefragt, das es nicht gibt, ist die
+            Antwort 0, falsch oder nichts: <function>image_width</function>,
+            <function>form_content</function>,
+            <function>has_math</function>,
+            <function>text_width</function>. Einige liefern etwas, womit
+            ein Aufrufer weiterarbeiten kann:
+            <function>descent</function> und
+            <function>line_height</function> einen Wert, der sich
+            allein aus der Schriftgröße ergibt, <function>units</function>
+            1000.</para>
+        </listitem>
+      </itemizedlist>
+      <para>Alles ist hier ein Datensatz in einer Liste
+        (<xref linkend="dev-overview-data"/>). Eine Nummer, die nicht
+        geprüft wird, führt deshalb zu einer Stelle, die es in der Liste
+        nicht gibt, und das hält das Programm mit einem Index außerhalb der
+        Grenzen an; damit ist das ganze Dokument verloren, wegen eines
+        einzigen Bildes. Schlimmer ist ein Datensatz, der mit einer
+        falschen Zahl darin angenommen wird: Der Aufruf, der ihn gebracht
+        hat, ist längst vorbei, wenn <function>finish</function> bei ihm anhält,
+        und nichts sagt, welcher Aufruf es war. Und eine Stelle außerhalb
+        der einen Tabelle kann in einer anderen liegen; dann hält das
+        Programm nicht an, und die Datei ist falsch.</para>
+      <para>Eine Prozedur, der eine Nummer übergeben wird, prüft diese also,
+        bevor sie damit auf eine Liste zugreift: ein Bild an
+        <function>image_count</function>, ein Form-Objekt mit
+        <function>is_form</function>, eine Schrift zuerst an 0, dann an
+        <constant>PDF_FONT_COUNT</constant>, dann ihren Datensatz an der
+        Länge von <property>font_records</property>. Die Prüfung an 0 ist
+        eine eigene: Eine negative Zahl ist kleiner als
+        <constant>PDF_FONT_COUNT</constant> und geht ohne diese Prüfung
+        als Standardschrift durch. Nur eine Funktion, die für beides
+        dieselbe Antwort hat, wie <function>kern</function> und
+        <function>has_math</function>, lässt sie weg. Für das, was aus
+        einer Datei gelesen wird, gelten eigene Regeln
+        (<xref linkend="dev-fonts-tables-whole"/>,
+        <xref linkend="dev-fonts-cost"/>,
+        <xref linkend="dev-images-ends-anywhere"/>,
+        <xref linkend="dev-images-bounded"/>).
+        <filename>tests/nothing.scaly</filename> fragt nach Bildern und
+        Schriften, die es nicht gibt, und setzt etwas auf eine Seite, die
+        es nicht gibt; <filename>tests/colours.scaly</filename> übergibt
+        Farben außerhalb ihres Bereichs und die Punkte eines Pfads, der
+        nicht offen ist; <filename>tests/labels.scaly</filename> und
+        <filename>tests/twice.scaly</filename> sichern die
+        Seitenbezeichnungen und das geleerte Dokument.</para>
+      <para>Dass ein Aufruf nichts anhält, heißt nicht, dass alles stimmt,
+        was er schreibt. Unter anderem wird Folgendes nicht geprüft, sondern
+        geschrieben, wie es kommt:</para>
+      <itemizedlist>
+        <listitem>
+          <para>die Gradzahl von <function>turn</function>: 90, 180 und
+            270 drehen, jede andere Zahl skaliert und dreht
+            nicht;</para>
+        </listitem>
+        <listitem>
+          <para>bei einer Seitenbezeichnung die erste Nummer, für die das
+            Format 1 oder mehr verlangt, und ob das Dokument die Seite
+            hat;</para>
+        </listitem>
+        <listitem>
+          <para>ob zu jedem <function>save</function> ein
+            <function>restore</function> gehört und ob ein Pfad vor seiner
+            Seite beendet wird: Was offen bleibt, dem fehlt sein
+            <literal>Q</literal>, und ein <function>restore</function> zu
+            viel schreibt eines, zu dem das <literal>q</literal> fehlt;</para>
+        </listitem>
+        <listitem>
+          <para>Text und andere Seitenelemente innerhalb eines Pfads, in
+            dem das Format nur die Punkte des Pfads zulässt. Der
+            Zeichenabstand eines solchen Textes bleibt in
+            <property>cur_spacing</property>, obwohl das
+            <literal>Q</literal> des Pfads ihn in der Datei
+            zurücknimmt;</para>
+        </listitem>
+        <listitem>
+          <para>der Name, zu dem ein Link oder ein Eintrag der Gliederung
+            führt: Ein Name, den kein Sprungziel hat, wird geschrieben wie
+            jeder andere, weil das Sprungziel noch kommen kann, und führt
+            nirgendwohin, wenn es nicht kommt.</para>
+        </listitem>
+      </itemizedlist>
+      <para>Wird eines davon künftig geprüft, ändert das kein Byte einer
+        Datei, die vorher richtig war, und es ist eine Änderung wie jede
+        andere (<xref linkend="dev-change"/>).</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-file-tests">
+    <title>Die Tests, die es sichern</title>
+    <para>Jeder Test, der eine Datei erzeugt, sichert den Gegenstand dieses
+      Kapitels als Ganzes, anhand der Bytes. Im Einzelnen:
+      <filename>tests/hello.scaly</filename> die kleinste Datei, mit
+      Maskierungen, einem Sprungziel und einer Seitenbezeichnung;
+      <filename>tests/circles.scaly</filename> die Kurven eines Kreises;
+      <filename>tests/paths.scaly</filename> die Operatoren eines Pfads
+      und seine umgerechneten Koordinaten;
+      <filename>tests/states.scaly</filename> Sichern, Beschneiden, das
+      Drehen mit seiner Matrix und die Farbe nach einem Wiederherstellen;
+      <filename>tests/links.scaly</filename> Links auf eine Adresse und auf
+      ein Sprungziel, das erst später angelegt wird, auf zwei Seiten;
+      <filename>tests/outline.scaly</filename> die Gliederung mit ihren
+      Zählwerten und einem Titel in UTF-16;
+      <filename>tests/colours.scaly</filename> die Farbe nach einem Pfad,
+      den Bereich einer Farbe und dass jedes <literal>q</literal> sein
+      <literal>Q</literal> hat; <filename>tests/labels.scaly</filename>
+      die Liste der Seitenbezeichnungen;
+      <filename>tests/twice.scaly</filename> was
+      <function>clear</function> vergisst und was es behält;
+      <filename>tests/nothing.scaly</filename> Aufrufe für das, was es
+      nicht gibt, und das Dokument ohne Seite. Wie die Tests ausgeführt
+      werden, steht in <xref linkend="dev-testing"/>.</para>
+  </section>
+</chapter>

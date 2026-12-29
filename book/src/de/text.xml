@@ -1,0 +1,131 @@
+<chapter xml:id="text">
+  <title>Text in den Standardschriften</title>
+  <para>Ein Textlauf wird an die Stelle gesetzt, die das Programm nennt.
+    Welche das ist – zentriert, rechtsbündig, eine Zeile unter der
+    vorigen –, errechnet das Programm aus dem, was das Paket dafür misst.
+    Dieses Kapitel setzt auf diese Weise eine kleine Seite, in den
+    Schriften, die jeder PDF-Reader hat.</para>
+
+  <section xml:id="text-fonts">
+    <title>Die zwölf Standardschriften</title>
+    <para><indexterm><primary>Standardschriften</primary></indexterm><indexterm><primary><function>PdfFont.select</function></primary></indexterm>Es gibt drei Familien, Helvetica, Times und Courier, jede
+      aufrecht und kursiv, normal und fett. In die Datei kommen nur ihre
+      Namen: Ein PDF-Reader bringt diese Schriften mit oder
+      Schriftschnitte, die sie vertreten.
+      <function>PdfFont.select</function> erwartet den Namen einer Familie
+      und liefert die Schrift:</para>
+    <itemizedlist>
+      <listitem>
+        <para>ein Name, in dem <literal>courier</literal>,
+          <literal>mono</literal> oder <literal>typewriter</literal>
+          vorkommt, ergibt Courier;</para>
+      </listitem>
+      <listitem>
+        <para>einer mit <literal>sans</literal>,
+          <literal>helvetica</literal> oder <literal>arial</literal>
+          ergibt Helvetica;</para>
+      </listitem>
+      <listitem>
+        <para>einer mit <literal>times</literal>,
+          <literal>serif</literal>, <literal>roman</literal> oder einem
+          der Namen einiger weiterer Buchschriften ergibt Times;</para>
+      </listitem>
+      <listitem>
+        <para>jeder andere Name ergibt Helvetica.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Die Wörter werden überall im Namen gesucht, in Klein- wie in
+      Großbuchstaben und in dieser Reihenfolge. Deshalb ergeben
+      <quote>Times New Roman</quote>, <quote>Arial</quote> und
+      <quote>Courier New</quote>, was man erwartet, und <quote>Sans
+      Serif</quote> ergibt Helvetica. Ein Programm, dem ein Dokument die
+      Namen von Schriften vorgibt, kann sie unverändert weiterreichen.
+      Die ganze Liste steht in <xref linkend="ref-font"/>.</para>
+  </section>
+
+  <section xml:id="text-page">
+    <title>Zentriert, rechtsbündig, Zeile für Zeile</title>
+    <programlisting language="scaly">@@file 03-text/text.scaly@@</programlisting>
+    <screen>@@exp 03-text/text.out@@</screen>
+    <para>Auf der Seite steht in der Mitte ihrer Breite eine fette
+      Überschrift; darunter am linken Rand drei Zeilen in Times, die letzte
+      davon kursiv; in der ersten dieser Zeilen am rechten Rand eine
+      Zahlenangabe in roter Courier; und weiter unten eine kleine fette
+      Zeile, deren Großbuchstaben gesperrt sind.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Messen</term>
+        <listitem>
+          <para><indexterm><primary><function>text_width</function></primary><secondary>Text nach seiner Breite setzen</secondary></indexterm><indexterm><primary>zentrierter Text</primary></indexterm><function>text_width</function> liefert die Breite eines
+            Textlaufs in einer Schrift und einer Größe, und zwar in der
+            Einheit dieser Größe: hier in Tausendsteln eines Punkts. Bei
+            einem zentrierten Textlauf ist der Abstand vom linken Rand die
+            Hälfte des verbleibenden Raums; ein rechtsbündiger beginnt um
+            seine eigene Breite links vom rechten Rand.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Zeilen</term>
+        <listitem>
+          <para><indexterm><primary><function>line_height</function></primary><secondary>von Zeile zu Zeile weiterrücken</secondary></indexterm><function>line_height</function> liefert die Höhe einer Zeile
+            der Schrift in einer Größe, wenn zwischen den Zeilen kein
+            zusätzlicher Raum bleibt. Bei einer Standardschrift beträgt
+            sie das 1,15-Fache der Größe. Das Programm addiert diesen Wert für
+            jede Zeile zu y. Wie viel Raum ein Text bekommt, entscheidet
+            das Programm: Jeder andere Wert ist ebenso möglich.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Farbe</term>
+        <listitem>
+          <para><indexterm><primary><function>set_color</function></primary></indexterm><indexterm><primary>Farbe</primary></indexterm><function>set_color</function> erwartet Rot, Grün und Blau,
+            jeweils von 0 bis 255, und gilt für den Text und die Linien,
+            die auf dieser Seite folgen. Eine neue Seite beginnt in
+            Schwarz. Das Programm stellt die Farbe selbst zurück, wenn die
+            rote Zahlenangabe gesetzt ist.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Gesperrter Text</term>
+        <listitem>
+          <para><indexterm><primary><function>spaced_text</function></primary></indexterm><function>spaced_text</function> ist <function>text</function>
+            mit einer Zahl mehr: dem Abstand, der hinter jedem Zeichen des
+            Textlaufs hinzukommt, auch hinter dem letzten und hinter einem
+            Leerzeichen, in Tausendsteln eines Punkts. Eine negative Zahl
+            rückt die Buchstaben zusammen. <function>text_width</function>
+            weiß davon nichts: Ein so gesetzter Textlauf aus n Zeichen ist
+            um das n-Fache dieses Abstands breiter, als die Messung
+            angibt.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Die Datei enthält:</para>
+    <screen>@@exp 03-text/text.pdf.facts@@</screen>
+    <para>Vier Schriften sind genannt, denn die Seite benutzt vier; eine
+      Schrift, die das Programm auswählt und in der es nie Text setzt,
+      steht nicht in der Datei.</para>
+  </section>
+
+  <section xml:id="text-characters">
+    <title>Welche Zeichen eine Standardschrift hat</title>
+    <para><indexterm><primary>Zeichen</primary><secondary>einer Standardschrift</secondary></indexterm><indexterm><primary>Codepage 1252</primary></indexterm>Text ist überall im Paket UTF-8. Eine Standardschrift hat
+      allerdings nur die Zeichen der Windows-Codepage 1252: die Buchstaben
+      der westeuropäischen Sprachen, das Eurozeichen, typografische
+      Anführungszeichen und Gedankenstriche und einige Sonderzeichen. Ein
+      paar Zeichen, die einem von diesen ähnlich sehen, werden durch
+      dieses ersetzt (ein Minuszeichen durch den Bindestrich, ein schmales
+      Leerzeichen durch das Leerzeichen). Für jedes andere Zeichen wird ein Fragezeichen
+      gesetzt und auch gemessen. Ob eine Schrift ein Zeichen hat, sagt
+      <function>has_character</function> im Voraus:</para>
+    <programlisting language="scaly">@@file 03-text/text-characters.scaly@@</programlisting>
+    <screen>@@exp 03-text/text-characters.out@@</screen>
+    <para>Auf der Seite steht <quote>Café, 20 €, “quoted” — and ?</quote>:
+      Alles ist da, nur der griechische Buchstabe nicht. Auch ein Tabulator
+      und ein Zeilenende sind Zeichen, die eine Standardschrift nicht hat:
+      Ein Text mit einem Zeilenende darin ergibt eine einzige Zeile mit
+      einem Fragezeichen, nicht zwei Zeilen.</para>
+    <para>Für Griechisch, Kyrillisch, Chinesisch oder ein mathematisches
+      Zeichen braucht ein Dokument eine Schrift, die diese Zeichen hat. Wie
+      man ihm eine übergibt, zeigt das nächste Kapitel.</para>
+  </section>
+</chapter>

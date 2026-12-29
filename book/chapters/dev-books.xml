@@ -18,13 +18,19 @@
       that: every chapter is a file of its own in
       <filename>book/chapters/</filename>, declared as an entity at the
       head of the set and named where it stands. A chapter file is the
-      chapter element alone, without a declaration of its own.</para>
+      chapter element alone, without a declaration of its own. Beside
+      the set lies the same set in German,
+      <filename role="made">book/pdf-book.de.xml</filename>
+      (<xref linkend="dev-books-languages"/>).</para>
     <variablelist>
       <varlistentry>
         <term><filename>book/chapters/</filename></term>
         <listitem>
           <para>the chapters as they are set. A file is named after
-            the ID of its chapter.</para>
+            the ID of its chapter. Those of the German set are in a
+            directory <filename role="made">de/</filename> there, as
+            its templates are in
+            <filename>book/src/</filename>.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -115,6 +121,7 @@
     </variablelist>
     <programlisting language="sh">python3 book/tools/build.py              # every chapter that has a template
 python3 book/tools/build.py first        # one
+python3 book/tools/build.py de/first     # the German one, from the same examples
 python3 book/tools/build.py --check      # write nothing; say what differs</programlisting>
 
     <section xml:id="dev-books-templates-src">
@@ -227,8 +234,8 @@ book/examples/run.sh --record 04-fonts     # write what they give now</programli
       <para>The programs run in one directory that holds the files of
         every example directory, so that a later chapter can use what
         an earlier one wrote. A file therefore has a name no other
-        directory has: it begins with the ID of its chapter, and a
-        program writes its PDF under its own name,
+        directory has: it begins with the name of its directory behind
+        the number, and a program writes its PDF under its own name,
         <filename role="made">fonts-measure.pdf</filename> for
         <filename>book/examples/04-fonts/fonts-measure.scaly</filename>.
         The script fails at once when two directories have a file of
@@ -259,8 +266,9 @@ book/examples/run.sh --record 04-fonts     # write what they give now</programli
     <programlisting language="sh">python3 book/tools/build.py --check</programlisting>
     <para>It compares every chapter with its template and then runs
       the two scripts beside it.
-      <filename>book/tools/names.py</filename> reads every chapter and
-      holds what its markup claims:</para>
+      <filename>book/tools/names.py</filename> reads every chapter, of
+      the English set and of the German one, and holds what its markup
+      claims:</para>
     <variablelist>
       <varlistentry>
         <term><tag>filename</tag></term>
@@ -309,13 +317,15 @@ book/examples/run.sh --record 04-fonts     # write what they give now</programli
       A word that is right and is refused -- an operator of PDF, a
       table of a font, a word of Scaly -- is no name of these sources
       and is marked up as what it is, a <tag>literal</tag>.</para>
-    <para><indexterm><primary><filename>book/tools/languages.py</filename></primary></indexterm><filename>book/tools/languages.py</filename> is for a set in
-      another language (<xref linkend="dev-books-languages"/>) and
-      says in one line that there is none.</para>
+    <para><indexterm><primary><filename>book/tools/languages.py</filename></primary></indexterm><filename>book/tools/languages.py</filename> holds the German
+      set against the English one, chapter by chapter
+      (<xref linkend="dev-books-languages"/>).</para>
     <para>The checks that need more are run by hand before a commit
-      that touches the books: the document is valid, the examples
-      pass, and the books are set without a message.</para>
-    <programlisting language="sh">xmllint --noout --valid book/pdf-book.xml
+      that touches the books: the two documents are valid, the
+      examples pass, and the books are set without a message, the
+      German ones with <literal>de</literal> behind the
+      directory.</para>
+    <programlisting language="sh">xmllint --noout --valid book/pdf-book.xml book/pdf-book.de.xml
 book/examples/run.sh
 DAZZLE=<replaceable>dazzle</replaceable> book/tools/set.sh pdf <replaceable>out</replaceable>
 DAZZLE=<replaceable>dazzle</replaceable> book/tools/set.sh html <replaceable>out</replaceable>/html</programlisting>
@@ -363,7 +373,8 @@ DAZZLE=<replaceable>dazzle</replaceable> book/tools/set.sh html <replaceable>out
       <envar role="system">PATH</envar>. The head of the script says
       the rest: a third argument for a set in another language,
       <option>-V</option> for a parameter of the stylesheets,
-      <envar>SET_PDF_PREFIX</envar> for other names of the PDFs,
+      <envar>SET_PDF_PREFIX</envar> and
+      <envar>SET_PDF_SUFFIX</envar> for other names of the PDFs,
       <envar>SET_FONTS</envar> to fail on a machine without the fonts
       the books want. An error of the engine fails the script; what the
       engine says otherwise is shown.</para>
@@ -390,7 +401,8 @@ DAZZLE=<replaceable>dazzle</replaceable> book/tools/set.sh html <replaceable>out
         scripts of the checks do not. The books are written for the
         version of the outfit they were last set with; a newer one may
         set a page differently, and the books are looked at after it
-        is taken.</para>
+        is taken. It is version 16 or newer: an older one has not the
+        link from a page to the other language.</para>
     </section>
 
     <section xml:id="dev-books-tree">
@@ -420,6 +432,12 @@ DAZZLE=<replaceable>dazzle</replaceable> book/tools/set.sh html <replaceable>out
           stands in its book.</para>
       </listitem>
       <listitem>
+        <para>Do the same for the German set: its document, and the
+          chapter or its template in the directory
+          <filename role="made">de/</filename>, under the same name
+          and with the same IDs.</para>
+      </listitem>
+      <listitem>
         <para>Put its programs into a new directory under
           <filename>book/examples/</filename>, record them, and read
           what was recorded.</para>
@@ -439,8 +457,8 @@ DAZZLE=<replaceable>dazzle</replaceable> book/tools/set.sh html <replaceable>out
 
   <section xml:id="dev-books-languages">
     <title>A Set in Another Language</title>
-    <para><indexterm><primary>languages of the books</primary></indexterm>The books are in English. A set in another language is a
-      second document beside the first,
+    <para><indexterm><primary>languages of the books</primary></indexterm>The books are in English and in German. A set in another
+      language is a second document beside the first,
       <filename role="made">book/pdf-book.de.xml</filename> for
       German, with its chapters in
       <filename role="made">book/chapters/de/</filename> and their
@@ -453,7 +471,19 @@ DAZZLE=<replaceable>dazzle</replaceable> book/tools/set.sh html <replaceable>out
       holds that the second set has the chapters of the first, each
       with the same elements under the same IDs, the same number of
       listings, and templates that take the same files -- a listing is
-      not translated, it is run again. There is no such set
-      yet.</para>
+      not translated, it is run again. The words the stylesheets write
+      they take from the language the set says.</para>
+    <programlisting language="sh">DAZZLE=<replaceable>dazzle</replaceable> book/tools/set.sh html <replaceable>out</replaceable>/html de  # into <replaceable>out</replaceable>/html/de/
+DAZZLE=<replaceable>dazzle</replaceable> book/tools/set.sh pdf <replaceable>out</replaceable> de        # into <replaceable>out</replaceable>/de/</programlisting>
+    <para><indexterm><primary><envar>SET_ALTERNATES</envar></primary></indexterm>The pages of the two sets have the same names, because the
+      IDs are the same, and every page leads at its head to the same
+      page in the other language. The script finds the languages by
+      the documents that lie in <filename>book/</filename>; with
+      <userinput>SET_ALTERNATES=no</userinput> the pages have no such
+      link.</para>
+    <para>What no check holds is the prose: that a sentence changed in
+      English was changed in German. So a change to an English chapter
+      is made in the German chapter of the same name in the same
+      commit.</para>
   </section>
 </chapter>

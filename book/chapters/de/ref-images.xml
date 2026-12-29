@@ -1,0 +1,298 @@
+<chapter xml:id="ref-images">
+  <title>Bilder in der Datei</title>
+  <para>Dieses Kapitel beschreibt, welche Bilddateien ein Dokument annimmt,
+    was von jeder in das PDF kommt und in welcher Größe ein Bild
+    erscheint. Wie die Dateien gelesen werden, ist das Thema von
+    <xref linkend="dev-images"/>.</para>
+
+  <section xml:id="ref-images-kinds">
+    <title>Welche Dateien angenommen werden und wie sie hineinkommen</title>
+    <para><indexterm significance="preferred"><primary>Bilddateien</primary><secondary>welche angenommen werden</secondary></indexterm>Das Paket hat keine Bibliothek, mit der es Bilder dekodieren
+      könnte, und braucht meist auch keine: Ein PDF kann die Daten eines
+      JPEG und eines PNG fast so enthalten, wie sie in deren Dateien
+      stehen. Deshalb kommt ein Bild unverändert in die Datei, wo immer
+      das möglich ist, so klein, wie seine Datei war, und von seiner
+      Qualität geht unterwegs nichts verloren.</para>
+    <informaltable>
+      <tgroup cols="3">
+        <thead>
+          <row>
+            <entry>die Datei</entry>
+            <entry>angenommen von</entry>
+            <entry>was in das PDF kommt</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>ein JPEG mit acht Bit pro Komponente, in Grau, in Farbe
+              oder mit vier Komponenten</entry>
+            <entry><function>add_jpeg</function></entry>
+            <entry>die Datei, wie sie ist</entry>
+          </row>
+          <row>
+            <entry>ein PNG in Grau oder in Farbe ohne Alphakanal, mit jeder
+              Bittiefe, die es bei PNG gibt</entry>
+            <entry><function>add_png</function></entry>
+            <entry>seine komprimierten Bildzeilen, wie sie sind</entry>
+          </row>
+          <row>
+            <entry>ein PNG mit einer Palette</entry>
+            <entry><function>add_png</function></entry>
+            <entry>seine komprimierten Bildzeilen und seine Palette, wie sie
+              sind</entry>
+          </row>
+          <row>
+            <entry>ein PNG mit acht Bit und einem Alphakanal, in Grau oder
+              in Farbe</entry>
+            <entry><function>add_png</function></entry>
+            <entry>seine Farben und seine Transparenz, dekodiert und neu
+              kodiert, als zwei Bilder</entry>
+          </row>
+          <row>
+            <entry>die erste Seite eines PDF</entry>
+            <entry><function>add_pdf</function></entry>
+            <entry>ihre Zeichenanweisungen, dekodiert, und was diese
+              nennen</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Andere Arten von Bildern gibt es nicht: kein GIF, kein TIFF, kein
+      WebP.</para>
+    <para><indexterm><primary>CMYK</primary></indexterm><indexterm><primary>JPEG</primary><secondary>mit vier Komponenten</secondary></indexterm>Ein JPEG mit vier Komponenten wird als Bild in Cyan, Magenta, Gelb und
+      Schwarz geschrieben. Die Programme von Adobe speichern die vier
+      invertiert und kennzeichnen ihre Dateien mit einem eigenen Segment,
+      das mit dem Wort <literal>Adobe</literal> beginnt: Hat eine Datei
+      dieses Segment, weist das PDF den Reader an, die Invertierung der
+      Werte rückgängig zu machen. Ohne das Segment werden die Werte so
+      gezeigt, wie die Datei sie enthält.</para>
+    <para><indexterm><primary>Farbprofil</primary></indexterm>Das PDF gibt zu einem Bild seine Pixel an und ob diese grau sind,
+      aus Rot, Grün und Blau bestehen oder aus den vier Druckfarben, und
+      sonst nichts. Ein Farbprofil und ein Gammawert, die eine Datei
+      enthält, werden darin nicht genannt – bei einem PNG bleiben sie
+      zurück wie alles außer den Bildzeilen und der Palette –, und ebenso
+      wenig die Auflösung, die <function>resolution</function> für das
+      Programm liest.</para>
+  </section>
+
+  <section xml:id="ref-images-refused">
+    <title>Welche Dateien abgelehnt werden</title>
+    <para><indexterm significance="preferred"><primary>Bilddateien</primary><secondary>abgelehnte</secondary></indexterm>Wird eine Datei abgelehnt, ist die Antwort -1, und nichts von ihr
+      kommt in das Dokument. Jede Prozedur lehnt eine Datei ab, die nicht
+      von der Art ist, die sie annimmt, und ebenso die hier genannten
+      Dateien; welche <function>add_pdf</function> ablehnt, steht in
+      <xref linkend="ref-images-pdf"/>.</para>
+    <variablelist>
+      <varlistentry>
+        <term>JPEG</term>
+        <listitem>
+          <para><indexterm significance="preferred"><primary>JPEG</primary><secondary>angenommene Arten</secondary></indexterm><indexterm><primary>progressives JPEG</primary></indexterm><function>add_jpeg</function> folgt den Segmenten der Datei durch
+            ihre Scans bis zu der Marke, die das Bild beendet, ohne ein
+            Pixel zu dekodieren. Angenommen wird eine Datei mit einem Frame
+            und mindestens einem Scan; der Frame ist Baseline, erweitert
+            sequenziell oder progressiv und hat acht Bit pro Komponente und
+            eine, drei oder vier Komponenten: das, was ein PDF-Reader
+            dekodiert und was Kameras und Programme schreiben. Abgelehnt
+            werden ein verlustfreies, ein hierarchisches und ein
+            arithmetisch kodiertes JPEG; eines mit zwölf Bit; eines mit
+            einer anderen Anzahl von Komponenten; eines, dessen Breite oder
+            Höhe 0 ist; und eine Datei, die irgendwo vor ihrer Endmarke
+            endet oder ein Segment hat, das über ihr Ende
+            hinausreicht.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>PNG</term>
+        <listitem>
+          <para><indexterm significance="preferred"><primary>PNG</primary><secondary>angenommene Arten</secondary></indexterm><indexterm><primary>PNG</primary><secondary>abgeschnitten</secondary></indexterm><function>add_png</function> liest die Datei Chunk für Chunk bis zu
+            dem, der sie beendet, <literal>IEND</literal>. Abgelehnt werden
+            ein PNG mit Interlacing; eines mit Alphakanal, das sechzehn Bit
+            hat; eines, dessen Breite oder Höhe 0 ist; eines ohne
+            Bildzeilen oder eines mit Farben aus einer Palette, aber ohne
+            Palette; eine Datei, die vor ihrem End-Chunk endet; und ein PNG
+            mit Alphakanal, dessen Kopf mehr Bildzeilen angibt, als seine
+            Daten enthalten können
+            (<xref linkend="ref-images-alpha"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary>beschädigte Dateien</primary><secondary>Bilder</secondary></indexterm>Ein Schaden innerhalb der komprimierten Daten wird nicht bemerkt,
+      wenn ein Bild angenommen wird, denn dabei wird nichts dekodiert: Ein
+      JPEG oder ein PNG ohne Alphakanal kommt mitsamt dem Schaden in die
+      Datei, und erst der Reader findet ihn. Was in einer Bilddatei hinter
+      dem Ende des Bildes steht, wird nicht beachtet.</para>
+    <para><function>probe</function> und <function>resolution</function>
+      lesen nur den Kopf eines JPEG oder eines PNG, und
+      <function>pdf_size</function> liest nur, was ein PDF über die Größe
+      seiner Seite angibt. Dass diese Prozeduren antworten, heißt nicht,
+      dass die Datei auch angenommen wird.</para>
+  </section>
+
+  <section xml:id="ref-images-alpha">
+    <title>Transparenz</title>
+    <para><indexterm significance="preferred"><primary>Transparenz</primary></indexterm><indexterm significance="preferred"><primary>Alphakanal</primary></indexterm><indexterm><primary>weiche Maske</primary></indexterm>In einem PDF ist die Transparenz eines Bildes ein eigenes Bild, eine
+      weiche Maske; in einem PNG steht sie Pixel für Pixel neben den
+      Farben. Deshalb ist ein PNG mit Alphakanal die einzige Art von Bild,
+      die das Paket dekodiert: Es zerlegt die Bildzeilen in Farben und
+      Transparenz und schreibt beides lauflängenkodiert, mit einer
+      einfachen Kodierung, die für Zeichnungen mit einheitlichen
+      Farbflächen gut und für Fotos schlecht geeignet ist. Ein solches
+      Bild kann im PDF größer werden, als seine Datei war.</para>
+    <para>Dekodiert wird, wenn die Datei erzeugt wird, nicht, wenn das Bild
+      angenommen wird: <function>add_png</function> bewahrt die Bildzeilen
+      nur auf. Ein Dokument, das umbrochen und vor dem Schreiben geleert
+      wird, dekodiert in diesem Durchgang nichts.</para>
+    <para><indexterm><primary>Speicherbedarf eines Bildes</primary></indexterm>Was das Dekodieren kostet, ist durch die Größe der Datei begrenzt und
+      nicht durch das, was ihr Kopf angibt. Die Komprimierung eines PNG
+      macht aus einem Byte höchstens 1032; ein Bild, dessen Bildzeilen nach
+      der Angabe im Kopf mehr als das 1032-Fache seiner komprimierten Daten
+      ausmachen, lehnt <function>add_png</function> daher ab: Eine kleine
+      Datei, die sich für riesig ausgibt, belegt keinen Speicher. Bei einem
+      angenommenen Bild brauchen die dekodierten Bildzeilen höchstens so
+      viele Bytes, und die voneinander getrennten Farben und
+      Transparenzwerte noch einmal etwa ebenso viele.</para>
+    <para>Ein Bild, das in jedem Pixel deckend ist, bekommt keine weiche
+      Maske. Ein Bild, dessen Bildzeilen sich beim Dekodieren als
+      beschädigt erweisen, hält die Datei nicht auf: Es wird als ein Bild
+      geschrieben, das ganz und gar durchsichtig ist, und zeigt
+      nichts.</para>
+    <para><indexterm><primary>Palette</primary></indexterm>Die Transparenz, die ein PNG mit einer Palette einzelnen Farben der
+      Palette geben kann, wird nicht gelesen: Ein solches Bild wird
+      angenommen, und alle seine Farben sind deckend.</para>
+  </section>
+
+  <section xml:id="ref-images-pdf">
+    <title>Ein PDF als Bild</title>
+    <para><indexterm significance="preferred"><primary>PDF als Bild</primary></indexterm>Zeichnungen liegen oft als PDF-Dateien vor: ein Diagramm, ein Logo,
+      eine Form aus einer Textverarbeitung. <function>add_pdf</function>
+      nimmt die erste Seite einer solchen Datei an, und platziert wird sie
+      wie ein Bild; sie bleibt eine Zeichnung, scharf in jeder Größe. Was
+      ein Reader von der Seite zeigt, wird zum Rechteck des Bildes:
+      <function>image</function> streckt es auf das übergebene
+      Rechteck.</para>
+    <para><indexterm><primary>CropBox</primary></indexterm>Ein Reader zeigt die MediaBox der Seite oder, wenn die Seite eine
+      CropBox hat, den Teil der MediaBox, der in dieser liegt; eine CropBox,
+      die mit der MediaBox nichts gemeinsam hat, wird ignoriert. Beide
+      Boxen dürfen ihre zwei Ecken in beliebiger Reihenfolge nennen. Die
+      Zeichenanweisungen werden vollständig übernommen, und was sie
+      außerhalb dieser Box zeichnen, ist nicht zu sehen.</para>
+    <para><indexterm><primary>Drehung einer als Bild angenommenen Seite</primary></indexterm>Eine Seite, die mit ihrem Eintrag Rotate verlangt, gedreht gezeigt zu
+      werden, wird gedreht platziert, wie ein Reader sie zeigt: um eine
+      oder mehrere Vierteldrehungen im Uhrzeigersinn. Eine Drehung, die
+      kein Vielfaches von 90 Grad ist, zählt als keine.
+      <function>form_turn</function> liefert die Gradzahl
+      (<xref linkend="ref-document-form-turn"/>).</para>
+    <para><indexterm><primary>angehängte Änderungen eines PDF</primary></indexterm>Manche Programme speichern eine Änderung, indem sie etwas an die
+      Datei anhängen: Ein Objekt wird an ihrem Ende noch einmal
+      geschrieben, unter derselben Nummer. Es zählt das letzte Objekt mit
+      einer Nummer; die Seite wird also so genommen, wie sie nach der
+      Änderung ist.</para>
+    <para>Das Paket liest PDF-Dateien nur so weit, wie es hierfür nötig ist,
+      und nicht jede Datei:</para>
+    <itemizedlist>
+      <listitem>
+        <para>Die Datei muss von der einfachen Art sein, bei der die Objekte
+          eines nach dem anderen in der Datei stehen. Eine Datei, deren
+          Objekte in Objektstreams gepackt sind, wie viele neuere Programme
+          sie schreiben, wird abgelehnt. Abgelehnt wird auch eine Datei,
+          deren erste Seite keine MediaBox mit einer Breite und einer Höhe
+          hat, ferner eine, in der ein gelesenes Dictionary – das des
+          Trailers, das der Seite, das eines Streams mit
+          Zeichenanweisungen – Arrays oder Dictionarys enthält, die
+          mehr als 256 Ebenen tief verschachtelt sind, und eine, deren
+          Ressourcen, ausgeschrieben, mehr als 32 Ebenen tief verschachtelt
+          oder mehr als 256-mal so lang wären wie die Datei. So etwas kommt
+          nur in einer Datei vor, die Schaden anrichten soll.</para>
+      </listitem>
+      <listitem>
+        <para><indexterm><primary>beschädigte Dateien</primary><secondary>PDF</secondary></indexterm>Die Datei muss so weit reichen, wie sie gelesen wird. Eine Datei,
+          die endet, bevor ihr Trailer die Wurzel des Dokuments genannt hat,
+          oder die im Dictionary der Seite oder in den Zeichenanweisungen
+          endet, wird abgelehnt und nie als leere Seite angenommen. Meist
+          steht der Trailer einer Datei an ihrem Ende; eine abgeschnittene
+          Datei wird deshalb in der Regel abgelehnt. Was hinter dem Trailer
+          steht – die Angabe, wo die Tabelle der Objekte steht, und die
+          Marke, die die Datei beendet –, wird nicht gelesen und darf
+          fehlen.</para>
+      </listitem>
+      <listitem>
+        <para><indexterm><primary>FlateDecode</primary></indexterm>Die Zeichenanweisungen der Seite müssen unkomprimiert oder auf die
+          übliche Weise komprimiert sein, mit dem Filter namens
+          FlateDecode, für sich allein oder als Liste mit diesem einen
+          Filter. Ein anderer Filter, mehrere Filter hintereinander und ein
+          für den Filter angegebener Prädiktor werden abgelehnt, ebenso
+          beschädigte komprimierte Daten.</para>
+      </listitem>
+      <listitem>
+        <para>Was die Seite außer ihren Anweisungen braucht – ihre
+          Ressourcen –, muss sich an Ort und Stelle ausschreiben lassen:
+          Grafikzustände, mit Namen angegebene Farbräume, eine Schrift, die
+          nur genannt wird. Eine Seite, die ein eigenes Bild oder eine in
+          ihrer Datei eingebettete Schrift braucht, wird abgelehnt, denn
+          diese sind Streams. Ein Objekt, das die Ressourcen nennen und das
+          die Datei nicht hat, gilt als leer und ist kein Grund, die
+          Seite abzulehnen. Angenommen wird also eine Zeichnung aus Linien,
+          Kurven und gefüllten Flächen; Text darin nur, wenn seine Schrift
+          eine ist, die ein Reader hat.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Von einer Datei mit mehreren Seiten wird die erste genommen; eine
+      andere lässt sich nicht verlangen.</para>
+  </section>
+
+  <section xml:id="ref-images-size">
+    <title>In welcher Größe ein Bild erscheint</title>
+    <para><indexterm significance="preferred"><primary>Größe eines Bildes</primary></indexterm>Ein Bild hat immer die Größe des Rechtecks, das an
+      <function>image</function> übergeben wird: Es wird waagerecht und
+      senkrecht gestreckt, bis es das Rechteck füllt. Das Seitenverhältnis
+      zu erhalten ist eine Rechenaufgabe für das Programm. Ist die Breite
+      gewählt, ist die Höhe gleich der Breite mal
+      <function>image_height</function> geteilt durch
+      <function>image_width</function>. Bei der Seite eines PDF, die um 90
+      oder 270 Grad gedreht gezeigt wird, ist es umgekehrt, denn diese
+      beiden Funktionen berücksichtigen die Drehung nicht.</para>
+    <para><indexterm><primary>Auflösung eines Bildes</primary></indexterm>Die Größe, die eine Bilddatei für sich selbst angibt, ergibt sich aus
+      ihren Pixeln und ihrer Auflösung. <function>resolution</function>
+      liefert Tausendstel eines Pixels pro Zoll, und ein Zoll sind
+      72000 Tausendstel eines Punkts; mit den Pixeln, die
+      <function>probe</function> oder das angenommene Bild liefert, gilt
+      also:</para>
+    <itemizedlist>
+      <listitem>
+        <para>Die Breite in Tausendsteln eines Punkts ist die Anzahl der
+          Pixel in der Breite mal 72000, geteilt durch die Pixel pro Zoll
+          – das heißt durch ein Tausendstel dessen, was
+          <function>resolution</function> geliefert hat.</para>
+      </listitem>
+      <listitem>
+        <para>Ein Bild von 600 Pixeln bei 300 Pixeln pro Zoll ist 600 mal
+          72000 geteilt durch 300, also 144000 breit: zwei Zoll.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Bei einer Datei, die keine Auflösung angibt, gelten 72 Pixel pro
+      Zoll, ein Pixel pro Punkt. Für die Seite eines PDF liefern
+      <function>image_width</function> und
+      <function>image_height</function> unmittelbar die Größe ihrer Box in
+      Tausendsteln eines Punkts. <function>pdf_size</function> tut das ohne
+      ein Dokument und liefert die Größe der Seite, wie sie gezeigt wird:
+      Bei einer um 90 oder 270 Grad gedrehten Seite sind Breite und Höhe
+      vertauscht. Das Programm <literal>images-size</literal> aus
+      <xref linkend="images"/> führt all das vor.</para>
+  </section>
+
+  <section xml:id="ref-images-once">
+    <title>Ein Bild steht einmal in der Datei, und immer</title>
+    <para><indexterm><primary>Bilddateien</primary><secondary>eine mehrfach platzierte</secondary></indexterm>Ein angenommenes Bild steht einmal in der Datei – als ein Objekt, mit
+      einer weichen Maske als zwei –, gleichgültig, wie oft und auf wie
+      vielen Seiten es platziert wird: Ein Logo auf jeder Seite kostet
+      seine Bytes nur einmal. Die Kehrseite ist: Jedes angenommene Bild
+      wird geschrieben, ob eine Seite es platziert oder nicht. Ein
+      Programm, das ein Bild annehmen lässt, um seine Größe zu erfahren, und
+      es dann weglässt, hat es trotzdem in der Datei;
+      <function>probe</function> sieht nach, ohne das Bild
+      anzunehmen.</para>
+    <para><function>clear</function> vergisst die Bilder, und ihre Nummern
+      beginnen wieder bei 0: Ein Programm, das seine Seiten zweimal setzt,
+      übergibt seine Bilder in jedem Durchgang neu.</para>
+  </section>
+</chapter>

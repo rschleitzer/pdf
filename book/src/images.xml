@@ -111,7 +111,7 @@
       program shows the rectangle with its diagonals, 80 by 56
       points.</para>
     <screen>@@exp 06-images/images-size.pdf.facts@@</screen>
-    <para><indexterm><primary>image files</primary><secondary>refused</secondary></indexterm>The last lines show what is refused. An interlaced PNG is
+    <para><indexterm><primary>image files</primary><secondary>refused</secondary></indexterm>The last lines of the program show what is refused. An interlaced PNG is
       not taken; of PDF files those are taken whose page needs nothing
       but its own drawing instructions, and
       <filename>tests/data/stream-resource.pdf</filename>, whose page

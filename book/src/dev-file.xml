@@ -753,8 +753,8 @@
             page.</para>
         </listitem>
         <listitem>
-          <para>A call that names a font, an image or a page there is
-            not does nothing. <function>show_text</function> sets
+          <para>A call that names a font or an image there is not, or
+            that needs a page before there is one, does nothing. <function>show_text</function> sets
             nothing in a font below 0 or beyond the fonts given,
             <function>image</function> draws nothing for a number
             without a record, and a destination or a link before the
@@ -768,8 +768,8 @@
             <function>has_math</function>,
             <function>text_width</function>. A few answer what a
             caller can go on with: <function>descent</function> and
-            <function>line_height</function> a share of the size,
-            <function>units</function> 1000.</para>
+            <function>line_height</function> a value that goes by the
+            size alone, <function>units</function> 1000.</para>
         </listitem>
       </itemizedlist>
       <para>Everything is a record in a list here

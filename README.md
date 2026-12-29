@@ -181,7 +181,8 @@ by `tools/tinyfont.py`; their glyphs are rectangles.
 
 ## The books
 
-*The pdf Book* is three books in one DocBook set, `book/pdf-book.xml`:
+*The pdf Book* is three books in one DocBook set, `book/pdf-book.xml`, and
+the same three in German, `book/pdf-book.de.xml`:
 *Installation* (the package in a project, its versions, the tests),
 the *User's Guide* (a tour from a first page to fonts, images, links and an
 outline, then every type and procedure with what it takes and gives, and
@@ -196,6 +197,7 @@ and declaration they quote against the sources.
 ```sh
 book/tools/set.sh pdf  <out-dir>     # pdf-install.pdf, pdf-user.pdf, pdf-developer.pdf
 book/tools/set.sh html <out-dir>     # the pages of all three, with a search
+book/tools/set.sh pdf  <out-dir> de  # the German books, into <out-dir>/de
 ```
 
 They are set by [dazzle](https://github.com/rschleitzer/dazzle) (`DAZZLE`

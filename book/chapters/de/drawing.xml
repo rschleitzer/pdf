@@ -1,0 +1,263 @@
+<chapter xml:id="drawing">
+  <title>Linien, Formen und Pfade</title>
+  <para>Außer Text nimmt eine Seite gerade Linien, Rechtecke, Kreise und
+    Pfade jeder Form auf, und ein Programm kann das Gezeichnete an einem
+    Rechteck abschneiden oder es drehen. Dieses Kapitel zeichnet mit den
+    fertigen Formen ein kleines Diagramm und danach zwei eigene
+    Pfade.</para>
+
+  <section xml:id="drawing-chart">
+    <title>Ein Diagramm aus Linien, Rechtecken und Kreisen</title>
+    <programlisting language="scaly">package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+var doc PdfDocument()
+doc.begin_page(300000, 200000)
+let font PdfFont.select("Helvetica", false, false)
+
+; four bars, each a filled rectangle in a colour of its own
+let floor 160000
+var heights Array[int]()
+heights.add(40000)
+heights.add(90000)
+heights.add(65000)
+heights.add(110000)
+var i: size_t 0
+while i &lt; heights.get_length()
+{
+    let x 60000 + (i as int) * 50000
+    doc.fill_rectangle(x, floor - heights[i], 30000, heights[i], 70, 130, 180)
+    i := i + 1
+}
+
+; the axes in the current colour, a dark grey, one point thick
+doc.set_color(60, 60, 60)
+doc.line(50000, 40000, 50000, floor, 1000)
+doc.line(50000, floor, 260000, floor, 1000)
+
+; a dashed line across at the height of the second bar: three on, two off
+var dashes Array[int]()
+dashes.add(3000)
+dashes.add(2000)
+let second floor - 90000
+doc.dashed_line(50000, second, 260000, second, 500, dashes.as_slice(), 0)
+
+; a circle drawn around the top of the highest bar, and a filled dot in it
+doc.circle(225000, floor - 110000, 8000, 750)
+doc.fill_circle(225000, floor - 110000, 2500, 200, 0, 0)
+
+; the label of the upright axis, turned to read up the page
+doc.save()
+doc.turn(35000, 100000, 90, 1000, 1000)
+let unit "metres"
+let half doc.text_width(font, 9000, unit) / 2
+doc.text(font, 9000, 35000 - half, 100000, unit)
+doc.restore()
+
+doc.text(font, 9000, 50000, 180000, "the four tides of two days")
+doc.end_page()
+doc.write(String("drawing.pdf"))</programlisting>
+    <para>Die Seite zeigt vier verschieden hohe blaue Balken, die auf
+      einer waagerechten Achse stehen; links von den Balken eine
+      senkrechte Achse; eine waagerechte gestrichelte Linie in der Höhe
+      des zweiten Balkens; am oberen Ende des vierten einen kleinen Kreis
+      mit einem roten Punkt darin; neben der senkrechten Achse das von
+      unten nach oben laufende Wort <quote>metres</quote> (Meter); und unter dem
+      Diagramm eine Bildunterschrift.</para>
+    <variablelist>
+      <varlistentry>
+        <term><function>fill_rectangle</function></term>
+        <listitem>
+          <para><indexterm><primary><function>fill_rectangle</function></primary></indexterm>füllt ein Rechteck, das durch seine linke obere Ecke,
+            seine Breite und seine Höhe gegeben ist, mit einer eigenen
+            Farbe: Rot, Grün und Blau folgen als die letzten drei
+            Zahlen, jede von 0 bis 255; eine kleinere Zahl zählt als 0,
+            eine größere als 255. Die mit
+            <function>set_color</function> festgelegte Farbe bleibt
+            davon unberührt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>line</function></term>
+        <listitem>
+          <para><indexterm><primary><function>line</function></primary></indexterm>zeichnet eine Linie von einem Punkt zu einem anderen, in der aktuellen
+            Farbe – derjenigen, die <function>set_color</function> für
+            den folgenden Text und die folgenden Linien festgelegt
+            hat – und in der Stärke, die die letzte Zahl angibt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>dashed_line</function></term>
+        <listitem>
+          <para><indexterm><primary><function>dashed_line</function></primary></indexterm><indexterm><primary>Strichelung</primary></indexterm>zeichnet eine Linie mit einem Muster. Übergeben werden
+            abwechselnd die Längen der Striche und der Lücken, hier drei
+            Punkt gezeichnet und zwei ausgelassen, und dazu eine Phase,
+            die angibt, wie weit im Muster die Linie beginnt. Das Muster
+            ist ein Slice aus Zahlen; das Programm sammelt sie in einem
+            Array.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>circle</function> und <function>fill_circle</function></term>
+        <listitem>
+          <para><indexterm><primary><function>circle</function></primary></indexterm><indexterm><primary><function>fill_circle</function></primary></indexterm>erwarten einen Mittelpunkt und einen Radius. Die erste
+            Prozedur zeichnet die Kreislinie in der aktuellen Farbe und
+            einer angegebenen Stärke, die zweite füllt den Kreis mit
+            einer eigenen Farbe.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary>Reihenfolge der Seitenelemente</primary></indexterm>Die Reihenfolge der Aufrufe ist die Reihenfolge auf der Seite.
+      Zuerst werden die Balken platziert und danach die Achsen; deshalb
+      liegt die Achse über den Füßen der Balken und der rote Punkt über
+      dem Balken, den er markiert. Weitere Schichten hat eine Seite
+      nicht.</para>
+  </section>
+
+  <section xml:id="drawing-turned">
+    <title>Text, der von unten nach oben läuft</title>
+    <para><indexterm><primary><function>turn</function></primary></indexterm><indexterm><primary><function>save</function></primary></indexterm><indexterm><primary><function>restore</function></primary></indexterm><indexterm><primary>Grafikzustand</primary></indexterm>Die Beschriftung der senkrechten Achse ist gewöhnlicher Text,
+      der gesetzt wird, während die Seite gedreht ist.
+      <function>turn</function> erwartet einen Punkt, einen Winkel und
+      zwei Maßstäbe: Alles, was danach gezeichnet wird, wird von diesem
+      Punkt aus waagerecht und senkrecht skaliert, in Tausendsteln – 1000
+      lässt die Größe unverändert –, und dann gegen den Uhrzeigersinn um
+      den Punkt gedreht. Der Winkel ist eine Vierteldrehung oder ein
+      Mehrfaches davon: 90, 180 oder 270 Grad. Bei 90 läuft ein Text, der
+      sonst nach rechts liefe, auf der Seite nach oben.</para>
+    <para>Die Drehung gilt für alles, was folgt. Deshalb klammert das
+      Programm sie ein: <function>save</function> sichert den Zustand, in
+      dem auf der Seite gezeichnet wird, und
+      <function>restore</function> stellt ihn so wieder her, wie er beim
+      vorangegangenen <function>save</function> war. Zwischen beiden wird
+      die Beschriftung gesetzt, als wäre die Seite nicht gedreht: mit
+      der Grundlinie durch den Punkt und mit der Hälfte ihrer Breite
+      links davon, sodass das gedrehte Wort auf den Punkt zentriert
+      ist.</para>
+  </section>
+
+  <section xml:id="drawing-paths">
+    <title>Ein eigener Pfad</title>
+    <para><indexterm><primary>Pfad</primary></indexterm><indexterm><primary><function>begin_path</function></primary></indexterm><indexterm><primary><function>end_path</function></primary></indexterm>Jede andere Form ist ein Pfad: eine Folge von Punkten, die
+      durch Geraden und Kurven verbunden sind. Der Pfad wird danach
+      gefüllt, als Linie gezeichnet oder beides.</para>
+    <programlisting language="scaly">package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+var doc PdfDocument()
+doc.begin_page(300000, 150000)
+
+; a triangle with a triangular hole: filled by the even-odd rule, its line
+; two points thick with round corners
+doc.begin_path(0xEFC3A3, 0x2A5DB0, 2000, 0, 1)
+doc.move_to(20000, 120000)
+doc.line_to(120000, 120000)
+doc.line_to(70000, 30000)
+doc.close_path()
+doc.move_to(55000, 105000)
+doc.line_to(85000, 105000)
+doc.line_to(70000, 75000)
+doc.close_path()
+doc.end_path(true, true, true)
+
+; a wave: one cubic curve, drawn only, its ends round
+doc.begin_path(0 - 1, 0x1D1D1F, 1500, 1, 0)
+doc.move_to(150000, 75000)
+doc.curve_to(180000, 20000, 220000, 130000, 270000, 75000)
+doc.end_path(false, true, false)
+
+; text cut off at the right edge of a rectangle
+let font PdfFont.select("Helvetica", true, false)
+doc.save()
+doc.clip(150000, 100000, 72000, 30000)
+doc.text(font, 14000, 150000, 120000, "cut off at the edge")
+doc.restore()
+doc.end_page()
+doc.write(String("drawing-paths.pdf"))</programlisting>
+    <para>Die Seite zeigt ein hellorange gefülltes Dreieck mit einer
+      blauen Linie darum und einem kleineren dreieckigen Loch in der
+      Mitte, in dem das Weiß der Seite durchscheint und das eine eigene
+      blaue Linie hat; rechts davon eine schwarze Linie, die wie eine
+      Welle einmal nach oben und nach unten schwingt; und unter der Welle
+      den Anfang einer Textzeile, die mitten in einem Buchstaben abrupt
+      endet.</para>
+    <variablelist>
+      <varlistentry>
+        <term><function>begin_path</function></term>
+        <listitem>
+          <para>beginnt einen Pfad und legt fest, wie er ausgemalt wird:
+            die Farbe, mit der er gefüllt wird, und die Farbe seiner
+            Linie, jede als eine Zahl, 0xRRGGBB, oder -1 für keine; die
+            Stärke der Linie; die Gestalt ihrer Enden (0 gerade
+            abgeschnitten, 1 rund, 2 eckig und um die halbe Stärke
+            verlängert); und die Gestalt ihrer Ecken (0 spitz, 1 rund,
+            2 abgeschnitten).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>move_to</function>, <function>line_to</function>, <function>curve_to</function>, <function>close_path</function></term>
+        <listitem>
+          <para><indexterm><primary><function>move_to</function></primary></indexterm><indexterm><primary><function>line_to</function></primary></indexterm><indexterm><primary><function>curve_to</function></primary></indexterm><indexterm><primary><function>close_path</function></primary></indexterm>geben seine Punkte an. <function>move_to</function> geht
+            ohne Linie zu einem Punkt und beginnt damit ein Teilstück
+            des Pfads; <function>line_to</function> zeichnet eine Gerade
+            zu einem Punkt; <function>curve_to</function> zeichnet zum
+            letzten der übergebenen Punkte eine Kurve, die sich zu den
+            beiden davor genannten hin biegt;
+            <function>close_path</function> zeichnet eine Gerade zurück
+            zum Anfang des Teilstücks.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>end_path</function></term>
+        <listitem>
+          <para>malt ihn aus. Die Argumente bestimmen, ob er gefüllt
+            wird, ob seine Linie gezeichnet wird und nach welcher Regel
+            innen und außen unterschieden werden. Ist das letzte
+            Argument wahr, gilt die Gerade-ungerade-Regel: Ein Teilstück
+            innerhalb eines anderen ist dann ein Loch, gleichgültig, in
+            welcher Richtung es gezeichnet wurde.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Ein Pfad wird in eigenen Farben ausgemalt und lässt die
+      aktuelle Farbe, wie sie war; so halten es auch die gefüllten
+      Formen. Eine Farbe, die zwischen
+      <function>begin_path</function> und dem ersten Punkt mit
+      <function>set_color</function> festgelegt wird, tritt an die Stelle
+      beider Farben des Pfads und gilt auch nur bis zu seinem Ende: Für
+      alles Weitere legt das Programm sie noch einmal fest. Die Punkte und
+      <function>end_path</function> gehören zu einem begonnenen Pfad;
+      ohne ihn tun sie nichts.</para>
+  </section>
+
+  <section xml:id="drawing-clip">
+    <title>Nur innerhalb eines Rechtecks zeichnen</title>
+    <para><indexterm><primary><function>clip</function></primary></indexterm><indexterm><primary>Beschneidung</primary></indexterm>Die letzten Zeilen des Programms schneiden Text ab.
+      <function>clip</function> gibt ein Rechteck durch seine linke
+      obere Ecke, seine Breite und seine Höhe an; von da an wird
+      außerhalb davon nichts mehr gezeichnet. Wie die Drehung gilt die
+      Beschneidung bis zu dem <function>restore</function>, das zu dem
+      vorangegangenen <function>save</function> gehört. Anders lässt sie
+      sich nicht beenden; ein <function>clip</function> ohne vorheriges
+      <function>save</function> gilt also bis zum Ende der Seite.</para>
+    <para>Ein <function>restore</function> stellt auch die Farbe wieder
+      her: Eine Farbe, die zwischen <function>save</function> und
+      <function>restore</function> festgelegt wurde, gilt danach nicht
+      mehr. Das Paket weiß das und schreibt die nächste Farbe, die ein
+      Programm festlegt, auf jeden Fall.</para>
+    <screen>version 1.4
+bytes 972 sum 63628
+pages 1
+page 1: 300 x 150 points, 267 bytes of content, 0 links
+font Helvetica-Bold (standard)</screen>
+    <para>Formen kosten wenig: Die ganze Seite besteht aus einigen
+      hundert Bytes Inhalt, der nicht komprimiert ist und in der Datei
+      als Text gelesen werden kann.</para>
+  </section>
+</chapter>

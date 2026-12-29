@@ -1,0 +1,274 @@
+<chapter xml:id="fonts">
+  <title>Eigene Schriften</title>
+  <para>Einem Dokument kann eine Schriftdatei übergeben werden, TrueType
+    oder OpenType. Eine solche Schrift kommt mit in das PDF. Die Seite
+    sieht deshalb überall gleich aus, wo sie gelesen wird, und der Text
+    darf jedes Unicode-Zeichen enthalten, das die Schrift hat. Dieses
+    Kapitel findet eine Schriftdatei über den Namen ihrer Familie,
+    übergibt sie einem Dokument, setzt und misst Text in ihr und
+    betrachtet, was ihre Unterschneidung und ihre Zeilenmaße
+    bewirken.</para>
+  <para><indexterm><primary>Schriften der Tests</primary></indexterm><indexterm><primary>Tiny (die Schriften der Tests)</primary></indexterm>Die Programme hier verwenden die Schriften, mit denen die
+    Tests des Pakets laufen. Sie liegen in
+    <filename>tests/data/</filename> und werden als
+    <filename role="made">data/</filename> neben die Programme gelegt.
+    Schriften sind sie nur der Form nach: Jedes ihrer Zeichen ist ein
+    Rechteck, dessen Breite und Höhe sich aus seinem Code ergeben. Sie
+    enthalten die lateinischen Buchstaben, die Ziffern, einige
+    Sonderzeichen und je ein Zeichen aus mehreren anderen
+    Schriftsystemen. Nehmen Sie für Ihre Seiten eine Schrift Ihres
+    Systems; alles funktioniert genauso und sieht besser aus.</para>
+
+  <section xml:id="fonts-files">
+    <title>Die Datei einer Familie finden</title>
+    <para><indexterm><primary><classname>PdfFontFiles</classname></primary></indexterm><indexterm><primary>Schriftdateien</primary></indexterm>Ein Text verlangt eine Schrift beim Namen:
+      <quote>Tiny, fett</quote>. Die Namen von Schriftdateien folgen
+      keiner Regel, also werden die Dateien selbst befragt: Ein
+      <classname>PdfFontFiles</classname> liest aus jeder Schriftdatei
+      eines Verzeichnisses den Familiennamen und den Schnitt, die die
+      Datei für sich angibt. <function>scan</function> erwartet das
+      Verzeichnis und die Zahl der Ebenen darunter, die ebenfalls
+      durchsucht werden; 0 steht für das Verzeichnis allein. Auf einem
+      wirklichen System ist es das Verzeichnis, in dem die Schriften
+      liegen – <filename role="made">/usr/share/fonts</filename>,
+      <filename role="made">/Library/Fonts</filename>,
+      <filename role="made">C:\Windows\Fonts</filename> –, mit einer
+      Tiefe von zwei oder drei. <function>find</function> liefert dann
+      den Pfad der Datei, die eine Familie in einem bestimmten Schnitt
+      enthält, oder einen leeren Pfad:</para>
+    <programlisting language="scaly">package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.FontFiles.PdfFontFiles
+use pdf.Document.PdfDocument
+
+; the font files of a directory, and the file of a family in a style
+var files PdfFontFiles()
+files.scan(String("data"), 0)
+let regular_path files.find("Tiny", false, false)
+let bold_path files.find("Tiny", true, false)
+let italic_path files.find("Tiny", false, true)
+print "`files.count()` font files; regular: `regular_path`, bold: `bold_path`"
+if italic_path.get_length() = 0
+    print "the family has no italic"</programlisting>
+    <para>Der Name der Familie muss der vollständige Name sein, den die
+      Schrift sich selbst gibt; bei den Buchstaben A bis Z spielt die
+      Groß- und Kleinschreibung keine Rolle. Der Schnitt ist fett oder
+      nicht, kursiv oder nicht, und er muss genau stimmen. Die Familie
+      Tiny hat eine normale und eine fette Schrift, aber keine kursive;
+      auf die dritte Frage kommt deshalb ein leerer Pfad zurück. Ein
+      Programm prüft das, bevor es die Datei liest.</para>
+  </section>
+
+  <section xml:id="fonts-giving">
+    <title>Dem Dokument eine Schrift übergeben</title>
+    <para><indexterm><primary><function>add_font</function></primary><secondary>eine Schriftdatei übergeben</secondary></indexterm><function>add_font</function> erwartet die Bytes einer
+      Schriftdatei und liefert die Nummer der Schrift. Diese Nummer wird
+      überall dort verwendet, wo sonst die Nummer einer Standardschrift
+      steht. Die erste übergebene Schrift hat die Nummer 12, die nächste
+      13. Für alles, was keine für das Paket brauchbare Schrift ist,
+      liefert die Funktion -1, ebenso für eine Datei, die innerhalb der
+      benötigten Tabellen abgeschnitten ist. Zu dieser Nummer gibt es
+      keine Schrift, und ein Text, der mit ihr gesetzt werden soll,
+      erscheint nicht: Ein Programm prüft die Antwort, bevor es
+      weitermacht. Der Rest des Programms:</para>
+    <programlisting language="scaly">; a font is given as the bytes of its file and answers its number
+var doc PdfDocument()
+let regular doc.add_font(File.read_to_string(regular_path).as_slice())
+let bold doc.add_font(File.read_to_string(bold_path).as_slice())
+let none doc.add_font("a text is no font file, however long it may be")
+print "the fonts are `regular` and `bold`; what is no font answers `none`"
+
+doc.begin_page(300000, 120000)
+doc.text(bold, 16000, 20000, 35000, "Tiny Bold")
+let step doc.line_height(regular, 12000)
+doc.text(regular, 12000, 20000, 35000 + step, "Abc é Ω Ж € 中 😀")
+if doc.has_character(regular, 0x3B1) = false
+    print "the font has no alpha"
+doc.text(regular, 12000, 20000, 35000 + 2 * step, "alpha: α")
+doc.end_page()
+doc.write(String("fonts.pdf"))</programlisting>
+    <screen>8 font files; regular: data/tiny.ttf, bold: data/tiny-bold.ttf
+the family has no italic
+the fonts are 12 and 13; what is no font answers -1
+the font has no alpha</screen>
+    <para>Die Seite zeigt eine Zeile in der fetten Schrift und darunter
+      eine Zeile aus Rechtecken vieler Breiten und Höhen: lateinische
+      Buchstaben, ein e mit Akut, ein griechisches, ein kyrillisches und
+      ein chinesisches Zeichen, das Eurozeichen und, von jenseits der
+      sechzehn Bit der Basisebene, das Emoji U+1F600. Jedes davon ist
+      ein Zeichen des Textes und eine Glyphe der Schrift. (Das Emoji ist
+      im Programm das letzte Zeichen des Textlaufs. Im Listing oben
+      steht an seiner Stelle vielleicht ein Ersatzzeichen; die Datei des
+      Beispiels, <filename>book/examples/04-fonts/fonts.scaly</filename>,
+      enthält das Zeichen selbst.)</para>
+    <para><indexterm><primary><function>has_character</function></primary></indexterm><indexterm><primary>Zeichen</primary><secondary>die einer Schrift fehlen</secondary></indexterm>Die dritte Zeile zeigt, was mit einem Zeichen geschieht, das
+      der Schrift fehlt. Anders als bei einer Standardschrift wird kein
+      Fragezeichen gesetzt, sondern die Glyphe, die jede Schrift für
+      <quote>nicht vorhanden</quote> hat, meist ein leeres Kästchen.
+      <function>has_character</function> gibt darüber vorher Auskunft,
+      sodass ein Programm für ein solches Zeichen eine andere Schrift
+      nehmen kann.</para>
+    <para>Was die Datei enthält:</para>
+    <screen>version 1.4
+bytes 6202 sum 7929
+pages 1
+page 1: 300 x 120 points, 224 bytes of content, 0 links
+font AAAAAA+Tiny-Regular (embedded)
+font file: TrueType, 1448 bytes
+font BAAAAA+Tiny-Bold (embedded)
+font file: TrueType, 1160 bytes</screen>
+    <para><indexterm><primary>Teilschrift</primary></indexterm>Zwei Schriften sind eingebettet, und jede Schriftdatei im PDF
+      ist ein gutes Stück kleiner als die Datei, aus der sie gelesen
+      wurde: Sie enthält nur die Umrisse der Glyphen, die auf den Seiten
+      vorkommen. Die sechs Buchstaben vor dem Namen einer Schrift
+      kennzeichnen sie als eine solche Teilschrift. Zu jeder Schrift
+      enthält die Datei außerdem eine Tabelle, die von den Glyphen
+      zurück zu den Zeichen führt. Ein PDF-Reader kann den Text deshalb
+      durchsuchen und kopieren, obwohl auf der Seite selbst nur Nummern
+      von Glyphen stehen. Was genau von einer Schrift in die Datei
+      gelangt, steht in <xref linkend="ref-fonts"/>.</para>
+  </section>
+
+  <section xml:id="fonts-kerning">
+    <title>Unterschneidung, und wie mit ihr gemessen wird</title>
+    <para><indexterm><primary>Unterschneidung</primary></indexterm>Viele Schriften legen fest, dass bestimmte Buchstabenpaare
+      enger stehen, als ihre Breiten es ergeben: Ein A und ein V rücken
+      ineinander. Das Paket folgt der Schrift beim Setzen ebenso wie
+      beim Messen; die gemessene Breite ist also auch die gesetzte. Ein
+      Programm, das Text Zeichen für Zeichen setzt oder keine
+      Unterschneidung will, fragt nach den reinen Breiten:</para>
+    <programlisting language="scaly">package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.FontFiles.PdfFontFiles
+use pdf.Document.PdfDocument
+
+var files PdfFontFiles()
+files.scan(String("data"), 0)
+var doc PdfDocument()
+let path files.find("Tiny Kern", false, false)
+let font doc.add_font(File.read_to_string(path).as_slice())
+
+; a pair that kerns, in the font's own units, and what it does to a width
+let pair doc.kern(font, 0x41, 0x56)
+let kerned doc.text_width(font, 12000, "AVA")
+let plain doc.unkerned_width(font, 12000, "AVA")
+print "A V kerns by `pair` of `doc.units(font)` units"
+print "AVA at 12 points: `kerned` kerned, `plain` without"
+
+doc.begin_page(300000, 120000)
+doc.text(font, 12000, 20000, 40000, "AVA")
+doc.unkerned_text(font, 12000, 20000 + kerned + 12000, 40000, "AVA", 0)
+
+; a word underlined: the font says where the line goes and how thick it is
+let word "To"
+let below doc.underline(font, 12000)
+let thick doc.score_thickness(font, 12000)
+doc.text(font, 12000, 20000, 80000, word)
+let end 20000 + doc.text_width(font, 12000, word)
+doc.line(20000, 80000 + below, end, 80000 + below, thick)
+doc.end_page()
+doc.write(String("fonts-measure.pdf"))
+print "the underline lies `below` below the baseline and is `thick` thick"</programlisting>
+    <screen>A V kerns by -80 of 1000 units
+AVA at 12 points: 13704 kerned, 15504 without
+the underline lies 1200 below the baseline and is 600 thick</screen>
+    <variablelist>
+      <varlistentry>
+        <term><function>kern</function></term>
+        <listitem>
+          <para><indexterm><primary><function>kern</function></primary></indexterm>liefert, was eine Schrift für zwei aufeinanderfolgende
+            Zeichen festlegt, und zwar in den eigenen Einheiten der
+            Schrift; <function>units</function> liefert, wie viele davon
+            die Schriftgröße ausmachen. Ein negativer Wert bedeutet
+            enger.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>text_width</function> und <function>text</function></term>
+        <listitem>
+          <para>messen und setzen mit Unterschneidung.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>unkerned_width</function> und <function>unkerned_text</function></term>
+        <listitem>
+          <para><indexterm><primary><function>unkerned_text</function></primary></indexterm><indexterm><primary><function>unkerned_width</function></primary></indexterm>messen und setzen jedes Zeichen mit seiner eigenen
+            Breite. <function>unkerned_text</function> erwartet als
+            letztes Argument einen Zeichenabstand, wie
+            <function>spaced_text</function>; 0 bedeutet keinen.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Die Seite zeigt <quote>AVA</quote> zweimal in einer Zeile, das
+      erste schmaler als das zweite. In einer Standardschrift wird nichts
+      unterschnitten: <function>kern</function> liefert für sie 0.</para>
+    <para><indexterm><primary>Unterstreichen</primary></indexterm><indexterm><primary><function>underline</function></primary></indexterm><indexterm><primary><function>score_thickness</function></primary></indexterm>Die zweite Hälfte des Programms unterstreicht ein Wort. Eine
+      Prozedur dafür hat das Paket nicht; es gibt an, wo die Schrift die
+      Linie haben will – <function>underline</function>: wie weit unter
+      der Grundlinie, <function>score_thickness</function>: wie stark –,
+      und das Programm zeichnet sie, hier mit
+      <function>line</function>, so lang, wie das Wort breit ist.
+      <function>strike</function> liefert dasselbe für eine Linie durch
+      die Buchstaben, von der Grundlinie nach oben gemessen.</para>
+  </section>
+
+  <section xml:id="fonts-line">
+    <title>Die Zeilenmaße einer Schrift</title>
+    <para><indexterm><primary>Zeilenmaße einer Schrift</primary></indexterm><indexterm><primary><function>line_height</function></primary><secondary>einer übergebenen Schrift</secondary></indexterm><indexterm><primary><function>descent</function></primary></indexterm>Das erste Programm ist mit
+      <function>line_height</function> von einer Zeile zur nächsten
+      gegangen. Bei einer übergebenen Schrift ergibt sich dieser Wert
+      aus der Schriftdatei: wie weit ihre Buchstaben über die Grundlinie
+      hinausragen, wie weit sie darunter reichen und welchen
+      Zwischenraum die Schrift zwischen zwei Zeilen haben will.
+      <function>descent</function> liefert nur den Teil unter der
+      Grundlinie. Ein Programm braucht ihn, um einen Kasten um eine Zeile
+      zu ziehen oder die letzte Zeile einer Seite von deren Kante
+      fernzuhalten. Beide erwarten die Schriftgröße und liefern ihren
+      Wert in deren Einheit.</para>
+    <para>Schriftdateien nennen diese Maße an mehr als einer Stelle, und
+      die Programme sind sich nicht einig, welcher zu glauben ist. Das
+      Paket liest eine Schrift so, wie Anwendungen unter Windows sie
+      lesen; eine Zeile ist hier also so hoch, wie eine Textverarbeitung
+      sie dort macht. Die Regel steht in
+      <xref linkend="ref-fonts"/>.</para>
+  </section>
+
+  <section xml:id="fonts-opentype">
+    <title>OpenType-Schriften mit PostScript-Umrissen</title>
+    <para><indexterm><primary>OpenType-Schriften</primary></indexterm>In Schriftdateien gibt es zwei Arten von Umrissen. Die
+      bisherigen Schriften hatten TrueType-Umrisse. Eine
+      OpenType-Schrift kann stattdessen Umrisse der Art enthalten, die
+      PostScript verwendet; solche Dateien enden meist auf
+      <filename role="made">.otf</filename>. Ein Programm behandelt sie
+      nicht anders:</para>
+    <programlisting language="scaly">package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.FontFiles.PdfFontFiles
+use pdf.Document.PdfDocument
+
+var files PdfFontFiles()
+files.scan(String("data"), 0)
+var doc PdfDocument()
+let path files.find("Tiny PS", false, false)
+let font doc.add_font(File.read_to_string(path).as_slice())
+doc.begin_page(300000, 80000)
+doc.text(font, 12000, 20000, 40000, "a + b = c")
+doc.end_page()
+doc.write(String("fonts-opentype.pdf"))
+print "the font is `font`"</programlisting>
+    <screen>version 1.6
+bytes 5372 sum 29152
+pages 1
+page 1: 300 x 80 points, 68 bytes of content, 0 links
+font TinyPS-Regular (embedded)
+font file: OpenType, 3516 bytes</screen>
+    <para>In der Datei ist zweierlei anders. Die Schrift ist vollständig
+      eingebettet, mit allen ihren Glyphen, und nicht als Teilschrift:
+      Vor ihrem Namen stehen keine sechs Buchstaben. Und die Datei nennt
+      als ihre PDF-Version 1.6; das ist die erste Version, in der ein
+      Reader eine Schriftdatei dieser Art annehmen muss.</para>
+  </section>
+</chapter>

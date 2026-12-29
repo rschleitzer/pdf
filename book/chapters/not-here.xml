@@ -123,7 +123,7 @@
         <para><indexterm><primary>compression</primary></indexterm>No compression: the pages and the fonts are in the file as
           they are, the page of a PDF taken as an image is decoded, and
           any other image is as its own file compressed it; only
-          the two images made of a PNG with an alpha channel are
+          what is made of a PNG with an alpha channel is
           packed by the package, by run lengths. A file
           with much text is several times larger than a program that
           compresses would write it; a tool that rewrites PDF files
@@ -168,7 +168,7 @@
       <listitem>
         <para><indexterm><primary>errors</primary></indexterm>No error reports. A procedure that takes a file answers -1
           for one it cannot use, and does not say why. A call that
-          names a font, an image or a page there is not does nothing,
+          names a font or an image there is not does nothing,
           and a question about one answers 0, false or nothing; so does
           a destination or a link before the first page, or a step of a
           path that was not begun. None of it stops the program, and

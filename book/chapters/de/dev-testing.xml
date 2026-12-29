@@ -1,0 +1,497 @@
+<chapter xml:id="dev-testing">
+  <title>Tests und Werkzeuge</title>
+  <para>Ein einziges Skript, das wenige Sekunden braucht, sichert das
+    Paket: zwanzig Programme, von denen jedes etwas erzeugt und eine Zeile
+    ausgibt, zwei Prüfungen, ob Dateien des Repositorys das sind, was sie
+    sein sollen, und ein Test der zweiten dieser Prüfungen. Zwei Werkzeuge
+    generieren, was niemand von Hand schreiben sollte. Und die Programme
+    dieser Bücher sind eine zweite Suite neben der ersten. Dieses Kapitel
+    sagt, wie jeder dieser Teile arbeitet und was davon nach einer
+    Änderung fällig ist.</para>
+
+  <section xml:id="dev-testing-run">
+    <title>Ein einziges Skript</title>
+    <para><indexterm significance="preferred"><primary><filename>tests/run.sh</filename></primary></indexterm><indexterm><primary>Tests</primary><secondary>ausführen</secondary></indexterm>Die Tests lassen sich aus jedem Verzeichnis starten; das
+      Skript wechselt selbst in die Wurzel des Repositorys:</para>
+    <programlisting language="sh">tests/run.sh
+tests/run.sh <replaceable>path-to-scaly</replaceable>
+SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
+    <para><indexterm><primary><envar>SCALY</envar></primary></indexterm>Welches Scaly-Werkzeug es verwendet, sagt ihm sein Argument,
+      sonst die Variable <envar>SCALY</envar>; fehlt beides, nimmt es das
+      <command>scaly</command> aus dem <envar role="system">PATH</envar>.
+      Gibt es keines, meldet es das und endet mit Status 2. Danach tut es
+      viererlei:</para>
+    <orderedlist>
+      <listitem>
+        <para>Jede Datei <filename>tests/*.scaly</filename> wird mit
+          <command>scaly build</command> in ein temporäres Verzeichnis
+          gebaut und ausgeführt. Ein Test ist bestanden, wenn er mit
+          Status 0 endet und die Zeile, die er ausgegeben hat, Zeichen für
+          Zeichen die Zeile ist, die in seinem Quelltext hinter
+          <literal>; Expected:</literal> (erwartet) steht.</para>
+      </listitem>
+      <listitem>
+        <para><command>python3 tools/metrics.py --check</command>: Die
+          Breitentabelle im Quellbaum ist das, was ihr Generator
+          schreibt.</para>
+      </listitem>
+      <listitem>
+        <para><indexterm significance="preferred"><primary><filename>tests/published.sh</filename></primary></indexterm><filename>tests/published.sh</filename> ruft
+          <command>scaly publish --check</command> auf und sagt, was die
+          Antwort bedeutet: Keine veröffentlichte Version des Pakets wurde
+          geändert, und die Nummer der Version, an der gearbeitet wird,
+          gibt deren Änderungen nicht zu gering an
+          (<xref linkend="dev-change"/>). Das Skript gibt eine Zeile aus
+          und endet mit einem Status: <literal>PASS</literal> (bestanden)
+          und 0; <literal>FAIL</literal> (fehlgeschlagen) und 1 für jeden
+          der beiden Befunde des Befehls, in dessen eigenen Worten;
+          <literal>SKIP</literal> (übersprungen) und 3, wenn der Befehl
+          nicht fragen konnte
+          (<xref linkend="dev-testing-skip"/>).</para>
+      </listitem>
+      <listitem>
+        <para><indexterm significance="preferred"><primary><filename>tests/published-test.sh</filename></primary></indexterm><filename>tests/published-test.sh</filename> prüft dieses
+          Skript in eigenen temporären Repositorys: einer Kopie des
+          Quellbaums, in der die Version, an der gearbeitet wird,
+          veröffentlicht ist, und einem Klon dieser Kopie, für den sie das
+          Remote-Repository ist. Es betrachtet fünf Antworten, die
+          ersten vier im Klon: Nichts ist geändert; in der
+          veröffentlichten Version ist ein Rumpf geändert; eine nächste
+          Version, mit <command>scaly next</command> angelegt, enthält
+          eine anders lautende Deklaration, und ihre Nummer gibt diese
+          Änderung zu gering an; in einer nächsten Version ist nur ein Rumpf
+          geändert; und der Quellbaum ist eine Kopie, die kein Repository
+          ist. Geprüft werden
+          jeweils das erste Wort der Zeile und der Status. Außerhalb
+          seines temporären Verzeichnisses fragt das Skript nichts ab und
+          schreibt nichts.</para>
+      </listitem>
+    </orderedlist>
+    <para>Die Zeile <literal>pdf:</literal> mit den beiden Zahlen zählt,
+      was bestanden hat und was fehlgeschlagen ist. Jeder Fehlschlag hat
+      darunter eine eigene Zeile: der Test, wie er endete und was er
+      anstelle des Erwarteten ausgab. Der Status ist 0, wenn nichts
+      fehlgeschlagen ist. In einer Kopie des Quellbaums, die kein
+      Git-Repository ist, lautet die Zahl 22: die zwanzig Programme, die
+      Breitentabelle und der Test der Prüfung. Die Prüfung selbst wird
+      dort namentlich übersprungen; kann sie fragen, ist sie die
+      dreiundzwanzigste.</para>
+    <para><indexterm><primary>Arbeitsverzeichnis eines Builds</primary></indexterm>Beim Bauen muss die Wurzel des Repositorys das
+      Arbeitsverzeichnis sein, und dafür sorgt das Skript: Deklariert ein
+      Programm ein Paket ohne Adresse, findet das Scaly-Werkzeug es im
+      Verzeichnis <filename>packages/</filename> des Verzeichnisses, in
+      dem es gestartet wird, und die Tests deklarieren
+      <literal>package pdf 0.2.0</literal> auf diese Weise. Auch ihre
+      Daten nennen sie von dort aus, als
+      <filename>tests/data/</filename>. Wer einen Test von Hand baut, tut
+      das ebenfalls in der Wurzel.</para>
+  </section>
+
+  <section xml:id="dev-testing-program">
+    <title>Ein Testprogramm</title>
+    <para><indexterm><primary>Tests</primary><secondary>Aufbau eines Tests</secondary></indexterm>Jeder Test ist ein vollständiges Programm mit einem
+      <literal>main</literal>. Sein Kopfkommentar sagt, worum es in dem
+      Test geht, und dann Wort für Wort, was jeder Teil der einen Zeile
+      bedeutet, die er ausgibt; die Zeile
+      <literal>; Expected:</literal> darunter ist die Ausgabe selbst. Das
+      Programm legt ein Dokument an, ruft auf, was es testet, lässt sich
+      mit <function>finish</function> die Bytes des Dokuments geben und
+      untersucht sie auf zweierlei Weise. Es zählt, wie oft ein
+      Textstück, das in der Datei stehen muss, darin vorkommt – der Inhalt
+      einer Seite ist nicht komprimiert, also lässt sich ein Operator oder
+      ein Objekt als Text suchen –, und es gibt die Länge der Datei und
+      die Summe ihrer Bytes aus.</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Test</entry>
+            <entry>was er prüft</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><filename>tests/hello.scaly</filename></entry>
+            <entry>das kleinste Dokument: die drei Familien, eine Farbe,
+              eine Linie, ein gefülltes Rechteck, ein Sprungziel, eine
+              Seitenbezeichnung; eine Breite aus den Metriken</entry>
+          </row>
+          <row>
+            <entry><filename>tests/circles.scaly</filename></entry>
+            <entry>gezeichnete und gefüllte Kreise</entry>
+          </row>
+          <row>
+            <entry><filename>tests/paths.scaly</filename></entry>
+            <entry>Pfade: mit einem Loch gefüllt, gezeichnet, beides;
+              Enden und Ecken; die Farbe danach</entry>
+          </row>
+          <row>
+            <entry><filename>tests/states.scaly</filename></entry>
+            <entry>Sichern und Wiederherstellen, Beschneiden, Drehen und
+              Skalieren; die Farbe nach dem Wiederherstellen</entry>
+          </row>
+          <row>
+            <entry><filename>tests/fonts.scaly</filename></entry>
+            <entry>Schriften, nach Familie und Schnitt gefunden,
+              übergeben, gemessen und als Teilschriften eingebettet; ein
+              Zeichen jenseits der Basisebene, eine zusammengesetzte
+              Glyphe, eine abgelehnte Datei; Seiten, die gesetzt, geleert
+              und noch einmal gesetzt werden; ein Titel mit Zeichen
+              außerhalb von ASCII</entry>
+          </row>
+          <row>
+            <entry><filename>tests/opentype.scaly</filename></entry>
+            <entry>eine Schrift mit PostScript-Umrissen, vollständig
+              eingebettet; die Version der Datei; die
+              MATH-Konstanten</entry>
+          </row>
+          <row>
+            <entry><filename>tests/kerning.scaly</filename></entry>
+            <entry>Unterschneidung aus der GPOS-Tabelle nach Paaren und
+              nach Klassen, aus der alten Tabelle, und was nicht zählen
+              darf; Text, mit und ohne Unterschneidung gesetzt und
+              gemessen</entry>
+          </row>
+          <row>
+            <entry><filename>tests/lines.scaly</filename></entry>
+            <entry>die Zeilenhöhe und die Unterlänge für die vier Arten,
+              auf die eine Schrift sie angibt, und für eine
+              Standardschrift</entry>
+          </row>
+          <row>
+            <entry><filename>tests/images.scaly</filename></entry>
+            <entry>ein JPEG und vier Arten von PNG werden angenommen, eine
+              mit weicher Maske; ein PNG mit Interlacing und ein Text
+              werden abgelehnt; ein beschädigtes PNG wird so geschrieben,
+              dass es nichts zeigt</entry>
+          </row>
+          <row>
+            <entry><filename>tests/forms.scaly</filename></entry>
+            <entry>die erste Seite eines PDF als Form-Objekt mit seiner
+              Matrix; ein PDF mit einem Stream unter seinen Ressourcen
+              wird abgelehnt</entry>
+          </row>
+          <row>
+            <entry><filename>tests/links.scaly</filename></entry>
+            <entry>Links auf eine Adresse und auf ein Sprungziel, das erst
+              später angelegt wird; eine maskierte Adresse</entry>
+          </row>
+          <row>
+            <entry><filename>tests/outline.scaly</filename></entry>
+            <entry>die Gliederung: Ebenen, Zählwerte, ein Titel in
+              UTF-16</entry>
+          </row>
+          <row>
+            <entry><filename>tests/nothing.scaly</filename></entry>
+            <entry>Aufrufe, die ins Leere gehen: ein Sprungziel und
+              Links vor der ersten Seite, ein Dokument ohne Seite, Nummern,
+              zu denen es kein Bild und keine Schrift gibt</entry>
+          </row>
+          <row>
+            <entry><filename>tests/colours.scaly</filename></entry>
+            <entry>eine Farbe, die festgelegt wird, während ein Pfad offen
+              ist – eine andere und die von vor dem Pfad –, und dieselben
+              Farben danach; Farbanteile außerhalb von 0 bis 255; die
+              Punkte eines Pfads und sein Ende ohne Pfad; ein zweimal
+              begonnener Pfad</entry>
+          </row>
+          <row>
+            <entry><filename>tests/labels.scaly</filename></entry>
+            <entry>Seitenbezeichnungen, die außer der Reihe, zweimal für
+              eine Seite oder mit einer Zählart übergeben werden, die es
+              nicht gibt; die Bezeichnung der ersten Seite</entry>
+          </row>
+          <row>
+            <entry><filename>tests/twice.scaly</filename></entry>
+            <entry>Seiten mit einer Gliederung, gesetzt, geleert und noch
+              einmal gesetzt: was das Leeren vergisst und was es behält;
+              ein geleertes Dokument ohne Seiten</entry>
+          </row>
+          <row>
+            <entry><filename>tests/boxes.scaly</filename></entry>
+            <entry>die erste Seite eines PDF, wie ein Reader sie zeigt:
+              ein noch einmal angehängtes Objekt; eine MediaBox, deren
+              Ecken in der anderen Reihenfolge stehen oder von der eine
+              Zahl in einem Objekt steht, das es nicht gibt; ein Filter in
+              einem Array, ein Prädiktor, eine CropBox; eine gedrehte
+              Seite, einmal um ein Viertel, einmal um einen Winkel, der
+              keine Vierteldrehung ist;
+              jeder Anfang einer Datei, deren Trailer vorn steht; Arrays,
+              die 256-fach, 257-fach und eine Million Mal verschachtelt
+              sind; Ressourcen, die beim Kopieren anschwellen würden; ein
+              komprimierter Stream, der auf eine Stelle vor seinem eigenen
+              Anfang zurückgreift</entry>
+          </row>
+          <row>
+            <entry><filename>tests/damaged.scaly</filename></entry>
+            <entry>Schriften mit einer Tabelle, die nicht in der Datei
+              ist, ohne Glyphe, mit weniger Glyphen, als ihre
+              Zeichentabelle nennt; Sammlungen mit den beiden Arten von
+              Umrissen und eine, deren Tabellenverzeichnis abgeschnitten
+              ist, zu viele Tabellen zählt oder eine Tabelle viele Male
+              nennt; eine Schrift,
+              deren Glyphen sich ihre Umrisse teilen; PostScript-Umrisse
+              neben einer Tabelle namens <literal>glyf</literal>; eine
+              Schrift, die am Ende ihrer eigenen Datei gelesen wird,
+              während eine andere Schrift dahinter liegt</entry>
+          </row>
+          <row>
+            <entry><filename>tests/families.scaly</filename></entry>
+            <entry>eine Familie, deren Name Buchstaben jenseits von ASCII
+              hat, unter ihrem Namen gefunden</entry>
+          </row>
+          <row>
+            <entry><filename>tests/cut.scaly</filename></entry>
+            <entry>jeder Anfang eines JPEG, dreier PNGs, zweier Schriften
+              und eines PDF wird übergeben, und mit jedem, der angenommen
+              wird, wird ein Dokument geschrieben; ein PNG, dessen Kopf
+              mehr ankündigt, als es enthält; die Arten von Frames eines
+              JPEG und ein Frame ohne Scan; vier Komponenten mit und ohne
+              das Segment von Adobe</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary>Tests</primary><secondary>die geschriebene Datei ansehen</secondary></indexterm>Alle außer <filename>tests/lines.scaly</filename> und
+      <filename>tests/families.scaly</filename>, die keine Datei erzeugen,
+      schreiben ihre Datei, wenn ihnen ein Name übergeben wird; so
+      lässt sie sich in einem PDF-Reader ansehen:</para>
+    <programlisting language="sh">scaly build tests/paths.scaly -o <replaceable>scratch</replaceable>/paths
+<replaceable>scratch</replaceable>/paths <replaceable>scratch</replaceable>/paths.pdf</programlisting>
+    <para><indexterm><primary><envar>SCALY_POISON</envar></primary></indexterm>Das Skript führt jeden Test mit <envar>SCALY_POISON</envar>
+      gleich 1 aus. Das schaltet eine Betriebsart von Scalys
+      Speicherverwaltung ein, in der jedes Stück Speicher, das
+      zurückgegeben wird, zuerst überschrieben wird. Ein Programm, das
+      Speicher liest, der ihm nicht mehr gehört, schlägt dann genau an
+      dieser Stelle fehl, statt nur deshalb zu bestehen, weil die alten
+      Bytes zufällig noch da waren. Bei Slices von Puffern, die wachsen,
+      ist das der Fehler,
+      der in diesem Code am ehesten vorkäme.</para>
+  </section>
+
+  <section xml:id="dev-testing-tools">
+    <title>Die beiden Werkzeuge</title>
+    <variablelist>
+      <varlistentry>
+        <term><filename>tools/metrics.py</filename></term>
+        <listitem>
+          <para><indexterm significance="preferred"><primary><filename>tools/metrics.py</filename></primary></indexterm><indexterm><primary>Metrikdateien</primary></indexterm>schreibt
+            <filename>packages/pdf/0.2.0/pdf/Metrics.scaly</filename>, die
+            Breiten der acht proportionalen Standardschriften für die
+            Codes 32 bis 255 ihrer Kodierung, aus den Metrikdateien von
+            Adobe (Adobe Font Metrics) in
+            <filename>tools/afm/</filename>. Das Versionsverzeichnis
+            findet es selbst: das höchste, das der Quellbaum enthält. Mit
+            <option>--check</option> schreibt es nichts und meldet, ob die
+            Datei im Quellbaum das ist, was es schreiben würde. Die
+            Metrikdateien gehören Adobe und dürfen mit ihrem Vermerk,
+            <filename>tools/afm/MustRead.html</filename>, weitergegeben
+            werden. Im Verzeichnis liegen die Dateien von neun Schriften,
+            von denen das Skript acht liest: Jede Glyphe der Courier ist
+            600 breit, und das sagt der Code ohne Tabelle.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>tools/tinyfont.py</filename></term>
+        <listitem>
+          <para><indexterm significance="preferred"><primary><filename>tools/tinyfont.py</filename></primary></indexterm><indexterm significance="preferred"><primary>Schriften der Tests</primary></indexterm>schreibt die neun Schriften in
+            <filename>tests/data/</filename>. Schriften sind sie nur der
+            Form nach: Jede Glyphe ist ein Rechteck, dessen Breite und
+            Höhe sich aus ihrem Code ergeben, und eine Glyphe, das e mit
+            Akut, ist aus zwei anderen zusammengesetzt. Jede Schrift ist
+            auf das zugeschnitten, was ein Test verlangt: eine normale mit einem
+            Zeichen jenseits der Basisebene und deshalb mit beiden Arten
+            von Zeichentabellen; eine fette, die nur die Zeichentabelle
+            der Basisebene hat; eine mit PostScript-Umrissen und einer
+            MATH-Tabelle; eine mit Unterschneidung in der GPOS-Tabelle,
+            darunter Einträge, die nicht zählen dürfen; eine, die nur die
+            alte Unterschneidungstabelle hat; drei, deren OS/2-Tabelle die
+            Zeilenmaße auf die drei möglichen Arten angibt; und eine
+            fette, deren Familienname Buchstaben jenseits von ASCII und
+            ein Zeichen jenseits der Basisebene hat. Diese letzte liegt in
+            einem eigenen Verzeichnis,
+            <filename>tests/data/names/</filename>, damit die acht anderen
+            die Schriften bleiben, die ein Test in
+            <filename>tests/data/</filename> zählt. Das Skript erwartet
+            keine Argumente und schreibt die Dateien neu.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Beide brauchen python3 und außer dessen Standardbibliothek
+      nichts. Die Bilder und die beiden PDF-Dateien in
+      <filename>tests/data/</filename> werden als Dateien aufbewahrt; kein
+      Skript schreibt sie. Was ein Test darüber hinaus braucht, erzeugt er
+      selbst: <filename>tests/boxes.scaly</filename> schreibt seine PDFs
+      als Text, <filename>tests/cut.scaly</filename> die Segmente eines
+      JPEG mit vier Komponenten, und
+      <filename>tests/damaged.scaly</filename> ändert Bytes in zweien der
+      Schriften und verpackt sie als Sammlungen.</para>
+  </section>
+
+  <section xml:id="dev-testing-examples">
+    <title>Die Programme dieser Bücher</title>
+    <para><indexterm><primary><filename>book/examples/run.sh</filename></primary></indexterm><indexterm significance="preferred"><primary><filename>book/tools/pdfcheck.py</filename></primary></indexterm>Jedes Programm, das die drei Bücher zeigen, liegt unter
+      <filename>book/examples/</filename>, und
+      <filename>book/examples/run.sh</filename> baut sie alle und führt
+      sie aus, so wie ein Benutzer sie schreiben würde: mit der Adresse
+      des Pakets in ihrer Deklaration. Das Skript prüft die Ausgabe jedes
+      Programms an dem, was das Buch zeigt, und liest jedes geschriebene
+      PDF mit <filename>book/tools/pdfcheck.py</filename> wieder ein: ob
+      die Querverweistabelle der Datei zu jedem Objekt führt, ob jeder
+      Stream so lang ist, wie er angibt, ob die gezählten Seiten da sind.
+      Und was in der Datei steht – ihre Länge und die Summe ihrer Bytes,
+      ihre Seiten, Schriften, Bilder, Links, Sprungziele, ihre Gliederung
+      –, wird mit dem verglichen, was aufgezeichnet wurde. Ist
+      <command>pdfinfo</command> aus poppler auf dem Rechner vorhanden,
+      liest auch dieses Programm jede Datei. Die Einzelheiten stehen in
+      <xref linkend="dev-books"/>.</para>
+    <para>Die beiden Suiten überschneiden sich mit Absicht. Die Tests des
+      Pakets sichern einzelne Fähigkeiten und deren Grenzen; die Beispiele
+      sichern, dass das Paket Aufruf für Aufruf tut, was seine Bücher
+      einem Benutzer sagen. Ändern sich die Bytes einer Datei, schlagen
+      beide fehl.</para>
+  </section>
+
+  <section xml:id="dev-testing-must">
+    <title>Was gelten muss</title>
+
+    <section xml:id="dev-testing-bytes">
+      <title>Ein Test, der eine Datei erzeugt, gibt ihre Länge und die Summe ihrer Bytes aus</title>
+      <para><indexterm significance="preferred"><primary>Summe der Bytes einer Datei</primary></indexterm><indexterm><primary>dieselben Bytes</primary><secondary>wie die Tests sie sichern</secondary></indexterm>Auf die Bytes, die eine Datei bei bestimmten Aufrufen hat,
+        verlassen sich die Benutzer
+        (<xref linkend="dev-file-same-bytes"/>), und hier wird das
+        gesichert. Ein Test addiert die Bytes der fertigen Datei modulo
+        65521 und gibt in seiner Zeile hinter dem Wort
+        <literal>bytes</literal> die Länge und diese Summe aus. Sechzehn
+        der zwanzig tun das; <filename>tests/opentype.scaly</filename>
+        gibt nur die Länge aus, <filename>tests/kerning.scaly</filename>
+        und <filename>tests/lines.scaly</filename> prüfen gemessene
+        Zahlen, und <filename>tests/families.scaly</filename> fragt nach
+        Dateien. Was immer eine Änderung an einer Datei bewirkt, die diese
+        Tests erzeugen – eine Ziffer einer Koordinate, die Reihenfolge
+        zweier Schlüssel eines Dictionarys –, zeigt sich als andere
+        Summe.</para>
+      <para>Deshalb wird eine Summe, die nicht stimmt, nie einfach
+        angepasst. Zuerst muss die Änderung verstanden sein: welche Bytes
+        sich geändert haben und warum. War das beabsichtigt, wird die
+        erwartete Zeile im selben Commit geändert, und der Commit sagt,
+        dass sich die Ausgabe geändert hat; dann sind auch bei der
+        Satzmaschine, die auf dem Paket aufbaut, Dateien zu erneuern. War
+        es nicht beabsichtigt, ist die Änderung falsch. Ein neuer Test, der
+        eine Datei erzeugt, gibt die beiden Zahlen aus wie die
+        anderen.</para>
+    </section>
+
+    <section xml:id="dev-testing-expected">
+      <title>Ein Test sagt an seinem Anfang, was seine Zeile bedeutet</title>
+      <para>Die erwartete Zeile eines Tests ist eine Reihe von Wörtern und
+        Zahlen. Lesbar bleibt sie auch nach einem Jahr durch den Kommentar
+        darüber: Er nennt jedes Wort der Zeile und sagt, was die Zahl
+        dahinter ist und warum sie so lautet.
+        <filename>tests/lines.scaly</filename> leitet jede seiner Höhen
+        aus den Werten ab, die <filename>tools/tinyfont.py</filename> in
+        die Schrift geschrieben hat. Kommt zu einem Test eine Prüfung
+        hinzu, kommt sie auch in diesen Kommentar. Eine Zahl in einer
+        erwarteten Zeile, die niemand herleiten kann, wird auch
+        niemand zu ändern wagen.</para>
+    </section>
+
+    <section xml:id="dev-testing-fonts-written">
+      <title>Die Schriften der Tests schreibt ein Skript, und sie gehören niemand anderem</title>
+      <para>Im Repository liegt keine Schriftdatei eines
+        Schriftherstellers, und es kommt auch keine hinein. Braucht ein
+        Test eine Schrift – eine mit einer Tabelle in einer noch nicht
+        abgedeckten Form, eine mit einem Namen bestimmter Art –, dann ist
+        das eine neue Schrift, die
+        <filename>tools/tinyfont.py</filename> schreibt wie die neun
+        vorhandenen. Eine Schrift, die auf bestimmte Weise beschädigt ist,
+        ist eine von ihnen, deren Bytes der Test, der sie braucht, im
+        Programm ändert; so steht der Schaden neben der Antwort, die er
+        hervorrufen soll (<filename>tests/damaged.scaly</filename>,
+        <filename>tests/cut.scaly</filename>). Im Quellbaum liegt keine
+        beschädigte Datei. Das hält das Repository frei von fremden
+        Lizenzen und die Schriften wenige Kilobyte klein, und jede Zahl,
+        die ein Test erwartet, lässt sich aus dem Skript ablesen. Wird das
+        Skript geändert, wird es erneut ausgeführt, und die Schriften, die
+        es geschrieben hat, kommen in denselben Commit. Dass die Schriften
+        im Quellbaum das sind, was das Skript schreibt, sichert keine
+        Prüfung, anders als bei der Breitentabelle: Ob sich eine Schrift
+        geändert hat, sagt git, nachdem das Skript gelaufen ist.</para>
+    </section>
+
+    <section xml:id="dev-testing-generated">
+      <title>Die Breitentabelle wird generiert, nie bearbeitet</title>
+      <para>Im Kopf von
+        <filename>packages/pdf/0.2.0/pdf/Metrics.scaly</filename> steht,
+        dass die Datei generiert ist. Scheint eine Breite falsch,
+        wird sie in der Metrikdatei der Schrift nachgeschlagen; soll die
+        Tabelle eine andere Form bekommen, wird
+        <filename>tools/metrics.py</filename> geändert und dann
+        ausgeführt. Die Prüfung in <filename>tests/run.sh</filename>
+        schlägt fehl, wenn die Tabelle von Hand angetastet wurde, und
+        ebenso, wenn der Generator geändert, aber nicht ausgeführt
+        wurde.</para>
+    </section>
+
+    <section xml:id="dev-testing-skip">
+      <title>Was sich nicht fragen lässt, wird namentlich übersprungen und gilt nie als bestanden</title>
+      <para><indexterm><primary>SKIP</primary></indexterm>Die Prüfung der veröffentlichten Versionen fragt das
+        Remote-Repository, <literal>origin</literal>, was dort
+        veröffentlicht ist, und das geht nicht immer: Vielleicht gibt es
+        kein Netz, kein Git-Repository um den Quellbaum, oder das
+        Scaly-Werkzeug ist zu alt, um den Befehl zu kennen. Dann gibt
+        <filename>tests/published.sh</filename> eine Zeile aus, die mit
+        <literal>SKIP publish --check</literal> beginnt und den Grund
+        nennt, und <filename>tests/run.sh</filename> gibt diese Zeile
+        weiter und zählt weder einen bestandenen noch einen
+        fehlgeschlagenen Test. Eine Prüfung, die nicht laufen konnte, wird
+        genannt; zu den bestandenen zählt sie nicht. Eine Kopie des
+        Quellbaums, die kein Repository ist, fragt niemanden und wird auf
+        diese Weise übersprungen. Auch
+        <filename>tests/published-test.sh</filename> wird namentlich
+        übersprungen, wenn es kein git gibt oder das Werkzeug kein
+        <command>scaly next</command> kennt – es sei denn, eine Antwort,
+        nach der es auch ohne diesen Befehl fragen konnte, war falsch: Das
+        ist ein Fehlschlag. Und
+        <filename>book/examples/run.sh</filename> hält es ebenso mit einem
+        Befehl, der etwas braucht, was der Rechner nicht hat. Wer ein
+        Ergebnis liest, liest die Zeilen über der Zahl mit.</para>
+      <para><indexterm><primary>Status der Veröffentlichungsprüfung</primary></indexterm>Die andere Hälfte der Regel ist ebenso streng: Eine Antwort
+        zu bekommen ist etwas anderes, als nicht fragen zu können. Der
+        Befehl endet mit Status 1, wenn er etwas gefunden hat: ein
+        veröffentlichtes Verzeichnis oder eine Zeile des
+        Registers, die nicht mehr so ist, wie sie war, oder eine Nummer,
+        die zu gering angibt, was die Version, an der gearbeitet wird, an
+        den Deklarationen geändert hat. Konnte er nicht fragen, endet er
+        mit einem anderen Status. (Ein Werkzeug, das den Befehl nicht
+        kennt, endet ebenfalls mit 1; an seinen Worten lässt sich das von
+        einem Befund unterscheiden.) Übersprungen wird nur, was sich nicht
+        fragen ließ; jeder Befund lässt die Suite fehlschlagen, mit den
+        ersten beiden Zeilen, die der Befehl ausgibt, als Meldung. Ein
+        Skript, das einen Befund so behandelte, als hätte der Befehl nicht
+        fragen können, würde ihn zwischen den Zeilen ausgeben, die niemand
+        als Fehlschläge liest, und mit Status 0 enden.
+        <filename>tests/published-test.sh</filename> sichert beide
+        Hälften: zwei Befunde, bei denen die Prüfung fehlschlagen muss, zwei
+        Zustände, bei denen sie bestehen muss, und eine Kopie, bei der sie
+        übersprungen werden muss.</para>
+    </section>
+
+    <section xml:id="dev-testing-new">
+      <title>Eine neue Fähigkeit kommt mit ihrem Test und mit dem, was sie ablehnt</title>
+      <para>Zu jeder Fähigkeit des Pakets gibt es einen Test, der sie
+        benutzt und die Datei untersucht. Die Tests für alles, was eine
+        Datei annimmt – eine Schrift, ein Bild, ein PDF –, übergeben
+        jeweils auch etwas, das abgelehnt werden muss, und prüfen, dass -1
+        zurückkommt. Eine neue Prozedur kommt mit einem neuen Test oder
+        einem neuen Teil eines Tests. Er sucht in den Bytes, was sie
+        schreibt; er prüft, was sie an ihren Grenzen liefert, und die Länge
+        und die Summe. Liest sie eine Datei, so ist das eine, die ein
+        Skript des Repositorys schreibt oder die klein ist und niemand
+        anderem gehört. Der Test übergibt dann auch jeden Anfang dieser
+        Datei, wie <filename>tests/cut.scaly</filename> es tut: Eine
+        Datei, die zu früh endet, wird abgelehnt oder angenommen und hält
+        nichts an.</para>
+    </section>
+  </section>
+</chapter>

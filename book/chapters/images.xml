@@ -191,7 +191,7 @@ bytes 903 sum 60421
 pages 1
 page 1: 200 x 100 points, 31 bytes of content, 0 links
 form in object 3: box 0 0 20 14, 71 bytes of content</screen>
-    <para><indexterm><primary>image files</primary><secondary>refused</secondary></indexterm>The last lines show what is refused. An interlaced PNG is
+    <para><indexterm><primary>image files</primary><secondary>refused</secondary></indexterm>The last lines of the program show what is refused. An interlaced PNG is
       not taken; of PDF files those are taken whose page needs nothing
       but its own drawing instructions, and
       <filename>tests/data/stream-resource.pdf</filename>, whose page

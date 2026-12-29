@@ -1,0 +1,209 @@
+<appendix xml:id="not-here">
+  <title>Was nicht enthalten ist</title>
+  <para><indexterm><primary>Grenzen des Pakets</primary></indexterm>Das Paket ist mit Absicht klein. Dieser Anhang führt auf, was
+    man darin suchen könnte und nicht findet, damit niemand zweimal
+    sucht. Vieles davon erledigt ein Programm, das auf dem Paket aufbaut,
+    selbst; manches wäre in einem PDF möglich, kommt in diesen Dateien
+    aber nicht vor.</para>
+
+  <section xml:id="not-here-layout">
+    <title>Satz und Umbruch</title>
+    <itemizedlist>
+      <listitem>
+        <para><indexterm><primary>Zeilenumbruch</primary></indexterm><indexterm><primary>Seitenumbruch</primary></indexterm>Kein Zeilenumbruch und kein Seitenumbruch. Ein Textlauf ist
+          eine Zeile, wo immer er endet; eine Seite endet, wenn das
+          Programm die nächste beginnt. Es gibt keine Absätze, keine
+          Ausrichtung, keine Silbentrennung, keine Tabellen, keine
+          Listen, keine Kopf- und Fußzeilen: Das Paket misst, und das
+          Programm entscheidet. Das PDF-Backend der Satzmaschine dazzle
+          ist ein solches Programm.</para>
+      </listitem>
+      <listitem>
+        <para>Kein Shaping von Text: keine Ligaturen, keine
+          kontextabhängigen Formen, keine Kombination diakritischer
+          Zeichen, kein Text von rechts nach links und kein senkrecht
+          gesetzter (<xref linkend="ref-fonts-text"/>).</para>
+      </listitem>
+      <listitem>
+        <para>Kein eigener Wortabstand, sondern nur ein Abstand nach
+          jedem Zeichen; kein Hoch- oder Tiefstellen von Text außer durch
+          seine Position; kein Text, der als Umriss gezeichnet
+          wird.</para>
+      </listitem>
+      <listitem>
+        <para>Kein Unterstreichen und kein Durchstreichen: Die Schriften
+          geben an, wohin eine solche Linie gehört, und das Programm
+          zeichnet sie.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+
+  <section xml:id="not-here-fonts">
+    <title>Schriften</title>
+    <itemizedlist>
+      <listitem>
+        <para>Keine Zeichen außerhalb der Windows-Codepage 1252 in einer
+          Standardschrift und keine andere Kodierung für diese Schriften.
+          Die beiden Standardschriften Symbol und ZapfDingbats werden
+          nicht angeboten.</para>
+      </listitem>
+      <listitem>
+        <para>Keine Type-1-Schriftdateien, kein WOFF, keine
+          Bitmap-Schriften; von einer Schriftsammlung nur die erste
+          Schrift; von einer variablen Schrift nur die Instanz, die in
+          ihren gewöhnlichen Tabellen steht, und gar keine, wenn ihre
+          Umrisse PostScript-Umrisse sind.</para>
+      </listitem>
+      <listitem>
+        <para>Keine Teilschrift einer Schrift mit PostScript-Umrissen:
+          Sie wird vollständig eingebettet.</para>
+      </listitem>
+      <listitem>
+        <para>Kein Lesen der CIDs aus einer Schrift mit
+          PostScript-Umrissen, die über CIDs adressiert wird: Geschrieben
+          werden die Nummern ihrer Glyphen, und das ergibt nur dann die
+          richtigen Glyphen, wenn die CIDs der Schrift mit diesen Nummern
+          übereinstimmen (<xref linkend="ref-fonts-text"/>).</para>
+      </listitem>
+      <listitem>
+        <para>Kein Ausweichen von einer Schrift auf eine andere für ein
+          Zeichen, das einer Schrift fehlt:
+          <function>has_character</function> gibt Auskunft, und das
+          Programm wählt.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+
+  <section xml:id="not-here-drawing">
+    <title>Zeichnen</title>
+    <itemizedlist>
+      <listitem>
+        <para>Keine Drehung um einen anderen Winkel als eine
+          Vierteldrehung oder ein Mehrfaches davon und keine
+          Scherung.</para>
+      </listitem>
+      <listitem>
+        <para>Keine anderen Farben als Rot, Grün und Blau für das
+          Gezeichnete: kein eigenes Grau, keine Druckfarben, keine
+          Sonderfarben, keine Farbprofile.</para>
+      </listitem>
+      <listitem>
+        <para>Keine Transparenz des Gezeichneten: Ein Seitenelement
+          verdeckt, was darunter liegt. Nur ein Bild kann Transparenz
+          mitbringen.</para>
+      </listitem>
+      <listitem>
+        <para>Keine Farbverläufe, keine Füllmuster, keine Beschneidung
+          auf eine andere Form als ein Rechteck, keine Strichelung für
+          einen Kreis oder einen Pfad.</para>
+      </listitem>
+      <listitem>
+        <para>Keine fertigen Ellipsen, Bögen oder abgerundeten Rechtecke:
+          Sie sind Pfade aus Kurven.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+
+  <section xml:id="not-here-images">
+    <title>Bilder</title>
+    <itemizedlist>
+      <listitem>
+        <para>Kein GIF, TIFF, WebP, BMP oder SVG. Kein im
+          Interlace-Verfahren gespeichertes PNG, kein PNG mit sechzehn Bit
+          und Alphakanal, keine Transparenz der Farben einer Palette. Kein
+          verlustfreies, hierarchisches oder arithmetisch kodiertes JPEG
+          und keines mit zwölf Bit
+          (<xref linkend="ref-images-refused"/>).</para>
+      </listitem>
+      <listitem>
+        <para>Keine Änderung an einem Bild: Es wird nicht verkleinert,
+          nicht neu komprimiert und nicht zugeschnitten, außer mit
+          <function>clip</function>.</para>
+      </listitem>
+      <listitem>
+        <para>Von einem PDF nur die erste Seite, und nur aus einer Datei,
+          die das Paket lesen kann
+          (<xref linkend="ref-images-pdf"/>).</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+
+  <section xml:id="not-here-file">
+    <title>Die Datei</title>
+    <itemizedlist>
+      <listitem>
+        <para><indexterm><primary>Komprimierung</primary></indexterm>Keine Komprimierung: Die Seiten und die Schriften stehen in
+          der Datei, wie sie sind, die als Bild angenommene Seite eines
+          PDF wird dekodiert, und jedes andere Bild bleibt so
+          komprimiert, wie es in seiner eigenen Datei ist. Nur was aus
+          einem PNG mit Alphakanal entsteht, packt das Paket selbst, mit
+          Lauflängenkodierung. Eine Datei mit viel Text ist um ein
+          Mehrfaches größer, als ein komprimierendes Programm sie schreiben
+          würde; ein Werkzeug, das PDF-Dateien neu schreibt, kann sie
+          nachträglich packen.</para>
+      </listitem>
+      <listitem>
+        <para>Keine Verschlüsselung, kein Kennwort, keine
+          Signatur.</para>
+      </listitem>
+      <listitem>
+        <para><indexterm><primary>Datum einer Datei</primary></indexterm>Kein Datum, kein Autor, kein Thema, keine Schlagwörter, keine
+          Kennung: Die Datei nennt ihren Titel, falls sie einen bekommen
+          hat, und das Paket als ihren Erzeuger. Das ist Absicht:
+          Dieselben Aufrufe schreiben dieselben Bytes.</para>
+      </listitem>
+      <listitem>
+        <para>Keine Annotationen außer den beiden Arten von Links, keine
+          Formularfelder zum Ausfüllen, keine Anhänge, kein Ton, kein
+          Skript.</para>
+      </listitem>
+      <listitem>
+        <para>Keine Tags, die angeben, was der Text ist – eine
+          Überschrift, ein Absatz, eine Tabelle –, und deshalb keiner der
+          Standards, die darauf aufbauen: kein PDF/UA, kein PDF/A.</para>
+      </listitem>
+      <listitem>
+        <para>Keine Box einer Seite außer ihrer Größe, keine Drehung einer
+          Seite als Ganzes, keine Angabe für den PDF-Reader, wie er die
+          Datei zeigen soll, außer dass er die Gliederung öffnet, wenn es
+          eine gibt.</para>
+      </listitem>
+      <listitem>
+        <para>Kein Lesen eines PDF über die erste, als Bild angenommene
+          Seite hinaus: Eine vorhandene Datei wird nicht geändert, nicht
+          mit anderen zusammengeführt und nicht ergänzt.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+
+  <section xml:id="not-here-checks">
+    <title>Prüfungen</title>
+    <itemizedlist>
+      <listitem>
+        <para><indexterm><primary>Fehler</primary></indexterm>Keine Fehlerberichte. Eine Prozedur, die eine Datei erwartet,
+          liefert -1 für eine unbrauchbare und nennt keinen Grund. Ein
+          Aufruf, der eine Schrift oder ein Bild nennt, die es nicht gibt,
+          tut nichts, und eine Frage danach liefert 0, den Wert falsch
+          oder nichts; auch ein Sprungziel oder ein Link vor der ersten
+          Seite und ein Schritt eines nicht begonnenen Pfads bleiben ohne
+          Wirkung. Nichts davon hält das Programm an, und nichts davon
+          wird gemeldet (<xref linkend="ref-document"/> nennt jeden dieser
+          Fälle).</para>
+      </listitem>
+      <listitem>
+        <para>Keine Aufsicht darüber, in welchem Zustand eine Seite
+          zurückbleibt: Ein <function>save</function> ohne sein
+          <function>restore</function>, ein Pfad, der nicht beendet
+          wird, bevor seine Seite endet, eine Seitenbezeichnung für eine
+          Seite, die das Dokument nicht hat – all das wird geschrieben, wie es kommt,
+          und erst ein PDF-Reader beschwert sich.</para>
+      </listitem>
+      <listitem>
+        <para>Kein Blick in das Eingebettete: Die Pixel eines JPEG, die
+          Bildzeilen eines PNG ohne Alphakanal und die Umrisse einer
+          Schrift gelangen undekodiert in die Datei, beschädigt oder
+          nicht.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+</appendix>

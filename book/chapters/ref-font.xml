@@ -247,9 +247,10 @@ define PDF_FONT_COUNT: int 12</programlisting>
 
   <section xml:id="ref-font-utf8">
     <title>Reading and Writing UTF-8</title>
-    <para><indexterm><primary>UTF-8</primary></indexterm>The package reads text with these three, and a program that
-      walks a text itself -- to set it character by character, or to
-      break it into lines -- may use them too.</para>
+    <para><indexterm><primary>UTF-8</primary></indexterm>The package reads text with the first two of these three
+      and writes a character with the third. A program that walks a
+      text itself -- to set it character by character, or to break it
+      into lines -- may use them too.</para>
 
     <section xml:id="ref-font-decode">
       <title><function>decode</function></title>

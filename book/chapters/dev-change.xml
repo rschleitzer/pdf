@@ -174,7 +174,8 @@
         <xref linkend="ref-document"/> under its declaration, a limit
         in <xref linkend="not-here"/>, a new invariant in the chapter
         of this book it belongs to, as a section with an ID and a
-        title that says the rule. The declarations the reference
+        title that says the rule, and all of it in both languages
+        (<xref linkend="dev-books-languages"/>). The declarations the reference
         quotes are held against the source by
         <filename>book/tools/names.py</filename>, so a declaration
         that changed fails the books' check until the reference says
@@ -235,7 +236,8 @@
           written for on their title pages; that is the four lines
           <tag>releaseinfo</tag> of
           <filename>book/pdf-book.xml</filename>, one for the set and
-          one for each book.</para>
+          one for each book, and the same four in the German set,
+          <filename role="made">book/pdf-book.de.xml</filename>.</para>
       </listitem>
       <listitem>
         <para>At the root of the repository:</para>

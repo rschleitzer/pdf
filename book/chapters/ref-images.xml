@@ -186,8 +186,8 @@
         <para>The file must be of the plain kind, whose objects stand
           in the file one after the other. A file whose objects are
           packed into object streams, as many newer programs write
-          them, is refused. So is one without a MediaBox for its first
-          page, and one in which a dictionary that is read -- the
+          them, is refused. So is one whose first page has no MediaBox with a
+          width and a height, and one in which a dictionary that is read -- the
           trailer's, the page's, that of a stream of the drawing
           instructions -- holds
           arrays or dictionaries nested more than 256 deep, or whose

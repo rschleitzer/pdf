@@ -4,7 +4,9 @@ about: what a chapter marks up as a name of the repository must be one,
 a declaration it quotes must stand in the sources, and a program or an
 output it shows must be taken from the examples that are run again.
 
-Without a file: every chapters/*.xml of the books this script lies in.
+Without a file: every chapters/*.xml of the books this script lies in, and
+every chapters/<language>/*.xml of a set in another language: what is said
+of a chapter here is said of it in either.
 A chapter names things of the code by elements, and each is held to what
 it says:
 
@@ -34,7 +36,8 @@ it says:
         line of packages/pdf or of tests, blanks at its ends aside.
   <programlisting language="scaly">, <screen>
         a program, or a part of one, and what a program printed: in the
-        chapter's template (src/<name>.xml) the listing is a directive
+        chapter's template (src/<name>.xml, and of another language
+        src/<language>/<name>.xml) the listing is a directive
         of build.py, @@file ...@@ and its kin, so what the book shows is
         a file of book/examples that run.sh compiles and runs, and what
         that gave. A chapter without a template has neither.
@@ -158,7 +161,8 @@ def main():
     if any(a.startswith('-') for a in given):
         sys.stderr.write(__doc__)
         return 2
-    files = given or sorted(glob.glob(os.path.join(BOOK, 'chapters', '*.xml')))
+    files = given or (sorted(glob.glob(os.path.join(BOOK, 'chapters', '*.xml')))
+                      + sorted(glob.glob(os.path.join(BOOK, 'chapters', '*', '*.xml'))))
     text, words = sources()
     known = languages()
     declared = declarations()

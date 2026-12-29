@@ -1,0 +1,88 @@
+<chapter xml:id="install-tests">
+  <title>Das Repository und seine Tests</title>
+  <para>Um das Paket zu benutzen, braucht niemand das Repository: Was ein
+    Programm braucht, holt das Werkzeug. Das Repository ist für alle da,
+    die sehen wollen, dass das Paket auf ihrem Rechner funktioniert, die
+    seine Quellen neben diesen Büchern lesen oder die es ändern wollen. Dieses
+    Kapitel holt das Repository und führt aus, was es mitbringt; von da an
+    übernimmt das <citetitle>Entwicklerhandbuch</citetitle>.</para>
+
+  <section xml:id="install-tests-clone">
+    <title>Das Repository holen</title>
+    <programlisting language="sh">git clone https://github.com/rschleitzer/pdf.git
+cd pdf</programlisting>
+    <para><indexterm><primary>Repository</primary><secondary>was ein Klon enthält</secondary></indexterm>Ein Klon enthält das Paket in
+      <filename>packages/pdf/0.2.0/</filename>, seine Tests in
+      <filename>tests/</filename>, zwei Werkzeuge in
+      <filename>tools/</filename> und diese Bücher in
+      <filename>book/</filename>. Das Paket selbst umfasst rund
+      fünfeinhalbtausend Zeilen.</para>
+  </section>
+
+  <section xml:id="install-tests-run">
+    <title>Die Tests ausführen</title>
+    <para><indexterm><primary><filename>tests/run.sh</filename></primary></indexterm><indexterm><primary>Tests</primary></indexterm>Ein einziges Skript baut alles und führt es aus:</para>
+    <programlisting language="sh">tests/run.sh</programlisting>
+    <para>Das Skript braucht das Werkzeug <command>scaly</command>, das
+      im <envar role="system">PATH</envar> steht oder ihm als Argument
+      oder in der Variablen <envar>SCALY</envar> genannt wird, eine Shell
+      und, für eine seiner Prüfungen, python3. Es baut die zwanzig Testprogramme,
+      führt jedes aus und vergleicht die eine Zeile, die es ausgibt, mit
+      der Zeile, die das Programm erwartet. Dann prüft es, dass die
+      Breitentabelle der Standardschriften dem entspricht, was ihr
+      Generator schreibt, dass keine veröffentlichte Version des Pakets
+      geändert wurde und dass diese letzte Prüfung die Wahrheit sagt;
+      das probiert es in eigenen temporären Repositorys aus. Das Ganze dauert ein paar
+      Sekunden. Eine Zeile zählt, was bestanden hat und was
+      fehlgeschlagen ist: <literal>pdf:</literal>, eine Zahl und
+      <literal>PASS</literal>, eine Zahl und <literal>FAIL</literal>; ohne
+      Fehlschlag ist sie die letzte Zeile, und der Status ist 0.</para>
+    <para><indexterm><primary>SKIP</primary></indexterm>Die Prüfung der veröffentlichten Versionen fragt das Repository
+      im Netz, was veröffentlicht ist. Wenn sie das nicht kann – weil es
+      kein Netz gibt oder weil die Kopie der Dateien kein Git-Repository
+      ist –, gibt das Skript eine Zeile aus, die mit
+      <literal>SKIP publish --check</literal> beginnt und den Grund nennt,
+      und zählt eine Prüfung weniger: 22, wenn sie übersprungen wurde, 23,
+      wenn sie fragen konnte. Das ist kein Fehlschlag.</para>
+    <para>Ein Test, der fehlschlägt, wird unter der Zählung genannt,
+      zusammen mit dem, was er anstelle des Erwarteten ausgegeben hat. Die
+      meisten Tests geben unter anderem die Länge des PDF aus, das sie
+      erzeugt haben, und die Summe seiner Bytes: Das Paket schreibt für
+      dieselben Aufrufe auf jedem Rechner dieselben Bytes. Eine Zahl, die
+      bei Ihnen anders lautet, ist deshalb eine Meldung an das Repository
+      wert, mitsamt der Zeile.</para>
+  </section>
+
+  <section xml:id="install-tests-examples">
+    <title>Die Programme dieser Bücher</title>
+    <para><indexterm><primary><filename>book/examples/run.sh</filename></primary></indexterm>Jedes Programm, das diese Bücher zeigen, liegt unter
+      <filename>book/examples/</filename>, mit einem Verzeichnis für jedes
+      Kapitel. Ein Skript baut sie alle, führt sie aus und vergleicht, was
+      sie ausgeben und welche Dateien sie schreiben, mit dem, was die
+      Bücher zeigen:</para>
+    <programlisting language="sh">book/examples/run.sh</programlisting>
+    <para>Es braucht das Werkzeug und python3 und dauert deutlich weniger
+      als eine Minute. Es zählt wie die Tests, in einer Zeile, die mit
+      <literal>examples:</literal> beginnt. Einer seiner Befehle baut ein
+      Programm so, wie es der erste Build eines Benutzers tut, und setzt
+      voraus, dass der Klon ein Git-Repository ist; in einer Kopie ohne
+      git wird er namentlich übersprungen. Die Programme sind ein guter
+      Ausgangspunkt: Jedes ist vollständig, und
+      <filename>book/examples/02-first/first.scaly</filename> ist das
+      erste des <citetitle>Benutzerhandbuchs</citetitle>.</para>
+  </section>
+
+  <section xml:id="install-tests-newer">
+    <title>Ein neuerer Stand, und das Entfernen</title>
+    <para><command>git pull</command> holt in den Klon, was das Repository
+      inzwischen hat; führen Sie danach die Tests noch einmal aus. Ein
+      eigenes Programm benutzt den Klon nicht, solange Sie keine Kopie und
+      keinen Link in sein Projekt legen
+      (<xref linkend="install-project-copy"/>): Was das Werkzeug dafür
+      geholt hat, liegt an einem anderen Ort und wird mit
+      <command>scaly update</command> erneuert
+      (<xref linkend="install-project-newer"/>). Um den Klon zu entfernen,
+      löschen Sie sein Verzeichnis; nirgendwo sonst liegt etwas
+      davon.</para>
+  </section>
+</chapter>

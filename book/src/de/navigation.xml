@@ -1,0 +1,115 @@
+<chapter xml:id="navigation">
+  <title>Sprungziele, Links, Gliederung und Seitenbezeichnungen</title>
+  <para>Ein PDF ist mehr als seine Seiten: Ein PDF-Reader kann zu einer
+    benannten Stelle springen, einem Link folgen, die Struktur des
+    Dokuments neben den Seiten zeigen und die Seiten so nummerieren, wie
+    das Dokument sie nummeriert. Nichts davon zeichnet etwas. Dieses
+    Kapitel erzeugt ein Dokument mit drei Seiten, das all das
+    enthält.</para>
+  <programlisting language="scaly">@@file 07-navigation/navigation.scaly@@</programlisting>
+  <screen>@@exp 07-navigation/navigation.out@@</screen>
+  <para>Auf der ersten Seite stehen <quote>Contents</quote> (Inhalt), zwei
+    Zeilen, die die Kapitel nennen, und eine Adresse in Blau mit einer
+    Linie darunter. Auf der zweiten und der dritten Seite steht jeweils
+    die Überschrift eines Kapitels.</para>
+
+  <section xml:id="navigation-destinations">
+    <title>Benannte Sprungziele</title>
+    <para><indexterm><primary><function>add_destination</function></primary></indexterm><indexterm><primary>Sprungziel</primary></indexterm><function>add_destination</function> gibt einer Stelle der
+      offenen Seite einen Namen: einer Höhe auf der Seite, von oben
+      gemessen wie alles andere. Ein Reader, der dorthin springt, zeigt die
+      Seite mit dieser Höhe am oberen Rand seines Fensters; 0 ist die
+      Oberkante der Seite, und eine Stelle etwas oberhalb einer
+      Überschrift zeigt die Überschrift mit etwas Raum darüber.</para>
+    <para>Ein Name gilt im ganzen Dokument, auf welcher Seite er auch
+      vergeben wird. Wird ein Name ein zweites Mal vergeben, behält er
+      seine erste Stelle: Der zweite Aufruf tut nichts. Auch ein Aufruf
+      vor der ersten Seite, wenn es noch keine Stelle zu benennen gibt,
+      tut nichts. <function>destination_page</function> liefert die Seite,
+      auf der ein Name liegt, von 0 an gezählt, oder -1 für einen Namen,
+      den niemand vergeben hat.</para>
+  </section>
+
+  <section xml:id="navigation-links">
+    <title>Links</title>
+    <para><indexterm><primary><function>add_goto</function></primary></indexterm><indexterm><primary><function>add_link</function></primary></indexterm><indexterm><primary>Link</primary></indexterm>Ein Link ist ein Rechteck der offenen Seite, das etwas
+      bewirkt, wenn man es anklickt. <function>add_goto</function> führt zu
+      einem benannten Sprungziel, <function>add_link</function> öffnet eine
+      Adresse, einen URI. Beide erwarten das Rechteck als linke obere Ecke,
+      Breite und Höhe. Bevor die erste Seite begonnen ist, tun beide
+      nichts.</para>
+    <para>Das Rechteck ist nicht der Text. Ein Link zeichnet nichts, und
+      der Text darunter weiß nicht, dass er zu einem Link gehört: Das
+      Programm setzt den Text, misst ihn und legt das Rechteck darüber.
+      Hier beginnt das Rechteck eine Schriftgröße über der Grundlinie und
+      ist etwas höher als die Schriftgröße, damit es auch das abdeckt, was
+      unter die Grundlinie reicht. Dass eine Adresse wie ein Link aussieht
+      – blau und unterstrichen –, ist ebenfalls Sache des
+      Programms.</para>
+    <para>Ein Link darf zu einem Sprungziel führen, das erst später
+      angelegt wird, wie es die beiden Zeilen des Inhaltsverzeichnisses
+      tun: Der Link enthält den Namen, und ein Reader schlägt ihn in der
+      Tabelle der Sprungziele der Datei nach, wenn der Link angeklickt
+      wird. Ein Link auf einen Namen, der nie vergeben wird, führt
+      nirgendwohin.</para>
+  </section>
+
+  <section xml:id="navigation-outline">
+    <title>Die Gliederung</title>
+    <para><indexterm><primary><function>add_outline</function></primary></indexterm><indexterm><primary>Gliederung</primary></indexterm><indexterm><primary>Lesezeichen</primary><see>Gliederung</see></indexterm>Die Gliederung ist die Liste der Überschriften, die ein
+      Reader neben den Seiten zeigt; oft heißt sie Lesezeichen. Ein Eintrag
+      hat einen Titel und den Namen des Sprungziels, zu dem er führt.
+      <function>add_outline</function> liefert die Nummer des Eintrags,
+      den es angelegt hat, und erwartet als erstes Argument die Nummer des
+      Eintrags, unter dem der neue steht, oder -1 für die oberste Ebene.
+      Deshalb merkt sich das Programm die Nummer von <quote>The
+      Harbour</quote> (Der Hafen) und stellt die beiden Kapitel
+      darunter.</para>
+    <para>Die Einträge stehen in der Reihenfolge, in der sie hinzugefügt
+      werden. Das kann jederzeit geschehen, auch vor ihren Sprungzielen,
+      und braucht keine offene Seite. Ein Titel darf ein beliebiger Text
+      sein; geht er über ASCII hinaus, wird er so geschrieben, wie ein PDF
+      es verlangt.</para>
+    <para><indexterm><primary><function>set_outline_open</function></primary></indexterm>Eine Datei mit einer Gliederung bittet den Reader, diese beim
+      Öffnen der Datei zu zeigen. Wie viel davon dann aufgeklappt ist,
+      bestimmt <function>set_outline_open</function>: Bei 1, dem Wert, der
+      ohne Angabe gilt, sind die obersten Einträge und die unmittelbar
+      darunter zu sehen, bei 0 nur die obersten Einträge, bei 2 eine Ebene
+      mehr als bei 1.</para>
+  </section>
+
+  <section xml:id="navigation-labels">
+    <title>Seitenbezeichnungen</title>
+    <para><indexterm><primary><function>add_page_label</function></primary></indexterm><indexterm><primary>Seitenbezeichnungen</primary></indexterm>Ein Reader nummeriert die Seiten einer Datei mit 1, 2, 3, wenn
+      die Datei nichts anderes sagt. Ein Buch, dessen Inhaltsverzeichnis
+      römische Seitenzahlen hat und dessen Text bei 1 beginnt, sagt das
+      mit Seitenbezeichnungen. <function>add_page_label</function>
+      erwartet die Seite, von der an eine Zählung gilt, von 0 an gezählt;
+      die Zählart; und die Zahl, mit der die Zählung beginnt. Die Zählart
+      ist ein einzelnes Zeichen, angegeben als sein Code:
+      <literal>0x44</literal>, ein D, für Dezimalzahlen,
+      <literal>0x72</literal> und <literal>0x52</literal>, r und R, für
+      kleine und große römische Zahlen, <literal>0x61</literal> und
+      <literal>0x41</literal>, a und A, für Buchstaben.</para>
+    <para>Die Zählungen können in beliebiger Reihenfolge angegeben werden.
+      Seiten vor der ersten genannten werden wie ohne Bezeichnungen mit 1,
+      2, 3 nummeriert; ein Programm nennt also nur die Seiten, bei denen sich
+      etwas ändert.</para>
+    <para>Im Programm ist die erste Seite i, und die beiden Kapitel sind 1
+      und 2. Die Bezeichnungen sind für das Seitenfeld eines Readers
+      bestimmt: Ein Reader, der sie kennt, zeigt sie dort anstelle der
+      einfachen Zählung. Auf der Seite stehen sie nicht; sie dort mit
+      <function>text</function> zu setzen, ist Sache des Programms.</para>
+  </section>
+
+  <section xml:id="navigation-file">
+    <title>Was in der Datei steht</title>
+    <screen>@@exp 07-navigation/navigation.pdf.facts@@</screen>
+    <para>Die erste Seite hat drei Links, und deren Rechtecke sind so
+      angegeben, wie die Datei zählt, nämlich von der Unterkante der Seite
+      aus. Jedes Sprungziel ist eine Seite und eine Höhe, wieder von unten: Die 200 von
+      <literal>contents</literal> ist die Oberkante einer Seite, die 200
+      Punkt hoch ist. Das zweite <literal>tides</literal>, das das Programm
+      auf der dritten Seite vergeben wollte, ist nicht dabei.</para>
+  </section>
+</chapter>

@@ -1,0 +1,121 @@
+<chapter xml:id="ref-fontfiles">
+  <title>PdfFontFiles: die Schriftdateien eines Verzeichnisses</title>
+  <para><indexterm significance="preferred"><primary><classname>PdfFontFiles</classname></primary></indexterm><indexterm significance="preferred"><primary>Schriftdateien</primary></indexterm>Ein Text verlangt eine Schrift nach dem Namen ihrer Familie und nach
+    ihrem Schnitt; ein Dokument braucht die Bytes einer Datei. Zwischen beiden
+    vermittelt <classname>PdfFontFiles</classname> aus dem Modul
+    <literal>pdf.FontFiles</literal>: Es liest aus jeder Schriftdatei
+    eines Verzeichnisses, wie die Datei ihre Familie nennt und welchen
+    Schnitt sie angibt, und liefert zu einer Familie und einem Schnitt den
+    Pfad der Datei. Es liest Dateien und weiß nichts von Dokumenten; ein
+    einziger solcher Wert genügt für beliebig viele Dokumente.</para>
+  <programlisting language="scaly" role="source">use pdf.FontFiles.PdfFontFiles</programlisting>
+  <programlisting language="scaly" role="source">var files PdfFontFiles()</programlisting>
+
+  <section xml:id="ref-fontfiles-family">
+    <title>Was eine Familie ist</title>
+    <para><indexterm><primary>Familienname</primary><secondary>einer Schriftdatei</secondary></indexterm><indexterm><primary>Schnitt einer Schrift</primary></indexterm>Eine Familie ist das, was eine Schriftdatei in ihrer Namenstabelle
+      als Familie angibt: der Name mit der Nummer 1, den die vier Schnitte
+      normal, fett, kursiv und fettkursiv einer Schrift gemeinsam haben.
+      Ein Schnitt außerhalb dieser vier – ein leichter, ein schmaler – hat
+      dort meist einen eigenen Familiennamen und wird unter diesem
+      gefunden. Enthält eine Datei den Namen in mehreren Sprachen und
+      Formen, geht ein englischer Windows-Name jedem anderen vor. Der Name
+      wird als UTF-8 aufbewahrt, mit jedem Zeichen, das ein Windows-Name
+      hat. Ein Name für den Macintosh, der genommen wird, wenn eine Schrift
+      keinen Windows-Namen hat, wird mit einem Fragezeichen für jedes
+      seiner Bytes außerhalb von ASCII aufbewahrt, denn diese Bytes
+      gehören zu einer anderen Kodierung.</para>
+    <para>Den Schnitt geben zwei Bits im Kopf der Datei an: ob die Schrift
+      fett und ob sie kursiv ist. Die Wörter im Namen einer Datei –
+      <filename role="made">Regular</filename>,
+      <filename role="made">BdIt</filename> – werden nicht beachtet, und
+      der Dateiname selbst ebenso wenig.</para>
+  </section>
+
+  <section xml:id="ref-fontfiles-procedures">
+    <title>Die Prozeduren</title>
+
+    <section xml:id="ref-fontfiles-scan">
+      <title><function>scan</function></title>
+      <programlisting language="scaly" role="source">procedure scan(mutable this, directory: String, depth: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>scan</function></primary></indexterm>Nimmt die Schriftdateien eines Verzeichnisses und der darin
+        liegenden Verzeichnisse auf, so viele Ebenen tief, wie
+        <literal>depth</literal> angibt: 0 ist das Verzeichnis allein, bei
+        1 kommen die Verzeichnisse darin hinzu. Als Schriftdatei gilt eine
+        Datei, deren Name auf <filename role="made">.ttf</filename> oder
+        <filename role="made">.otf</filename> endet, ganz in Klein- oder
+        ganz in Großbuchstaben, und die eine TrueType-Schrift oder eine
+        OpenType-Schrift mit PostScript-Umrissen ist und einen
+        Familiennamen hat. Alles andere wird ohne Meldung übergangen: eine
+        Datei anderer Art unter einem solchen Namen, eine Schriftsammlung
+        (<filename role="made">.ttc</filename>), ein Verzeichnis, das es
+        nicht gibt.</para>
+      <para>Von jeder Datei werden nur der Kopf, das Tabellenverzeichnis und
+        die Namenstabelle gelesen, ein kleiner Teil der Datei; so sind auch
+        die Schriften eines ganzen Systems schnell durchsucht. Ob der Rest
+        der Datei vollständig ist, zeigt sich, wenn sie an
+        <function>add_font</function> übergeben wird; diese Prozedur kann
+        eine Schrift ablehnen, die hier aufgeführt ist
+        (<xref linkend="ref-fonts-refused"/>).</para>
+      <para>Mehrere Verzeichnisse werden mit mehreren Aufrufen
+        aufgenommen. Wird ein Verzeichnis zweimal durchsucht, stehen seine
+        Dateien zweimal in der Liste; <function>count</function> zeigt das,
+        für <function>find</function> spielt es keine Rolle.</para>
+    </section>
+
+    <section xml:id="ref-fontfiles-add-file">
+      <title><function>add_file</function></title>
+      <programlisting language="scaly" role="source">procedure add_file(mutable this, path: String)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_file</function></primary></indexterm>Nimmt eine einzelne Schriftdatei mit ihrem Pfad auf, unter denselben
+        Bedingungen, aber mit beliebiger Endung des Namens;
+        <function>scan</function> ruft diese Prozedur für jede Datei auf,
+        die es findet.</para>
+    </section>
+
+    <section xml:id="ref-fontfiles-count">
+      <title><function>count</function></title>
+      <programlisting language="scaly" role="source">function count(this) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>count</function></primary></indexterm>Liefert, wie viele Schriftdateien aufgenommen wurden.</para>
+    </section>
+
+    <section xml:id="ref-fontfiles-find">
+      <title><function>find</function></title>
+      <programlisting language="scaly" role="source">function find(this, family: Slice[u8], bold: bool, italic: bool) returns String</programlisting>
+      <para><indexterm significance="preferred"><primary><function>find</function></primary></indexterm>Liefert den Pfad der Datei, die eine Familie in einem Schnitt
+        enthält, so wie <function>scan</function> ihn aus dem übergebenen
+        Verzeichnis gebildet hat, oder einen leeren
+        <literal>String</literal>, wenn es keine gibt. Die Familie wird in
+        UTF-8 angegeben, und zwar mit ihrem ganzen Namen; bei den
+        Buchstaben A bis Z spielt die Groß- und Kleinschreibung keine
+        Rolle: <quote>tiny</quote> findet die Familie Tiny,
+        <quote>Tin</quote> findet nichts. Jeder andere Buchstabe muss so
+        geschrieben sein, wie die Schrift ihn schreibt: Eine Familie Größe
+        wird als <quote>größe</quote> und als <quote>GRößE</quote>
+        gefunden, mit einem großen Ö dagegen nicht. Der Schnitt muss genau
+        der der Schrift sein: Wird der fettkursive Schnitt einer Familie
+        verlangt, die nur eine normale und eine fette Schrift hat, liefert
+        <function>find</function> den leeren Pfad und nicht die
+        nächstliegende Schrift. Passen mehrere Dateien, wird die zuerst
+        aufgenommene geliefert.</para>
+      <para>Ein Programm prüft die Länge des Pfads, bevor es die Datei
+        liest. Tut es das nicht, liest es nichts, übergibt an
+        <function>add_font</function> kein einziges Byte und erhält von
+        dort -1.</para>
+    </section>
+
+    <section xml:id="ref-fontfiles-lower">
+      <title><function>lower</function></title>
+      <programlisting language="scaly" role="source">function lower(c: u8) returns u8</programlisting>
+      <para><indexterm significance="preferred"><primary><function>lower</function></primary></indexterm>Damit vergleicht <function>find</function>: Ein ASCII-Großbuchstabe
+        wird zum Kleinbuchstaben, jedes andere Byte bleibt, wie es
+        ist.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-fontfiles-others">
+    <title>Was ein Programm nicht aufruft</title>
+    <para><function>read_file</function> und <function>read</function> sind
+      die Teile von <function>add_file</function>, die eine geöffnete Datei
+      lesen; sie sind nur für den Typ selbst da.</para>
+  </section>
+</chapter>
