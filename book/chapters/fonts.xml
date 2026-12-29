@@ -1,0 +1,254 @@
+<chapter xml:id="fonts">
+  <title>Fonts of Your Own</title>
+  <para>A document can be given a font file: TrueType or OpenType. Such
+    a font goes into the PDF, so the page looks the same wherever it is
+    read, and the text may be any Unicode the font has. This chapter
+    finds a font file by the name of its family, gives it to a
+    document, sets and measures text in it, and looks at what its
+    kerning and its line do.</para>
+  <para><indexterm><primary>fonts of the tests</primary></indexterm><indexterm><primary>Tiny (the fonts of the tests)</primary></indexterm>The programs here use the fonts the package's tests are run
+    with, which lie in <filename>tests/data/</filename> and are laid
+    beside the programs as <filename role="made">data/</filename>. They
+    are fonts only in form: every character of theirs is a rectangle,
+    as wide and as high as its code makes it. They have the Latin
+    letters, the digits, a few signs, and one character each of several
+    scripts. On your pages take a font of your system; everything works
+    the same, and looks better.</para>
+
+  <section xml:id="fonts-files">
+    <title>Finding the File of a Family</title>
+    <para><indexterm><primary><classname>PdfFontFiles</classname></primary></indexterm><indexterm><primary>font files</primary></indexterm>A text asks for a font by name, <quote>Tiny, bold</quote>.
+      The names of font files follow no rule, so the files are asked: a
+      <classname>PdfFontFiles</classname> reads, from every font file
+      of a directory, the family name and the style the file states
+      for itself. <function>scan</function> takes the directory and how
+      many levels below it are looked into as well; 0 is the directory
+      alone. On a real system the directory is where the fonts are --
+      <filename role="made">/usr/share/fonts</filename>,
+      <filename role="made">/Library/Fonts</filename>,
+      <filename role="made">C:\Windows\Fonts</filename> -- with a depth
+      of two or three. <function>find</function> then answers the path
+      of the file of a family in a style, or an empty path:</para>
+    <programlisting language="scaly">package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.FontFiles.PdfFontFiles
+use pdf.Document.PdfDocument
+
+; the font files of a directory, and the file of a family in a style
+var files PdfFontFiles()
+files.scan(String("data"), 0)
+let regular_path files.find("Tiny", false, false)
+let bold_path files.find("Tiny", true, false)
+let italic_path files.find("Tiny", false, true)
+print "`files.count()` font files; regular: `regular_path`, bold: `bold_path`"
+if italic_path.get_length() = 0
+    print "the family has no italic"</programlisting>
+    <para>The name of the family must be the whole name the font gives
+      itself, in any case of its letters; the style is bold or not,
+      italic or not, exactly. The family Tiny has a regular and a bold
+      font and no italic one, so the third question is answered with
+      an empty path. A program looks at that before it reads the
+      file.</para>
+  </section>
+
+  <section xml:id="fonts-giving">
+    <title>Giving a Font to the Document</title>
+    <para><indexterm><primary><function>add_font</function></primary><secondary>giving a font file</secondary></indexterm><function>add_font</function> takes the bytes of a font file
+      and answers the number of the font, to be used wherever the
+      number of a standard font is. The first font given is 12, the
+      next 13. What is no font the package can use answers -1 -- and
+      that number must not be used as a font. The rest of the
+      program:</para>
+    <programlisting language="scaly">; a font is given as the bytes of its file and answers its number
+var doc PdfDocument()
+let regular doc.add_font(File.read_to_string(regular_path).as_slice())
+let bold doc.add_font(File.read_to_string(bold_path).as_slice())
+let none doc.add_font("a text is no font file, however long it may be")
+print "the fonts are `regular` and `bold`; what is no font answers `none`"
+
+doc.begin_page(300000, 120000)
+doc.text(bold, 16000, 20000, 35000, "Tiny Bold")
+let step doc.line_height(regular, 12000)
+doc.text(regular, 12000, 20000, 35000 + step, "Abc é Ω Ж € 中 😀")
+if doc.has_character(regular, 0x3B1) = false
+    print "the font has no alpha"
+doc.text(regular, 12000, 20000, 35000 + 2 * step, "alpha: α")
+doc.end_page()
+doc.write(String("fonts.pdf"))</programlisting>
+    <screen>8 font files; regular: data/tiny.ttf, bold: data/tiny-bold.ttf
+the family has no italic
+the fonts are 12 and 13; what is no font answers -1
+the font has no alpha</screen>
+    <para>The page has a line in the bold font and under it a line of
+      rectangles of many widths and heights: Latin letters, an e with
+      an acute accent, a Greek, a Cyrillic and a Chinese character, the
+      euro and, from beyond the sixteen bits of the basic plane, the
+      emoji U+1F600. Each is one character of the text and one glyph
+      of the font. (The emoji is the last character of the run in the
+      program. In the listing above a replacement mark may stand in
+      its place; the file of the example,
+      <filename>book/examples/04-fonts/fonts.scaly</filename>, has the
+      character itself.)</para>
+    <para><indexterm><primary><function>has_character</function></primary></indexterm><indexterm><primary>characters</primary><secondary>a font lacks</secondary></indexterm>The third line shows what happens with a character the font
+      lacks. No question mark is set, as with a standard font: what
+      is set is the glyph every font has for <quote>not here</quote>,
+      mostly an empty box. <function>has_character</function> answers
+      beforehand, so that a program can take another font for such a
+      character.</para>
+    <para>What the file holds:</para>
+    <screen>version 1.4
+bytes 6202 sum 7929
+pages 1
+page 1: 300 x 120 points, 224 bytes of content, 0 links
+font AAAAAA+Tiny-Regular (embedded)
+font file: TrueType, 1448 bytes
+font BAAAAA+Tiny-Bold (embedded)
+font file: TrueType, 1160 bytes</screen>
+    <para><indexterm><primary>subset of a font</primary></indexterm>Two fonts are embedded, and each font file in the PDF is a
+      good deal smaller than the file it was read from: it holds the
+      outlines of the glyphs the pages use and no others. The six
+      letters before a font's name mark it as such a subset. Beside
+      each font the file holds a table from the glyphs back to the
+      characters, so a reader can search the text and copy it, though
+      the page itself holds only numbers of glyphs.
+      <xref linkend="ref-fonts"/> says exactly what of a font goes into
+      the file.</para>
+  </section>
+
+  <section xml:id="fonts-kerning">
+    <title>Kerning, and Measuring With It</title>
+    <para><indexterm><primary>kerning</primary></indexterm>Many fonts say that certain pairs of letters stand closer
+      than their widths make them: an A and a V lean into each other.
+      The package follows the font in what it sets and in what it
+      measures, so that a width measured is the width set. A program
+      that sets text character by character, or wants none of it, asks
+      for the plain widths:</para>
+    <programlisting language="scaly">package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.FontFiles.PdfFontFiles
+use pdf.Document.PdfDocument
+
+var files PdfFontFiles()
+files.scan(String("data"), 0)
+var doc PdfDocument()
+let path files.find("Tiny Kern", false, false)
+let font doc.add_font(File.read_to_string(path).as_slice())
+
+; a pair that kerns, in the font's own units, and what it does to a width
+let pair doc.kern(font, 0x41, 0x56)
+let kerned doc.text_width(font, 12000, "AVA")
+let plain doc.unkerned_width(font, 12000, "AVA")
+print "A V kerns by `pair` of `doc.units(font)` units"
+print "AVA at 12 points: `kerned` kerned, `plain` without"
+
+doc.begin_page(300000, 120000)
+doc.text(font, 12000, 20000, 40000, "AVA")
+doc.unkerned_text(font, 12000, 20000 + kerned + 12000, 40000, "AVA", 0)
+
+; a word underlined: the font says where the line goes and how thick it is
+let word "To"
+let below doc.underline(font, 12000)
+let thick doc.score_thickness(font, 12000)
+doc.text(font, 12000, 20000, 80000, word)
+let end 20000 + doc.text_width(font, 12000, word)
+doc.line(20000, 80000 + below, end, 80000 + below, thick)
+doc.end_page()
+doc.write(String("fonts-measure.pdf"))
+print "the underline lies `below` below the baseline and is `thick` thick"</programlisting>
+    <screen>A V kerns by -80 of 1000 units
+AVA at 12 points: 13704 kerned, 15504 without
+the underline lies 1200 below the baseline and is 600 thick</screen>
+    <variablelist>
+      <varlistentry>
+        <term><function>kern</function></term>
+        <listitem>
+          <para><indexterm><primary><function>kern</function></primary></indexterm>answers what a font says of two characters one after the
+            other, in the font's own units; <function>units</function>
+            says how many of those make the size of the font. Negative
+            is closer.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>text_width</function> and <function>text</function></term>
+        <listitem>
+          <para>measure and set with the kerning.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>unkerned_width</function> and <function>unkerned_text</function></term>
+        <listitem>
+          <para><indexterm><primary><function>unkerned_text</function></primary></indexterm><indexterm><primary><function>unkerned_width</function></primary></indexterm>measure and set every character by its own width.
+            <function>unkerned_text</function> takes a spacing as its
+            last argument, like <function>spaced_text</function>; 0 is
+            none.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>The page shows <quote>AVA</quote> twice in a line, the first
+      narrower than the second. A standard font kerns nothing:
+      <function>kern</function> answers 0 for it.</para>
+    <para><indexterm><primary>underlining</primary></indexterm><indexterm><primary><function>underline</function></primary></indexterm><indexterm><primary><function>score_thickness</function></primary></indexterm>The second half of the program underlines a word. The package
+      has no procedure that underlines; it says where the font wants
+      the line -- <function>underline</function>: how far below the
+      baseline, <function>score_thickness</function>: how thick -- and
+      the program draws it, here with <function>line</function>, as
+      long as the word measures. <function>strike</function> answers the same for a
+      line through the letters, counted upwards from the
+      baseline.</para>
+  </section>
+
+  <section xml:id="fonts-line">
+    <title>The Line of a Font</title>
+    <para><indexterm><primary>line of a font</primary></indexterm><indexterm><primary><function>line_height</function></primary><secondary>of a font given</secondary></indexterm><indexterm><primary><function>descent</function></primary></indexterm>The first program stepped from one line to the next by
+      <function>line_height</function>. For a font given that is what
+      the font file says: how far its letters rise above the baseline,
+      how far they fall below it, and the gap the font wants between
+      two lines. <function>descent</function> answers the part below
+      the baseline alone, which a program needs to put a box around a
+      line or to keep the last line of a page off its edge. Both take
+      the size and answer in its unit.</para>
+    <para>Font files say these things in more than one place, and
+      programs do not agree which to believe. The package reads a font
+      as applications on Windows read it, so a line is as high here as
+      a word processor there makes it; <xref linkend="ref-fonts"/> has
+      the rule.</para>
+  </section>
+
+  <section xml:id="fonts-opentype">
+    <title>OpenType Fonts With PostScript Outlines</title>
+    <para><indexterm><primary>OpenType fonts</primary></indexterm>Font files come with two kinds of outlines. Those of TrueType
+      are what the fonts so far had. An OpenType font may instead hold
+      outlines of the kind PostScript uses; such files mostly end in
+      <filename role="made">.otf</filename>. A program does nothing
+      different for one:</para>
+    <programlisting language="scaly">package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.FontFiles.PdfFontFiles
+use pdf.Document.PdfDocument
+
+var files PdfFontFiles()
+files.scan(String("data"), 0)
+var doc PdfDocument()
+let path files.find("Tiny PS", false, false)
+let font doc.add_font(File.read_to_string(path).as_slice())
+doc.begin_page(300000, 80000)
+doc.text(font, 12000, 20000, 40000, "a + b = c")
+doc.end_page()
+doc.write(String("fonts-opentype.pdf"))
+print "the font is `font`"</programlisting>
+    <screen>version 1.6
+bytes 5372 sum 29152
+pages 1
+page 1: 300 x 80 points, 68 bytes of content, 0 links
+font TinyPS-Regular (embedded)
+font file: OpenType, 3516 bytes</screen>
+    <para>Two things differ in the file. The font is embedded whole,
+      with every glyph it has, and not as a subset: its name has no six
+      letters before it. And the file says it is a PDF of version 1.6,
+      the first version in which a reader must take a font file of this
+      kind.</para>
+  </section>
+</chapter>

@@ -1,0 +1,763 @@
+<chapter xml:id="ref-document">
+  <title>PdfDocument</title>
+  <para><indexterm significance="preferred"><primary><classname>PdfDocument</classname></primary></indexterm>A <classname>PdfDocument</classname> is a PDF file while it is
+    being made: its pages with what is on them, the fonts and images
+    it was given, its destinations, links, outline and page labels. It
+    is the type of the module <literal>pdf.Document</literal>:</para>
+  <programlisting language="scaly" role="source">use pdf.Document.PdfDocument</programlisting>
+  <para>This chapter lists every procedure and function of it that a
+    program calls, each under its declaration as the source has it. In
+    a declaration <literal>this</literal> is the document the call is
+    made on, and <literal>mutable this</literal> says that the call
+    changes it; the arguments of a call are what follows. What the
+    numbers mean -- lengths, positions, colours, the numbers of fonts
+    and images -- is said in <xref linkend="ref-units"/> and not
+    repeated at every procedure.</para>
+  <para>The package checks little. A procedure that is handed a number
+    it cannot use does nothing or, in a few cases named below, stops
+    the program or writes something without meaning; none reports an
+    error. What a program must look
+    at is what the procedures that take a file answer.</para>
+
+  <section xml:id="ref-document-pages">
+    <title>A Document and Its Pages</title>
+    <para><indexterm><primary>document</primary><secondary>making one</secondary></indexterm>A document is made empty and belongs to the program that made
+      it:</para>
+    <programlisting language="scaly" role="source">var doc PdfDocument()</programlisting>
+
+    <section xml:id="ref-document-begin-page">
+      <title><function>begin_page</function></title>
+      <programlisting language="scaly" role="source">procedure begin_page(mutable this, width: int, height: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>begin_page</function></primary></indexterm>Begins a page of a width and a height, in thousandths of a
+        point. The page is open from then on: marks are placed on it
+        and positions are measured from its top left corner. The
+        current colour is black again and no spacing of characters is
+        set, whatever the page before had. A page that is open when
+        another is begun ends there.</para>
+    </section>
+
+    <section xml:id="ref-document-end-page">
+      <title><function>end_page</function></title>
+      <programlisting language="scaly" role="source">procedure end_page(mutable this)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>end_page</function></primary></indexterm>Notes that no page is open. It changes nothing in the file:
+        a mark placed after it still goes onto the page that was open
+        last, and a page ends where the next begins or the file is
+        built. A mark placed before the first
+        <function>begin_page</function> is on no page and not in the
+        file.</para>
+    </section>
+
+    <section xml:id="ref-document-page-count">
+      <title><function>page_count</function></title>
+      <programlisting language="scaly" role="source">function page_count(this) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>page_count</function></primary></indexterm>Answers how many pages were begun so far; 0 for a new
+        document.</para>
+    </section>
+
+    <section xml:id="ref-document-clear">
+      <title><function>clear</function></title>
+      <programlisting language="scaly" role="source">procedure clear(mutable this)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>clear</function></primary></indexterm>Forgets the pages with all that is on them, the images
+        taken, the destinations, the links, the page labels, which
+        glyphs of the fonts given were used, and the file if it was
+        built already. It keeps the fonts given, whose numbers stay
+        good; the title; the entries of the outline; and what
+        <function>set_outline_open</function> said. It is for a
+        program that sets its pages twice
+        (<xref linkend="twice"/>). Since the outline stays, pages set
+        a second time with the same calls of
+        <function>add_outline</function> have every entry twice: such
+        a program adds the outline once.</para>
+    </section>
+
+    <section xml:id="ref-document-set-title">
+      <title><function>set_title</function></title>
+      <programlisting language="scaly" role="source">procedure set_title(mutable this, text: Slice[u8])</programlisting>
+      <para><indexterm significance="preferred"><primary><function>set_title</function></primary></indexterm>Sets the title in the information a file gives about
+        itself, which a reader shows among the properties of the
+        file. The text is UTF-8; a title with a
+        character outside ASCII is written in the two-byte form a PDF
+        has for that. A second call replaces the title. A document
+        without one has none in the file.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-document-setting">
+    <title>Text</title>
+    <para>Text is set in a font at a size, on the open page. The font
+      is the number of a standard font or of a font given; the size is
+      in thousandths of a point; x and y are where the baseline of the
+      run begins. A run is set as it is given, on one line: nothing
+      breaks it, and no character of it moves the position down.</para>
+
+    <section xml:id="ref-document-text">
+      <title><function>text</function></title>
+      <programlisting language="scaly" role="source">procedure text(mutable this, font: int, size: int, x: int, y: int, text: Slice[u8])</programlisting>
+      <para><indexterm significance="preferred"><primary><function>text</function></primary></indexterm>Sets a run of text with its baseline at y, beginning at x.
+        In a font given the pairs of characters kern as the font says
+        (<xref linkend="ref-fonts"/>). An empty text sets nothing. A
+        font number from 12 on that no font given has sets nothing. A
+        negative font number -- the -1 that a refused
+        <function>add_font</function> answered -- is not caught: the
+        page then names a font the file does not have, and a reader
+        shows nothing for the run and may complain about the
+        file.</para>
+      <para>In a standard font a character it does not have is set as
+        a question mark, a tab and a line end among them. In a font
+        given such a character is set as the glyph the font has for
+        what it lacks.</para>
+    </section>
+
+    <section xml:id="ref-document-spaced-text">
+      <title><function>spaced_text</function></title>
+      <programlisting language="scaly" role="source">procedure spaced_text(mutable this, font: int, size: int, x: int, y: int, text: Slice[u8], spacing: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>spaced_text</function></primary></indexterm>The same with <literal>spacing</literal> added after every
+        character of the run, the last one and a blank included, in
+        thousandths of a point; a negative spacing draws the
+        characters together. The functions that measure do not count
+        it. The spacing is the run's: the next
+        <function>text</function> is set without it.</para>
+    </section>
+
+    <section xml:id="ref-document-unkerned-text">
+      <title><function>unkerned_text</function></title>
+      <programlisting language="scaly" role="source">procedure unkerned_text(mutable this, font: int, size: int, x: int, y: int, text: Slice[u8], spacing: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>unkerned_text</function></primary></indexterm>Sets a run with none of its pairs kerned: every character
+        moves on by its own advance and by
+        <literal>spacing</literal>, which is 0 for none. Its width is
+        what <function>unkerned_width</function> answers. In a
+        standard font it is <function>spaced_text</function>.</para>
+    </section>
+
+    <section xml:id="ref-document-show-text">
+      <title><function>show_text</function></title>
+      <programlisting language="scaly" role="source">procedure show_text(mutable this, font: int, size: int, x: int, y: int, text: Slice[u8], spacing: int, pairs: bool)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>show_text</function></primary></indexterm>What the three above call: a run with a spacing, its pairs
+        kerned where <literal>pairs</literal> is true.</para>
+    </section>
+
+    <section xml:id="ref-document-set-color">
+      <title><function>set_color</function></title>
+      <programlisting language="scaly" role="source">procedure set_color(mutable this, red: int, green: int, blue: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>set_color</function></primary></indexterm>Sets the current colour: red, green and blue, each from 0
+        to 255. It is the colour of the text set after it and of what
+        <function>line</function>, <function>dashed_line</function> and
+        <function>circle</function> draw after it, on the open page;
+        every page begins in black. The shapes that are filled and the
+        paths bring their own colours and leave this one as it is. A
+        call with the colour that is current writes nothing into the
+        file. After a <function>restore</function> the colour of the
+        page is the one of before the <function>save</function>,
+        whatever was set in between.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-document-fonts">
+    <title>Fonts Given, and Measuring</title>
+    <para>The functions of this section take a font number. Unless
+      something else is said, they take the number of a standard font
+      or of a font given, and for a number from 12 on that no font
+      given has they answer as noted at each. Only
+      <function>add_font</function> changes the document.</para>
+
+    <section xml:id="ref-document-add-font">
+      <title><function>add_font</function></title>
+      <programlisting language="scaly" role="source">procedure add_font(mutable this, data: Slice[u8]) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_font</function></primary></indexterm>Takes the bytes of a TrueType or an OpenType font file and
+        answers the number of the font: 12 for the first font given to
+        this document, 13 for the next. The bytes are copied; the
+        program need not keep them. A font is in the file only if a
+        page sets text in it.</para>
+      <para>It answers -1 for bytes that are no font the package can
+        use (<xref linkend="ref-fonts-refused"/>). Such a file gets
+        no number, and the next font given gets the next number as if
+        it had not been tried. The -1 must not be used as a font:
+        <function>text</function> writes a page that is wrong with it,
+        and <function>text_width</function> answers a number without
+        meaning.</para>
+    </section>
+
+    <section xml:id="ref-document-text-width">
+      <title><function>text_width</function></title>
+      <programlisting language="scaly" role="source">function text_width(this, font: int, size: int, text: Slice[u8]) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>text_width</function></primary></indexterm>Answers the width of a run in a font at a size, in the unit
+        of the size: how far <function>text</function> moves on for
+        it, the kerning of a font given included. In a standard font a
+        character it lacks counts as the question mark that is set for
+        it; in a font given as the glyph for what the font lacks. 0
+        for a font number from 12 on that no font given has.</para>
+    </section>
+
+    <section xml:id="ref-document-unkerned-width">
+      <title><function>unkerned_width</function></title>
+      <programlisting language="scaly" role="source">function unkerned_width(this, font: int, size: int, text: Slice[u8]) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>unkerned_width</function></primary></indexterm>The width of a run without kerning: the sum of its
+        characters' advances, as <function>unkerned_text</function>
+        sets it. For a standard font it is
+        <function>text_width</function>.</para>
+    </section>
+
+    <section xml:id="ref-document-kern">
+      <title><function>kern</function></title>
+      <programlisting language="scaly" role="source">function kern(this, font: int, first: u32, second: u32) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>kern</function></primary></indexterm>Answers the kerning of two characters one after the other,
+        in the font's own units: what the second moves on by beyond
+        the advance of the first, negative where it comes closer. 0
+        for a pair the font does not kern, for a standard font and for
+        a number that is no font.</para>
+    </section>
+
+    <section xml:id="ref-document-advance">
+      <title><function>advance</function></title>
+      <programlisting language="scaly" role="source">function advance(this, font: int, ch: u32) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>advance</function></primary></indexterm>Answers the advance of one character, in the font's own
+        units: what a text moves on by after it. For a character a
+        standard font lacks it is the advance of the question mark;
+        for one a font given lacks, that of its glyph for what it
+        lacks. 0 for a number from 12 on that is no font.</para>
+    </section>
+
+    <section xml:id="ref-document-units">
+      <title><function>units</function></title>
+      <programlisting language="scaly" role="source">function units(this, font: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>units</function></primary></indexterm>Answers how many of a font's units make its size: 1000 for
+        a standard font, the units per em of a font given, 1000 for a
+        number that is no font.</para>
+    </section>
+
+    <section xml:id="ref-document-line-height">
+      <title><function>line_height</function></title>
+      <programlisting language="scaly" role="source">function line_height(this, font: int, size: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>line_height</function></primary></indexterm>Answers the height of a line of the font at a size, set
+        without extra room, in the unit of the size: what a word
+        processor calls the font's line spacing. For a font given it
+        is the ascent, the descent and the gap of its line as the font
+        file says them (<xref linkend="ref-fonts-line"/>). For a
+        standard font, and for a number that is no font, it is 1.15
+        times the size.</para>
+    </section>
+
+    <section xml:id="ref-document-descent">
+      <title><function>descent</function></title>
+      <programlisting language="scaly" role="source">function descent(this, font: int, size: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>descent</function></primary></indexterm>Answers how far the line of a font reaches below its
+        baseline at a size, as a positive length in the unit of the
+        size. For a standard font it comes from the font's metrics:
+        0.207 of the size for Helvetica, 0.217 for Times, 0.157 for
+        Courier. A fifth of the size for a number from 12 on that is
+        no font.</para>
+    </section>
+
+    <section xml:id="ref-document-underline">
+      <title><function>underline</function></title>
+      <programlisting language="scaly" role="source">function underline(this, font: int, size: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>underline</function></primary></indexterm>Answers how far below the baseline an underline lies,
+        at a size and in its unit, as the font states it. A tenth of the size where the font does not say, and for a
+        standard font.</para>
+    </section>
+
+    <section xml:id="ref-document-score-thickness">
+      <title><function>score_thickness</function></title>
+      <programlisting language="scaly" role="source">function score_thickness(this, font: int, size: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>score_thickness</function></primary></indexterm>Answers how thick an underline or a line through the text
+        is, as the font states it; a twentieth of the size where it
+        does not, and for a standard font.</para>
+    </section>
+
+    <section xml:id="ref-document-strike">
+      <title><function>strike</function></title>
+      <programlisting language="scaly" role="source">function strike(this, font: int, size: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>strike</function></primary></indexterm>Answers how far above the baseline a line through the text
+        lies, as the font states it; three tenths of the size where it
+        does not, and for a standard font.</para>
+    </section>
+
+    <section xml:id="ref-document-cap-height">
+      <title><function>cap_height</function></title>
+      <programlisting language="scaly" role="source">function cap_height(this, font: int, size: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>cap_height</function></primary></indexterm>Answers the height of the capital letters, as the font
+        states it; seven tenths of the size where it does not, and for
+        a standard font.</para>
+    </section>
+
+    <section xml:id="ref-document-has-character">
+      <title><function>has_character</function></title>
+      <programlisting language="scaly" role="source">function has_character(this, font: int, ch: u32) returns bool</programlisting>
+      <para><indexterm significance="preferred"><primary><function>has_character</function></primary></indexterm>Answers whether a font has a character: for a standard font
+        whether the character is one of those it can set
+        (<xref linkend="ref-font-characters"/>), for a font given
+        whether its character map leads to a glyph. False for a number
+        from 12 on that is no font.</para>
+    </section>
+
+    <section xml:id="ref-document-has-math">
+      <title><function>has_math</function></title>
+      <programlisting language="scaly" role="source">function has_math(this, font: int) returns bool</programlisting>
+      <para><indexterm significance="preferred"><primary><function>has_math</function></primary></indexterm>Answers whether a font given is made for formulas: whether
+        it has a table named MATH. False for a standard font. Unlike
+        the functions above it does not look whether the number is a
+        font given: called with a number from 12 on that no font has,
+        it stops the program.</para>
+    </section>
+
+    <section xml:id="ref-document-math-value">
+      <title><function>math_value</function></title>
+      <programlisting language="scaly" role="source">function math_value(this, font: int, k: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>math_value</function></primary></indexterm>Answers one of the constants of a font's MATH table, in the
+        font's own units; which one <literal>k</literal> names is said
+        in <xref linkend="ref-fonts-math"/>. 0 for a font without the
+        table and for a standard font. It stops the program for a
+        number from 12 on that is no font, as
+        <function>has_math</function> does.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-document-shapes">
+    <title>Rules and Shapes</title>
+
+    <section xml:id="ref-document-line">
+      <title><function>line</function></title>
+      <programlisting language="scaly" role="source">procedure line(mutable this, x1: int, y1: int, x2: int, y2: int, thickness: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>line</function></primary></indexterm>Draws a straight line from (x1, y1) to (x2, y2) in the
+        current colour, as thick as <literal>thickness</literal> says.
+        Its ends are cut off straight at its two points.</para>
+    </section>
+
+    <section xml:id="ref-document-dashed-line">
+      <title><function>dashed_line</function></title>
+      <programlisting language="scaly" role="source">procedure dashed_line(mutable this, x1: int, y1: int, x2: int, y2: int, thickness: int, pattern: Slice[int], phase: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>dashed_line</function></primary></indexterm>Draws such a line with a pattern of dashes.
+        <literal>pattern</literal> is the lengths of the dashes and of
+        the gaps between them, in turn, beginning with a dash; the
+        pattern repeats along the line. An odd number of lengths
+        repeats with dashes and gaps changing places.
+        <literal>phase</literal> is how far into the pattern the line
+        begins. An empty pattern is a solid line. The pattern holds
+        for this line alone.</para>
+    </section>
+
+    <section xml:id="ref-document-fill-rectangle">
+      <title><function>fill_rectangle</function></title>
+      <programlisting language="scaly" role="source">procedure fill_rectangle(mutable this, x: int, y: int, width: int, height: int, red: int, green: int, blue: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>fill_rectangle</function></primary></indexterm>Fills the rectangle whose top left corner is (x, y), in the
+        colour given with it: red, green and blue from 0 to 255. The
+        current colour stays what it was. A rectangle has no line
+        around it; one is drawn with four calls of
+        <function>line</function> or as a path.</para>
+    </section>
+
+    <section xml:id="ref-document-circle">
+      <title><function>circle</function></title>
+      <programlisting language="scaly" role="source">procedure circle(mutable this, x: int, y: int, radius: int, thickness: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>circle</function></primary></indexterm>Draws the line of a circle around (x, y) in the current
+        colour, with a thickness. The circle is made of four curves, a
+        quarter each, and strays from a true circle by less than three
+        parts in ten thousand of its radius.</para>
+    </section>
+
+    <section xml:id="ref-document-fill-circle">
+      <title><function>fill_circle</function></title>
+      <programlisting language="scaly" role="source">procedure fill_circle(mutable this, x: int, y: int, radius: int, red: int, green: int, blue: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>fill_circle</function></primary></indexterm>Fills a circle around (x, y) in the colour given with it;
+        the current colour stays what it was.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-document-paths">
+    <title>Paths</title>
+    <para><indexterm><primary>path</primary></indexterm>A path is begun, given its points and painted, in that
+      order, and nothing else is placed in between: no text, no other
+      shape. What <function>begin_path</function> opens,
+      <function>end_path</function> must close; an
+      <function>end_path</function> without a path begun leaves the
+      page in a state a reader complains about.</para>
+
+    <section xml:id="ref-document-begin-path">
+      <title><function>begin_path</function></title>
+      <programlisting language="scaly" role="source">procedure begin_path(mutable this, fill: int, stroke: int, thickness: int, cap: int, join: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>begin_path</function></primary></indexterm>Begins a path and says how it is painted.
+        <literal>fill</literal> and <literal>stroke</literal> are the
+        colour it is filled with and the colour of its line, each as
+        <literal>0xRRGGBB</literal> or -1 for none.
+        <literal>thickness</literal> is that of the line.
+        <literal>cap</literal> says how the ends of the line are made:
+        0 cut off straight at the last point, 1 round, 2 square and
+        reaching half the thickness beyond the point.
+        <literal>join</literal> says how its corners are made: 0
+        pointed, 1 round, 2 cut off. A pointed corner is cut off all
+        the same where its point would reach further than four times
+        the thickness. The last three are used only where a line
+        colour is given.</para>
+    </section>
+
+    <section xml:id="ref-document-move-to">
+      <title><function>move_to</function></title>
+      <programlisting language="scaly" role="source">procedure move_to(mutable this, x: int, y: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>move_to</function></primary></indexterm>The path goes on at (x, y) without a line to there: the
+        beginning of the path, and of every further piece of it.</para>
+    </section>
+
+    <section xml:id="ref-document-line-to">
+      <title><function>line_to</function></title>
+      <programlisting language="scaly" role="source">procedure line_to(mutable this, x: int, y: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>line_to</function></primary></indexterm>A straight line from where the path is to (x, y).</para>
+    </section>
+
+    <section xml:id="ref-document-curve-to">
+      <title><function>curve_to</function></title>
+      <programlisting language="scaly" role="source">procedure curve_to(mutable this, x1: int, y1: int, x2: int, y2: int, x: int, y: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>curve_to</function></primary></indexterm>A cubic curve from where the path is to (x, y). It leaves
+        in the direction of (x1, y1) and arrives from the direction of
+        (x2, y2), the two control points of a Bézier curve.</para>
+    </section>
+
+    <section xml:id="ref-document-close-path">
+      <title><function>close_path</function></title>
+      <programlisting language="scaly" role="source">procedure close_path(mutable this)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>close_path</function></primary></indexterm>A straight line back to the point of the last
+        <function>move_to</function>, which closes the piece: its
+        first and last point meet in a corner, not in two ends.</para>
+    </section>
+
+    <section xml:id="ref-document-end-path">
+      <title><function>end_path</function></title>
+      <programlisting language="scaly" role="source">procedure end_path(mutable this, fill: bool, stroke: bool, even_odd: bool)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>end_path</function></primary></indexterm>Paints the path and ends it. <literal>fill</literal>: it
+        is filled; <literal>stroke</literal>: its line is drawn, over
+        the filling where both are asked for; neither: nothing is
+        painted. <literal>even_odd</literal> chooses the rule by which
+        a point is inside the path: false, the nonzero winding rule,
+        by which pieces drawn the same way round are inside together;
+        true, the even-odd rule, by which a piece within another is a
+        hole. The colours are those of
+        <function>begin_path</function>; a path begun without a fill
+        colour and filled here is filled in the colour the page had,
+        and the same holds for its line. Such a line, begun without a
+        line colour, also has no thickness, ends and corners of its
+        own: it is as thick as the last line or circle of the page
+        was, one point if there was none. The current colour is
+        afterwards what it was before the path.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-document-state">
+    <title>The Graphics State</title>
+    <para><indexterm><primary>graphics state</primary></indexterm>The state a page is drawn in holds, among other things, the
+      region outside which nothing shows and the way positions are
+      turned and scaled. Both can only be narrowed and added to; the
+      way back is to keep the state before and to bring it back
+      after.</para>
+
+    <section xml:id="ref-document-save">
+      <title><function>save</function></title>
+      <programlisting language="scaly" role="source">procedure save(mutable this)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>save</function></primary></indexterm>Keeps the graphics state. Saves may be nested; each wants
+        its <function>restore</function> on the same page.</para>
+    </section>
+
+    <section xml:id="ref-document-restore">
+      <title><function>restore</function></title>
+      <programlisting language="scaly" role="source">procedure restore(mutable this)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>restore</function></primary></indexterm>Brings back the state as it was at the
+        <function>save</function> before: the clipping, the turning,
+        and the colour and the spacing of characters as well. The
+        package therefore writes the colour and the spacing again when
+        they are next set, whatever they are.</para>
+    </section>
+
+    <section xml:id="ref-document-clip">
+      <title><function>clip</function></title>
+      <programlisting language="scaly" role="source">procedure clip(mutable this, x: int, y: int, width: int, height: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>clip</function></primary></indexterm>From here on nothing is drawn outside the rectangle whose
+        top left corner is (x, y). A second
+        <function>clip</function> narrows the region to what both
+        rectangles share. It holds until the
+        <function>restore</function> of the
+        <function>save</function> before it, or to the end of the
+        page.</para>
+    </section>
+
+    <section xml:id="ref-document-turn">
+      <title><function>turn</function></title>
+      <programlisting language="scaly" role="source">procedure turn(mutable this, x: int, y: int, degrees: int, scale_x: int, scale_y: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>turn</function></primary></indexterm>What is drawn from here on is scaled about the point (x,
+        y) -- by <literal>scale_x</literal> across and
+        <literal>scale_y</literal> down, in thousandths, 1000 leaving
+        it as it is -- and then turned about that point
+        counter-clockwise by <literal>degrees</literal>, which is 90,
+        180 or 270. Any other number of degrees turns nothing; with 0
+        the call only scales. The point itself stays where it is. It
+        holds until the <function>restore</function> of the
+        <function>save</function> before it, and a second
+        <function>turn</function> before that applies within the
+        first.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-document-images">
+    <title>Images</title>
+    <para>An image is taken from the bytes of its file, which answers
+      its number, and placed by that number. Which files are taken and
+      how each goes into the PDF is said in
+      <xref linkend="ref-images"/>. Every image a document has taken is
+      written into the file, placed or not.</para>
+
+    <section xml:id="ref-document-add-jpeg">
+      <title><function>add_jpeg</function></title>
+      <programlisting language="scaly" role="source">procedure add_jpeg(mutable this, data: Slice[u8]) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_jpeg</function></primary></indexterm>Takes a JPEG file and answers the number of the image, or
+        -1 for bytes that are no JPEG with one, three or four colour
+        components. The bytes are copied.</para>
+    </section>
+
+    <section xml:id="ref-document-add-png">
+      <title><function>add_png</function></title>
+      <programlisting language="scaly" role="source">procedure add_png(mutable this, data: Slice[u8]) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_png</function></primary></indexterm>Takes a PNG file and answers the number of the image, or
+        -1 for what is no PNG, an interlaced one, one of sixteen bits
+        with an alpha channel, and a file that is cut off inside a
+        chunk. A file that ends between two chunks, or whose rows are
+        damaged, is taken (<xref linkend="ref-images-kinds"/>).</para>
+    </section>
+
+    <section xml:id="ref-document-add-pdf">
+      <title><function>add_pdf</function></title>
+      <programlisting language="scaly" role="source">procedure add_pdf(mutable this, data: Slice[u8]) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_pdf</function></primary></indexterm>Takes the first page of a PDF file as an image and answers
+        its number, or -1 for what is no PDF or one the package does
+        not read (<xref linkend="ref-images-pdf"/>).</para>
+    </section>
+
+    <section xml:id="ref-document-image">
+      <title><function>image</function></title>
+      <programlisting language="scaly" role="source">procedure image(mutable this, number: int, x: int, y: int, width: int, height: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>image</function></primary></indexterm>Places image <literal>number</literal> on the open page,
+        stretched into the rectangle whose top left corner is (x, y).
+        A number that is no image of the document places
+        nothing.</para>
+    </section>
+
+    <section xml:id="ref-document-image-count">
+      <title><function>image_count</function></title>
+      <programlisting language="scaly" role="source">function image_count(this) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>image_count</function></primary></indexterm>Answers how many images the document has taken; the next
+        one taken gets this number.</para>
+    </section>
+
+    <section xml:id="ref-document-image-width">
+      <title><function>image_width</function></title>
+      <programlisting language="scaly" role="source">function image_width(this, number: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>image_width</function></primary></indexterm>Answers the width of an image in its own pixels. For an
+        image that is the page of a PDF it is the width of that page
+        in thousandths of a point. The number must be one an
+        <literal>add_</literal> procedure answered: for any other,
+        the -1 of a refused file too, the program stops with a
+        message that an index is out of bounds.</para>
+    </section>
+
+    <section xml:id="ref-document-image-height">
+      <title><function>image_height</function></title>
+      <programlisting language="scaly" role="source">function image_height(this, number: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>image_height</function></primary></indexterm>The height, in the same way and under the same
+        condition.</para>
+    </section>
+
+    <section xml:id="ref-document-is-form">
+      <title><function>is_form</function></title>
+      <programlisting language="scaly" role="source">function is_form(this, number: int) returns bool</programlisting>
+      <para><indexterm significance="preferred"><primary><function>is_form</function></primary></indexterm>Answers whether image <literal>number</literal> is the page
+        of a PDF; false for any other image and for a number that is
+        no image.</para>
+    </section>
+
+    <section xml:id="ref-document-form-x">
+      <title><function>form_x</function></title>
+      <programlisting language="scaly" role="source">function form_x(this, number: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>form_x</function></primary></indexterm><indexterm significance="preferred"><primary><function>form_y</function></primary></indexterm><indexterm significance="preferred"><primary><function>form_content</function></primary></indexterm>For an image that is the page of a PDF:
+        <function>form_x</function> and <function>form_y</function>
+        answer the lower left corner of the page's box in thousandths
+        of a point, and <function>form_content</function> the drawing
+        instructions of the page, decoded. They are for a program that
+        draws such a page itself where no PDF reader is. They are
+        asked only of a number for which <function>is_form</function>
+        is true: for another image they answer something else, and for
+        a number that is no image the program stops. The slice
+        <function>form_content</function> answers lies in the
+        document's own buffer of images: it is good until the next
+        image is taken or the document is cleared.</para>
+      <programlisting language="scaly" role="source">function form_y(this, number: int) returns int
+function form_content(this, number: int) returns Slice[u8]</programlisting>
+    </section>
+
+    <section xml:id="ref-document-probe">
+      <title><function>probe</function></title>
+      <programlisting language="scaly" role="source">procedure probe(data: Slice[u8], mutable width: ref[int], mutable height: ref[int]) returns bool</programlisting>
+      <para><indexterm significance="preferred"><primary><function>probe</function></primary></indexterm>Called on the type,
+        <literal>PdfDocument.probe(...)</literal>, without a document.
+        Reads the size of an image from the head of its file into
+        <literal>width</literal> and <literal>height</literal>, which
+        are handed over with <literal>&amp;</literal>, and answers
+        whether it could: the pixels of a JPEG or a PNG, and for a PDF
+        the size of its first page in whole points, rounded. Nothing
+        is taken; an interlaced PNG, which
+        <function>add_png</function> refuses, is probed all the
+        same.</para>
+    </section>
+
+    <section xml:id="ref-document-pdf-size">
+      <title><function>pdf_size</function></title>
+      <programlisting language="scaly" role="source">procedure pdf_size(data: Slice[u8], mutable width: ref[int], mutable height: ref[int]) returns bool</programlisting>
+      <para><indexterm significance="preferred"><primary><function>pdf_size</function></primary></indexterm>Called on the type. Reads the size of the first page of a
+        PDF in thousandths of a point and answers whether it could;
+        false for what is no PDF the package reads.</para>
+    </section>
+
+    <section xml:id="ref-document-resolution">
+      <title><function>resolution</function></title>
+      <programlisting language="scaly" role="source">procedure resolution(data: Slice[u8], mutable across: ref[int], mutable down: ref[int])</programlisting>
+      <para><indexterm significance="preferred"><primary><function>resolution</function></primary></indexterm>Called on the type. Reads the resolution an image file
+        states, across and down, in thousandths of a pixel to the
+        inch: of a PNG what its <literal>pHYs</literal> chunk says in
+        pixels to the metre, of a JPEG the density of its JFIF head in
+        dots to the inch or to the centimetre. Where a file states
+        none, and for any other bytes, both are 72000: 72 pixels to
+        the inch, a pixel a point.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-document-navigation">
+    <title>Destinations, Links, the Outline, Page Labels</title>
+
+    <section xml:id="ref-document-add-destination">
+      <title><function>add_destination</function></title>
+      <programlisting language="scaly" role="source">procedure add_destination(mutable this, name: Slice[u8], y: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_destination</function></primary></indexterm>Gives the height <literal>y</literal> of the open page a
+        name, for links, for entries of the outline and for a reader's
+        own <quote>go to</quote>. A name that is taken keeps its first
+        place, and the call does nothing. A page must have been begun:
+        a destination added before the first
+        <function>begin_page</function> stops the program when the
+        file is built.</para>
+    </section>
+
+    <section xml:id="ref-document-destination-page">
+      <title><function>destination_page</function></title>
+      <programlisting language="scaly" role="source">function destination_page(this, name: Slice[u8]) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>destination_page</function></primary></indexterm>Answers the page a named destination lies on, the first
+        page being 0, or -1 for a name no destination has.</para>
+    </section>
+
+    <section xml:id="ref-document-add-link">
+      <title><function>add_link</function></title>
+      <programlisting language="scaly" role="source">procedure add_link(mutable this, x: int, y: int, width: int, height: int, uri: Slice[u8])</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_link</function></primary></indexterm>Makes the rectangle whose top left corner is (x, y) on the
+        open page a link that opens <literal>uri</literal>, an address
+        such as <literal>https://scaly.io/</literal>. A link draws
+        nothing and has no border. A page must have been begun, as for
+        a destination.</para>
+    </section>
+
+    <section xml:id="ref-document-add-goto">
+      <title><function>add_goto</function></title>
+      <programlisting language="scaly" role="source">procedure add_goto(mutable this, x: int, y: int, width: int, height: int, name: Slice[u8])</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_goto</function></primary></indexterm>Makes such a rectangle a link that goes to the named
+        destination <literal>name</literal>, on whatever page it is,
+        set before or after. A name nobody sets leaves a link that
+        does nothing.</para>
+    </section>
+
+    <section xml:id="ref-document-add-outline">
+      <title><function>add_outline</function></title>
+      <programlisting language="scaly" role="source">procedure add_outline(mutable this, parent: int, title: Slice[u8], destination: Slice[u8]) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_outline</function></primary></indexterm>Adds an entry to the outline: its title, UTF-8, and the
+        name of the destination it goes to, which may be set before or
+        after. <literal>parent</literal> is the number of the entry it
+        is under, or -1 for the top; a number that no entry added
+        before has puts it at the top as well. It answers the number
+        of the new entry. Entries stand in the order they are added,
+        each among those under the same entry. It needs no open
+        page.</para>
+    </section>
+
+    <section xml:id="ref-document-set-outline-open">
+      <title><function>set_outline_open</function></title>
+      <programlisting language="scaly" role="source">procedure set_outline_open(mutable this, levels: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>set_outline_open</function></primary></indexterm>Says how many levels of the outline the file asks a reader
+        to show unfolded when it opens the file: with 0 only the top entries are seen;
+        with 1, which holds if this is never called, also the entries
+        under them; and so on.</para>
+    </section>
+
+    <section xml:id="ref-document-add-page-label">
+      <title><function>add_page_label</function></title>
+      <programlisting language="scaly" role="source">procedure add_page_label(mutable this, page: int, style: u8, first: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_page_label</function></primary></indexterm>From page <literal>page</literal> on, the first page being
+        0, a reader numbers the pages in a style, beginning with the
+        number <literal>first</literal>. The style is the code of one
+        letter: D (<literal>0x44</literal>) decimal, r
+        (<literal>0x72</literal>) and R (<literal>0x52</literal>)
+        roman numbers small and capital, a (<literal>0x61</literal>)
+        and A (<literal>0x41</literal>) letters. The labels are added
+        in the order of their pages, the first for page 0, which is
+        what a PDF wants: the package writes them as they come, looks
+        neither at their order nor at the style, and adds none for
+        page 0 by itself. It needs no open page.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-document-file">
+    <title>The File</title>
+
+    <section xml:id="ref-document-finish">
+      <title><function>finish</function></title>
+      <programlisting language="scaly" role="source">procedure finish(mutable this) returns Slice[u8]</programlisting>
+      <para><indexterm significance="preferred"><primary><function>finish</function></primary></indexterm>Builds the file and answers its bytes. The slice is the
+        document's own and is good as long as the document is not
+        cleared. The file is built once: a second call answers the
+        same bytes, and pages begun after the first are counted by
+        <function>page_count</function> and are in no file. Only
+        <function>clear</function> lets a document be built
+        again. A document on which no page was begun is built all the
+        same, as a file with a page count of 0, which readers
+        refuse.</para>
+    </section>
+
+    <section xml:id="ref-document-write">
+      <title><function>write</function></title>
+      <programlisting language="scaly" role="source">procedure write(mutable this, path: String) returns bool</programlisting>
+      <para><indexterm significance="preferred"><primary><function>write</function></primary></indexterm>Builds the file as <function>finish</function> does and
+        writes it to <literal>path</literal>. It answers true when all
+        of it was written, false where the file cannot be made. A
+        file that is there is written over.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-document-others">
+    <title>What a Program Does Not Call</title>
+    <para><indexterm><primary><classname>PdfDocument</classname></primary><secondary>its own helpers</secondary></indexterm>The type has more procedures than these: the ones it calls
+      itself. Scaly does not hide them, and a program leaves them
+      alone. They are the spellers of values (the procedures whose
+      names begin with <literal>put</literal>, and
+      <function>hex_digit</function> and
+      <function>color_operands</function>), the writers of objects
+      (<function>begin_object</function>,
+      <function>write_font</function>,
+      <function>write_image</function>,
+      <function>write_outline</function>,
+      <function>image_object</function>), the pieces of other
+      procedures (<function>circle_path</function>,
+      <function>add_link_of</function>,
+      <function>add_png_alpha</function>,
+      <function>score_value</function>, <function>be32</function>)
+      and the decoding of images before the file is built
+      (<function>decode_images</function>,
+      <function>decode_alpha</function>). The fields of a document are
+      its buffers and lists; a program reads none of them.
+      <xref linkend="dev-file"/> says how all of this works.</para>
+    <para><indexterm><primary><constant>PDF_FONT_COUNT</constant></primary></indexterm>The constants of the module are for its own use as well. One
+      is of use to a caller: <constant>PDF_FONT_COUNT</constant> of the
+      module <literal>pdf.Font</literal>, 12, is the number of the
+      first font given, and a font number below it is a standard
+      font.</para>
+  </section>
+</chapter>

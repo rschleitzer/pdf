@@ -1,0 +1,128 @@
+<chapter xml:id="install-project">
+  <title>Into a Project</title>
+
+  <section xml:id="install-project-line">
+    <title>The Line That Declares the Package</title>
+    <para><indexterm significance="preferred"><primary>declaring the package</primary></indexterm><indexterm><primary><literal>package pdf</literal></primary></indexterm>A program says at its top which packages it is made of. For
+      pdf that is the second line here: the name, the version, and the
+      address the package is fetched from.</para>
+    <programlisting language="scaly">package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+var doc PdfDocument()
+doc.begin_page(595276, 841890)
+let font PdfFont.select("Helvetica", false, false)
+doc.text(font, 12000, 72000, 100000, "The package is here.")
+doc.end_page()
+if doc.write(String("install-hello.pdf"))
+    print "install-hello.pdf is written"</programlisting>
+    <para>The lines that begin with <literal>use</literal> name the
+      types of the package the program speaks of.
+      <classname>PdfDocument</classname> is the document;
+      <classname>PdfFont</classname> knows the standard fonts. A
+      program that looks for font files names a third,
+      <literal>pdf.FontFiles.PdfFontFiles</literal>.</para>
+    <para>With the file saved as
+      <filename role="made">hello.scaly</filename>, the program is
+      built and run:</para>
+    <programlisting language="sh">scaly build hello.scaly -o hello
+./hello</programlisting>
+    <para><command>scaly run hello.scaly</command> does both at
+      once.</para>
+  </section>
+
+  <section xml:id="install-project-fetch">
+    <title>The First Build Fetches It</title>
+    <para><indexterm significance="preferred"><primary>fetching the package</primary></indexterm>The first time a program that declares the package is built
+      on a machine, the tool fetches it, and says so. Here is that
+      first build, the program run, a look at what was fetched, and a
+      second build:</para>
+    <screen>scaly: fetching pdf 0.2.0 from github.com/rschleitzer/pdf
+install-hello.pdf is written
+kept: pdf pdf.scaly 
+published: no
+built again</screen>
+    <para>(This run is one of the examples that are kept with these
+      books and run again when the package changes. So that it asks
+      nothing of the network, it fetches from a copy of the repository
+      on the machine and shows the address in its place, and it keeps
+      what it fetches in a directory of its own.)</para>
+    <para>The first line is the tool's. Then the program runs. What
+      was fetched is the one directory of the version, with the root
+      file <filename role="made">pdf.scaly</filename> and the directory
+      of the modules; no other file of the repository is laid down. (Beside it the
+      tool keeps a small git store of its own,
+      <filename role="made">.git-store</filename>.)
+      The second build fetches nothing and says nothing.</para>
+    <para><indexterm><primary>fetched packages</primary></indexterm><indexterm><primary><envar role="scaly">SCALY_PACKAGES</envar></primary></indexterm>Fetched packages are kept for all the programs of a user, in
+      <filename role="made">~/.scaly/packages</filename>, or in the
+      directory the variable <envar role="scaly">SCALY_PACKAGES</envar>
+      names. pdf lies there as
+      <filename role="made">github.com/rschleitzer/pdf/packages/pdf/0.2.0</filename>.
+      Beside the directory the tool writes a small file,
+      <filename role="made">0.2.0.fetched</filename>, with the commit
+      and the git tree of what it fetched, the address, and whether
+      the version was published; the line <literal>published:
+      no</literal> above is from it. The files are yours to read, and are
+      laid down read-only: a change to the package is made in a copy
+      inside a project (<xref linkend="install-project-copy"/>), not
+      here.</para>
+  </section>
+
+  <section xml:id="install-project-newer">
+    <title>Which Files a Version Is, and a Newer State</title>
+    <para><indexterm><primary>published version</primary></indexterm>For a version that is published, a build gets the files of
+      the commit it was published at, whenever it asks, and the tool
+      refuses, when it fetches, what is not those files.</para>
+    <para><indexterm><primary><command>scaly update</command></primary></indexterm>For a version that is not published yet, as 0.2.0 is while
+      these books are written, the first build takes the head of the
+      repository's main branch, and the machine stays at that commit:
+      nothing changes under a program by itself. To move on to what
+      the repository has by now:</para>
+    <programlisting language="sh">scaly update hello.scaly</programlisting>
+    <para>That fetches again the packages of the program whose version
+      is not published, and says for each whether its head moved --
+      <computeroutput>pdf 0.2.0: the head is still</computeroutput>
+      and the commit, where it did not. A published version is not
+      touched by it.</para>
+  </section>
+
+  <section xml:id="install-project-copy">
+    <title>A Copy Inside the Project</title>
+    <para><indexterm><primary>copy of the package in a project</primary></indexterm><indexterm><primary><filename role="made">packages</filename> (the directory of a project)</primary></indexterm>The tool looks for a package in three places, in this order:
+      among the packages of the Scaly installation; in the directory
+      <filename role="made">packages</filename> of the directory it is
+      started in; and, where the declaration names an address, among
+      what was fetched from there. So a project that has
+      <filename role="made">packages/pdf/0.2.0/</filename> at its top
+      builds with that copy and fetches nothing, with or without the
+      address in its declaration. That is the way to work without a
+      network, to pin a project to the files it was tested with, and
+      to try a change to the package:</para>
+    <programlisting language="sh">git clone https://github.com/rschleitzer/pdf.git
+mkdir -p <replaceable>project</replaceable>/packages
+cp -R pdf/packages/pdf <replaceable>project</replaceable>/packages/</programlisting>
+    <para>A link in place of the copy does as well. The tool is then
+      started in <replaceable>project</replaceable>; a build started
+      elsewhere does not see the directory, unless the variable
+      <envar role="scaly">SCALY_PROJECT</envar> names the
+      project.</para>
+    <para>A declaration without an address,
+      <literal>package pdf 0.2.0</literal>, is satisfied only by such
+      a copy or by the installation. The tests of the package declare
+      it so, because they are built in the repository itself.</para>
+  </section>
+
+  <section xml:id="install-project-away">
+    <title>Taking It Away</title>
+    <para>A program stops using the package when the line is gone
+      from it. What was fetched stays under
+      <filename role="made">~/.scaly/packages</filename> until the
+      directory <filename role="made">github.com/rschleitzer/pdf</filename>
+      there is deleted; the tool fetches it again when a build asks
+      for it.</para>
+  </section>
+</chapter>

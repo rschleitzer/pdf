@@ -1,0 +1,14 @@
+package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+var doc PdfDocument()
+doc.begin_page(595276, 841890)                  ; A4
+let font PdfFont.select("Times", true, false)   ; bold, upright
+doc.text(font, 24000, 72000, 100000, "Hello")
+doc.line(72000, 110000, 523276, 110000, 500)
+doc.end_page()
+if doc.write(String("first.pdf"))
+    print "first.pdf: `doc.page_count()` page"

@@ -1,0 +1,17 @@
+package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+var doc PdfDocument()
+doc.set_title("Small")
+doc.begin_page(200000, 100000)
+doc.set_color(0, 0, 200)
+let font PdfFont.select("Helvetica", false, false)
+doc.text(font, 12000, 20000, 40000, "Tide (high)")
+doc.line(20000, 45500, 180000, 45500, 500)
+doc.add_destination("top", 0)
+doc.add_link(20000, 28000, 60000, 16000, "https://scaly.io/")
+doc.end_page()
+doc.write(String("dev-file-small.pdf"))

@@ -1,0 +1,52 @@
+package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+var doc PdfDocument()
+doc.begin_page(300000, 200000)
+let font PdfFont.select("Helvetica", false, false)
+
+; four bars, each a filled rectangle in a colour of its own
+let floor 160000
+var heights Array[int]()
+heights.add(40000)
+heights.add(90000)
+heights.add(65000)
+heights.add(110000)
+var i: size_t 0
+while i < heights.get_length()
+{
+    let x 60000 + (i as int) * 50000
+    doc.fill_rectangle(x, floor - heights[i], 30000, heights[i], 70, 130, 180)
+    i := i + 1
+}
+
+; the axes in the current colour, a dark grey, one point thick
+doc.set_color(60, 60, 60)
+doc.line(50000, 40000, 50000, floor, 1000)
+doc.line(50000, floor, 260000, floor, 1000)
+
+; a dashed line across at the height of the second bar: three on, two off
+var dashes Array[int]()
+dashes.add(3000)
+dashes.add(2000)
+let second floor - 90000
+doc.dashed_line(50000, second, 260000, second, 500, dashes.as_slice(), 0)
+
+; a circle drawn around the top of the highest bar, and a filled dot in it
+doc.circle(225000, floor - 110000, 8000, 750)
+doc.fill_circle(225000, floor - 110000, 2500, 200, 0, 0)
+
+; the label of the upright axis, turned to read up the page
+doc.save()
+doc.turn(35000, 100000, 90, 1000, 1000)
+let unit "metres"
+let half doc.text_width(font, 9000, unit) / 2
+doc.text(font, 9000, 35000 - half, 100000, unit)
+doc.restore()
+
+doc.text(font, 9000, 50000, 180000, "the four tides of two days")
+doc.end_page()
+doc.write(String("drawing.pdf"))

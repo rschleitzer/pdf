@@ -1,0 +1,90 @@
+<chapter xml:id="install-what">
+  <title>What Is Installed</title>
+  <para>pdf is a package for the Scaly programming language. There is
+    no program to install and nothing to build beforehand: a package
+    is a directory of source files that the tool
+    <command>scaly</command> fetches, compiles and links into a program
+    that declares it. Installing pdf is one line in that program. This
+    chapter says what must be on the machine first and which versions
+    there are; the next one adds the line and builds a first program;
+    the last is about the repository and its tests, for whoever wants
+    to look inside.</para>
+
+  <section xml:id="install-what-needs">
+    <title>What a Machine Needs</title>
+    <variablelist>
+      <varlistentry>
+        <term>Scaly</term>
+        <listitem>
+          <para><indexterm><primary>Scaly</primary></indexterm>The tool <command>scaly</command> with its compiler and
+            its standard library, from
+            <literal>https://scaly.io</literal>. The package declares
+            the line 0.2 of the standard library. Every program and
+            command of these books was run with the toolchain
+            0.2.38.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>git</term>
+        <listitem>
+          <para><indexterm><primary>git</primary></indexterm>The tool fetches a package from its repository with git,
+            which must be on the <envar role="system">PATH</envar>
+            when a program that names the package's address is built
+            for the first time. Later builds of that program do not
+            need it.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary>library</primary></indexterm>That is all. The package needs no library: no zlib, nothing
+      for images, nothing for fonts. It reads and writes files and
+      asks nothing else of a system.</para>
+  </section>
+
+  <section xml:id="install-what-versions">
+    <title>The Versions</title>
+    <para><indexterm><primary>versions of the package</primary></indexterm>A version of a package is a directory in its repository,
+      <filename>packages/pdf/0.2.0/</filename>, and a program names
+      the version it is written for. There are two:</para>
+    <variablelist>
+      <varlistentry>
+        <term>0.2.0</term>
+        <listitem>
+          <para>The version these books describe, and the one the
+            repository holds. It is being written: it is not published
+            yet, and a build takes it from the head of the
+            repository's main branch as it is on the day of the first
+            build (<xref linkend="install-project-newer"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>0.1.0</term>
+        <listitem>
+          <para>The first version, and so far the one that is
+            published: a build that asks for it gets exactly the
+            files it had on the day it was published, for good. It is
+            smaller -- pages with text in the standard fonts and in
+            TrueType fonts, rules, filled rectangles, JPEG and PNG
+            images, destinations and page labels -- and was written
+            for the line 0.1 of Scaly's standard library. These books
+            do not describe it.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary><filename>packages/pdf/published</filename></primary></indexterm>Which versions are published is said by the file
+      <filename>packages/pdf/published</filename> of the repository: a
+      line for each, with the commit it was published at. A published
+      version does not change; that is the promise of the word.</para>
+  </section>
+
+  <section xml:id="install-what-where">
+    <title>Where It Comes From</title>
+    <para><indexterm><primary>repository</primary><secondary>its address</secondary></indexterm>The repository is
+      <literal>https://github.com/rschleitzer/pdf</literal>, and the
+      address a program names is that without its beginning:
+      <literal>github.com/rschleitzer/pdf</literal>. The package is
+      under the MIT licence; the widths of the standard fonts in it
+      are derived from Adobe's font metrics files, which may be used
+      and passed on with their notice. Both texts are in the
+      repository.</para>
+  </section>
+</chapter>

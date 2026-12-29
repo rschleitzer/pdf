@@ -1,0 +1,36 @@
+package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+var doc PdfDocument()
+doc.begin_page(300000, 150000)
+
+; a triangle with a triangular hole: filled by the even-odd rule, its line
+; two points thick with round corners
+doc.begin_path(0xEFC3A3, 0x2A5DB0, 2000, 0, 1)
+doc.move_to(20000, 120000)
+doc.line_to(120000, 120000)
+doc.line_to(70000, 30000)
+doc.close_path()
+doc.move_to(55000, 105000)
+doc.line_to(85000, 105000)
+doc.line_to(70000, 75000)
+doc.close_path()
+doc.end_path(true, true, true)
+
+; a wave: one cubic curve, drawn only, its ends round
+doc.begin_path(0 - 1, 0x1D1D1F, 1500, 1, 0)
+doc.move_to(150000, 75000)
+doc.curve_to(180000, 20000, 220000, 130000, 270000, 75000)
+doc.end_path(false, true, false)
+
+; text cut off at the right edge of a rectangle
+let font PdfFont.select("Helvetica", true, false)
+doc.save()
+doc.clip(150000, 100000, 72000, 30000)
+doc.text(font, 14000, 150000, 120000, "cut off at the edge")
+doc.restore()
+doc.end_page()
+doc.write(String("drawing-paths.pdf"))

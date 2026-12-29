@@ -1,0 +1,82 @@
+<chapter xml:id="install-tests">
+  <title>The Repository and Its Tests</title>
+  <para>Nobody needs the repository to use the package: the tool
+    fetches what a program needs. It is for whoever wants to see that
+    the package works on their machine, read its sources beside these
+    books, or change it. This chapter gets it and runs what it brings;
+    the <citetitle>Developer's Guide</citetitle> takes it from
+    there.</para>
+
+  <section xml:id="install-tests-clone">
+    <title>Getting It</title>
+    <programlisting language="sh">git clone https://github.com/rschleitzer/pdf.git
+cd pdf</programlisting>
+    <para><indexterm><primary>repository</primary><secondary>what a clone holds</secondary></indexterm>A clone holds the package in
+      <filename>packages/pdf/0.2.0/</filename>, its tests in
+      <filename>tests/</filename>, two tools in
+      <filename>tools/</filename> and these books in
+      <filename>book/</filename>. The package itself is some
+      five thousand lines.</para>
+  </section>
+
+  <section xml:id="install-tests-run">
+    <title>Running the Tests</title>
+    <para><indexterm><primary><filename>tests/run.sh</filename></primary></indexterm><indexterm><primary>tests</primary></indexterm>One script builds and runs everything:</para>
+    <programlisting language="sh">tests/run.sh</programlisting>
+    <para>It needs the tool <command>scaly</command> on the
+      <envar role="system">PATH</envar> -- or named as its argument, or
+      in the variable <envar>SCALY</envar> --, a shell, and python3 for
+      one of its checks. It builds the twelve test programs, runs each
+      and compares the one line it prints with the line the program
+      expects, then checks that the width table of the standard fonts
+      is what its generator writes, and that no published version of
+      the package was changed. That takes a few seconds. One line
+      counts what passed and what failed:
+      <literal>pdf:</literal>, a number and <literal>PASS</literal>, a
+      number and <literal>FAIL</literal>; with no failure it is the
+      last line and the status is 0.</para>
+    <para><indexterm><primary>SKIP</primary></indexterm>The last of the checks asks the repository on the network
+      what is published. Where it cannot -- no network, or a copy of
+      the files that is no git repository -- the script prints a line
+      that begins with <literal>SKIP publish --check</literal> and
+      says why, and counts one check less. That is no failure.</para>
+    <para>A test that fails is named under the count with what it
+      printed in place of what was expected. Most of the tests print,
+      among other things, the length of the PDF they built and the
+      sum of its bytes: the package writes the same bytes for the same
+      calls on every machine, so a number that differs on yours is
+      worth a report to the repository, with the line.</para>
+  </section>
+
+  <section xml:id="install-tests-examples">
+    <title>The Programs of These Books</title>
+    <para><indexterm><primary><filename>book/examples/run.sh</filename></primary></indexterm>Every program these books show lies under
+      <filename>book/examples/</filename>, a directory for a
+      chapter, and one script builds and runs them all and compares
+      what they print and the files they write with what the books
+      show:</para>
+    <programlisting language="sh">book/examples/run.sh</programlisting>
+    <para>It needs the tool and python3, and takes well under a
+      minute. It counts as the tests do, in a line that begins with
+      <literal>examples:</literal>. One of its
+      commands builds a program as a user's first build does and
+      needs the clone to be a git repository; in a copy without git
+      it is skipped, and named. The programs are a good place to begin
+      from: each is whole, and
+      <filename>book/examples/02-first/first.scaly</filename> is the
+      first of the <citetitle>User's Guide</citetitle>.</para>
+  </section>
+
+  <section xml:id="install-tests-newer">
+    <title>A Newer State, and Taking It Away</title>
+    <para><command>git pull</command> in the clone brings what the
+      repository has by now; run the tests again after it. A program
+      of yours does not use the clone unless you put a copy or a link
+      into its project (<xref linkend="install-project-copy"/>): what
+      the tool fetched for it is somewhere else and is renewed by
+      <command>scaly update</command>
+      (<xref linkend="install-project-newer"/>). The clone is taken
+      away by deleting its directory; nothing of it lies anywhere
+      else.</para>
+  </section>
+</chapter>

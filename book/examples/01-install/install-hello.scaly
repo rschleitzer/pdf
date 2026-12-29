@@ -1,0 +1,13 @@
+package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+var doc PdfDocument()
+doc.begin_page(595276, 841890)
+let font PdfFont.select("Helvetica", false, false)
+doc.text(font, 12000, 72000, 100000, "The package is here.")
+doc.end_page()
+if doc.write(String("install-hello.pdf"))
+    print "install-hello.pdf is written"

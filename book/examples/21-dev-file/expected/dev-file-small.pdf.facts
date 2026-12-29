@@ -1,0 +1,8 @@
+version 1.4
+bytes 1061 sum 6269
+pages 1
+page 1: 200 x 100 points, 99 bytes of content, 1 links
+font Helvetica (standard)
+link at 20 56 80 72 opens https://scaly.io/
+destination top: page 1, 100 points from the bottom
+title "Small"

@@ -1,0 +1,7 @@
+version 1.4
+bytes 5321 sum 49952
+pages 1
+page 1: 300 x 160 points, 137 bytes of content, 0 links
+image in object 3: 40 x 20, 8 bits, DeviceRGB, DCTDecode, 782 bytes
+image in object 4: 40 x 20, 8 bits, DeviceRGB, RunLengthDecode, 2420 bytes, soft mask in object 5
+image in object 5: 40 x 20, 8 bits, DeviceGray, RunLengthDecode, 801 bytes

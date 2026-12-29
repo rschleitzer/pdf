@@ -1,0 +1,100 @@
+<chapter xml:id="navigation">
+  <title>Destinations, Links, the Outline and Page Labels</title>
+  <para>A PDF is more than its pages: a reader can jump to a named
+    place, follow a link, show the structure of the document beside the
+    pages and number the pages as the document numbers them. None of
+    this draws anything. This chapter makes a document of three pages
+    that has all of it.</para>
+  <programlisting language="scaly">@@file 07-navigation/navigation.scaly@@</programlisting>
+  <screen>@@exp 07-navigation/navigation.out@@</screen>
+  <para>The first page reads <quote>Contents</quote>, two lines that
+    name the chapters, and an address in blue with a line under it.
+    The second and the third page each have the heading of a
+    chapter.</para>
+
+  <section xml:id="navigation-destinations">
+    <title>Named Destinations</title>
+    <para><indexterm><primary><function>add_destination</function></primary></indexterm><indexterm><primary>destination</primary></indexterm><function>add_destination</function> gives a place of the
+      open page a name: a height on the page, measured from the top
+      like everything else. A reader that goes there shows the page
+      with that height at the top of its window; 0 is the top of the
+      page, and a place a little above a heading shows the heading
+      with some room over it.</para>
+    <para>A name is good in the whole document, on whatever page it
+      is set. A name given a second time keeps its first place: the
+      second call does nothing. <function>destination_page</function>
+      answers the page a name lies on, counted from 0, or -1 for a name
+      nobody gave.</para>
+  </section>
+
+  <section xml:id="navigation-links">
+    <title>Links</title>
+    <para><indexterm><primary><function>add_goto</function></primary></indexterm><indexterm><primary><function>add_link</function></primary></indexterm><indexterm><primary>link</primary></indexterm>A link is a rectangle of the open page that does something
+      where it is clicked. <function>add_goto</function> goes to a
+      named destination, <function>add_link</function> opens an
+      address, a URI. Both take the rectangle as its top left corner,
+      its width and its height.</para>
+    <para>The rectangle is not the text. A link draws nothing, and the
+      text under it does not know that it is one: the program places
+      the text, measures it, and lays the rectangle over it. Here the
+      rectangle begins a font size above the baseline and is a little
+      higher than the size, so that it covers what reaches below the
+      baseline too. That an address looks like a link -- blue,
+      underlined -- is the program's doing as well.</para>
+    <para>A link may go to a destination that is set later, as the two
+      lines of the contents do: the link holds the name, and a reader
+      looks it up in the file's table of destinations when the link is
+      clicked. A link to a name that is never set leads nowhere.</para>
+  </section>
+
+  <section xml:id="navigation-outline">
+    <title>The Outline</title>
+    <para><indexterm><primary><function>add_outline</function></primary></indexterm><indexterm><primary>outline</primary></indexterm><indexterm><primary>bookmarks</primary><see>outline</see></indexterm>The outline is the list of headings a reader shows beside
+      the pages, often called bookmarks. An entry has a title and the
+      name of the destination it goes to.
+      <function>add_outline</function> answers the number of the entry
+      it made, and takes as its first argument the number of the entry
+      the new one is under, or -1 for the top. So the program keeps
+      the number of <quote>The Harbour</quote> and puts the two
+      chapters under it.</para>
+    <para>The entries stand in the order they are added. They can be
+      added at any time, also before their destinations, and need no
+      open page. A title may be any text; one outside ASCII is written
+      in the way a PDF wants it.</para>
+    <para><indexterm><primary><function>set_outline_open</function></primary></indexterm>A file that has an outline asks the reader to show it when
+      the file is opened. How much of it is unfolded then is said with
+      <function>set_outline_open</function>: 1, which holds when
+      nothing is said, shows the top entries and those directly under
+      them; 0 shows the top entries alone; 2 one level more.</para>
+  </section>
+
+  <section xml:id="navigation-labels">
+    <title>Page Labels</title>
+    <para><indexterm><primary><function>add_page_label</function></primary></indexterm><indexterm><primary>page labels</primary></indexterm>A reader numbers the pages of a file 1, 2, 3 unless the file
+      says otherwise. A book whose contents have roman numbers and
+      whose text begins at 1 says so with page labels.
+      <function>add_page_label</function> takes the page from which a
+      numbering holds, counted from 0; the style of the numbers; and
+      the number it begins with. The style is one character, given as
+      its code: <literal>0x44</literal>, a D, for decimal numbers,
+      <literal>0x72</literal> and <literal>0x52</literal>, r and R, for
+      small and capital roman numbers, <literal>0x61</literal> and
+      <literal>0x41</literal>, a and A, for letters.</para>
+    <para>In the program the first page is i and the two chapters are
+      1 and 2. The labels are for a reader's page field, where a reader
+      that knows them shows them in place of the plain count; they are not
+      printed on the page, which is the program's to do with
+      <function>text</function>.</para>
+  </section>
+
+  <section xml:id="navigation-file">
+    <title>What Is in the File</title>
+    <screen>@@exp 07-navigation/navigation.pdf.facts@@</screen>
+    <para>The first page has three links, and their rectangles are
+      given as the file counts, from the bottom of the page. Each
+      destination is a page and a height, again from the bottom: the
+      200 of <literal>contents</literal> is the top of a page 200
+      points high. The second <literal>tides</literal> the program gave
+      on the third page is not there.</para>
+  </section>
+</chapter>

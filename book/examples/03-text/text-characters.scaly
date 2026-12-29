@@ -1,0 +1,19 @@
+package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+var doc PdfDocument()
+doc.begin_page(300000, 100000)
+let font PdfFont.select("Helvetica", false, false)
+doc.text(font, 12000, 20000, 30000, "Café, 20 €, “quoted” — and Ω")
+doc.end_page()
+doc.write(String("text-characters.pdf"))
+if doc.has_character(font, 0x20AC)
+    print "the euro sign is there"
+if doc.has_character(font, 0x3A9) = false
+    print "the omega is not: a question mark is set for it"
+let known doc.text_width(font, 12000, "?")
+let unknown doc.text_width(font, 12000, "Ω")
+print "a question mark is `known` wide, the omega `unknown`"

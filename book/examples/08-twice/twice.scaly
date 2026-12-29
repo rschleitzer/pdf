@@ -1,0 +1,35 @@
+package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+; Three pages, each saying which of how many it is. How many there are is
+; known when all are set: so they are set once to count, and once more.
+procedure pages(mutable doc: ref[PdfDocument], total: int)
+{
+    let font PdfFont.select("Times", false, false)
+    var n 1
+    while n <= 3
+    {
+        doc.begin_page(200000, 100000)
+        doc.text(font, 12000, 20000, 40000, "A page of the tide table")
+        doc.text(font, 9000, 20000, 85000, "Page `n` of `total`")
+        doc.end_page()
+        n := n + 1
+    }
+}
+
+var doc PdfDocument()
+doc.set_title("Tide Table")
+pages(&doc, 0)
+let total doc.page_count()
+doc.clear()
+pages(&doc, total)
+
+; the bytes of the file; a second finish answers the same bytes
+let bytes doc.finish()
+let again doc.finish()
+print "`total` pages, `bytes.length` bytes, `again.length` when asked again"
+if doc.write(String("twice.pdf"))
+    print "written"

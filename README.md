@@ -125,6 +125,32 @@ from the Adobe Font Metrics files of the standard fonts in `tools/afm`. The
 two fonts the tests embed, `tests/data/tiny*.ttf`, are written by
 `tools/tinyfont.py`; their glyphs are rectangles.
 
+## The books
+
+*The pdf Book* is three books in one DocBook set, `book/pdf-book.xml`:
+*Installation* (the package in a project, its versions, the tests),
+the *User's Guide* (a tour from a first page to fonts, images, links and an
+outline, then every type and procedure with what it takes and gives, and
+what is not here) and the *Developer's Guide* (how the file is written, how
+fonts and images are read, the tests and tools, and what must hold when the
+package is changed). Every program they show lies under `book/examples` and
+is compiled and run by `book/examples/run.sh`, which also reads each PDF
+they write again (`book/tools/pdfcheck.py`); `python3 book/tools/build.py
+--check` holds the chapters against their templates and every file, name
+and declaration they quote against the sources.
+
+```sh
+book/tools/set.sh pdf  <out-dir>     # pdf-install.pdf, pdf-user.pdf, pdf-developer.pdf
+book/tools/set.sh html <out-dir>     # the pages of all three, with a search
+```
+
+They are set by [dazzle](https://github.com/rschleitzer/dazzle) (`DAZZLE`
+names the program) with the outfit for DocBook of
+[dazy](https://github.com/rschleitzer/dazy), which is not in this
+repository: `book/tools/set.sh` lays the outfit whose script `OUTFIT` names
+(`docbook/outfit.py` of a dazy checkout), else takes a copy laid in
+`book/docbook`. `book/README.md` says more.
+
 ## License
 
 MIT, see `LICENSE`. The font metrics files in `tools/afm` and the widths

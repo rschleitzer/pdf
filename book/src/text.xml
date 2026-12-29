@@ -1,0 +1,127 @@
+<chapter xml:id="text">
+  <title>Text in the Standard Fonts</title>
+  <para>A run of text is placed where the program says. Where that is
+    -- centred, flush right, a line below the one before -- the program
+    works out from what the package measures for it. This chapter sets
+    a small page that way, in the fonts every reader has.</para>
+
+  <section xml:id="text-fonts">
+    <title>The Twelve Standard Fonts</title>
+    <para><indexterm><primary>standard fonts</primary></indexterm><indexterm><primary><function>PdfFont.select</function></primary></indexterm>There are three families, Helvetica, Times and Courier, each
+      upright and italic, medium and bold. Nothing of them goes into
+      the file but their names: a PDF reader brings these fonts along,
+      or faces that stand in for them.
+      <function>PdfFont.select</function> takes a family name and
+      answers the font:</para>
+    <itemizedlist>
+      <listitem>
+        <para>a name with <literal>courier</literal>,
+          <literal>mono</literal> or <literal>typewriter</literal> in
+          it is Courier;</para>
+      </listitem>
+      <listitem>
+        <para>one with <literal>sans</literal>,
+          <literal>helvetica</literal> or <literal>arial</literal> is
+          Helvetica;</para>
+      </listitem>
+      <listitem>
+        <para>one with <literal>times</literal>,
+          <literal>serif</literal>, <literal>roman</literal> or the
+          name of one of a few other book faces is Times;</para>
+      </listitem>
+      <listitem>
+        <para>any other name is Helvetica.</para>
+      </listitem>
+    </itemizedlist>
+    <para>The words are looked for anywhere in the name, in small or
+      capital letters, and in this order, so <quote>Times New
+      Roman</quote>, <quote>Arial</quote> and <quote>Courier New</quote>
+      give what one expects, and <quote>Sans Serif</quote> is
+      Helvetica. A program that is handed the names of fonts by a
+      document can pass them on as they are.
+      <xref linkend="ref-font"/> has the whole list.</para>
+  </section>
+
+  <section xml:id="text-page">
+    <title>Centred, Flush Right, Line by Line</title>
+    <programlisting language="scaly">@@file 03-text/text.scaly@@</programlisting>
+    <screen>@@exp 03-text/text.out@@</screen>
+    <para>The page has a bold heading in the middle of its width; three
+      lines of Times under it at the left margin, the last of them
+      italic; in the first of these lines, at the right margin, a
+      figure in red Courier; and further down a small bold line whose
+      capitals stand apart.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Measuring</term>
+        <listitem>
+          <para><indexterm><primary><function>text_width</function></primary><secondary>placing text by its width</secondary></indexterm><indexterm><primary>centred text</primary></indexterm><function>text_width</function> answers how wide a run is in
+            a font at a size, in the unit of the size: thousandths of a
+            point here. A centred run begins half of what is left over
+            behind the left margin; a run set flush right begins its
+            width before the right margin.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Lines</term>
+        <listitem>
+          <para><indexterm><primary><function>line_height</function></primary><secondary>stepping from line to line</secondary></indexterm><function>line_height</function> answers how high a line of
+            the font is at a size when lines are set without extra
+            room between them. For a standard font that is 1.15 times
+            the size. The program adds it to y for each line. How much
+            room a text has is the program's decision: any other step
+            does as well.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Colour</term>
+        <listitem>
+          <para><indexterm><primary><function>set_color</function></primary></indexterm><indexterm><primary>colour</primary></indexterm><function>set_color</function> takes red, green and blue, each
+            from 0 to 255, and holds for the text and the rules that
+            follow on this page. A new page begins in black. The
+            program sets the colour back itself when the red figure is
+            done.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Letters apart</term>
+        <listitem>
+          <para><indexterm><primary><function>spaced_text</function></primary></indexterm><function>spaced_text</function> is <function>text</function>
+            with one more number: room added after every character of
+            the run, the last one and a blank included, in thousandths
+            of a point. A negative number draws the letters together.
+            <function>text_width</function> does not know of it: a run
+            of n characters set so is n times the spacing wider than it
+            measures.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>What the file holds:</para>
+    <screen>@@exp 03-text/text.pdf.facts@@</screen>
+    <para>Four fonts are named, since the page uses four; a font the
+      program selects and never sets text in is not in the file.</para>
+  </section>
+
+  <section xml:id="text-characters">
+    <title>The Characters a Standard Font Has</title>
+    <para><indexterm><primary>characters</primary><secondary>of a standard font</secondary></indexterm><indexterm><primary>code page 1252</primary></indexterm>Text is UTF-8 everywhere in the package. A standard font,
+      though, has only the characters of Windows code page 1252: the
+      letters of the western European languages, the euro, typographic
+      quotation marks and dashes, and a few signs. A few
+      characters that look like one of these are set as that one (a
+      minus sign as the hyphen, a thin space as the space). For any
+      other character a question mark is set, and measured.
+      <function>has_character</function> says beforehand whether a font
+      has a character:</para>
+    <programlisting language="scaly">@@file 03-text/text-characters.scaly@@</programlisting>
+    <screen>@@exp 03-text/text-characters.out@@</screen>
+    <para>The page reads <quote>Café, 20 €, “quoted” — and ?</quote>:
+      everything is there but the Greek letter. A tab and a line end
+      are characters a standard font does not have either: a text with
+      a line end in it is one line with a question mark in it, not two
+      lines.</para>
+    <para>For Greek, Cyrillic, Chinese or a sign of mathematics a
+      document needs a font that has them. Giving it one is the next
+      chapter.</para>
+  </section>
+</chapter>

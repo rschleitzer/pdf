@@ -1,0 +1,459 @@
+<chapter xml:id="dev-books">
+  <title>How These Books Are Made</title>
+  <para>The three books are one DocBook document in the repository,
+    beside the code they describe, and they are held to it by scripts:
+    what a chapter shows a program to be is a program that is compiled
+    and run, and what it calls a name of the sources is one. This
+    chapter says where everything lies, how a chapter is written and
+    checked, and how the books are set to PDF and to pages of
+    HTML.</para>
+
+  <section xml:id="dev-books-set">
+    <title>The Set and Its Files</title>
+    <para><indexterm significance="preferred"><primary><filename>book/pdf-book.xml</filename></primary></indexterm><indexterm><primary>set of books</primary></indexterm><filename>book/pdf-book.xml</filename> is a DocBook
+      <tag>set</tag> of three <tag>book</tag> elements, with the IDs
+      <literal>book-install</literal>, <literal>book-user</literal>
+      and <literal>book-developer</literal>. It holds the titles, the
+      abstracts and the order of the chapters, and no text beyond
+      that: every chapter is a file of its own in
+      <filename>book/chapters/</filename>, declared as an entity at the
+      head of the set and named where it stands. A chapter file is the
+      chapter element alone, without a declaration of its own.</para>
+    <variablelist>
+      <varlistentry>
+        <term><filename>book/chapters/</filename></term>
+        <listitem>
+          <para>the chapters as they are set. A file is named after
+            the ID of its chapter.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>book/src/</filename></term>
+        <listitem>
+          <para>the templates of the chapters that show programs or
+            what programs printed.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>book/examples/</filename></term>
+        <listitem>
+          <para>those programs, a directory for a chapter, with what
+            each gave, and the script that runs them.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>book/tools/</filename></term>
+        <listitem>
+          <para>the scripts: <filename>book/tools/build.py</filename>
+            makes chapters from templates and runs the checks,
+            <filename>book/tools/names.py</filename> and
+            <filename>book/tools/languages.py</filename> are the
+            checks, <filename>book/tools/pdfcheck.py</filename> reads
+            a PDF the package wrote, and
+            <filename>book/tools/set.sh</filename> sets the
+            books.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>book/style/</filename></term>
+        <listitem>
+          <para>the two stylesheets of the books, each a few lines
+            over the stylesheets they are set with.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+
+    <section xml:id="dev-books-ids">
+      <title>An ID Is One in the Set, and One That Is Published Stays</title>
+      <para><indexterm><primary>IDs of chapters and sections</primary></indexterm>The pages of HTML are named after the IDs: the chapter
+        <literal>ref-document</literal> is the page
+        <filename role="made">ref-document.html</filename>, and a
+        section is a place in its chapter's page under its own ID. All
+        pages of the three books lie in one directory, so an ID is one
+        in the whole set. Once the books are on a site, an ID is an
+        address others link to: a chapter that is renamed keeps its
+        ID, and a section that moves takes its ID along.
+        <filename>book/tools/names.py</filename> holds that every
+        chapter has the ID its file is named after and that every
+        section has an ID that begins with its chapter's; the validity
+        of the document holds that no ID is given twice.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-books-templates">
+    <title>Chapters From Templates</title>
+    <para><indexterm significance="preferred"><primary><filename>book/tools/build.py</filename></primary></indexterm><indexterm><primary>template of a chapter</primary></indexterm>A chapter that shows a program is not written with the
+      program in it. Its template in <filename>book/src/</filename> is
+      the chapter with a directive where a listing belongs, and
+      <filename>book/tools/build.py</filename> writes the chapter with
+      the directive replaced by the file it names:</para>
+    <programlisting language="xml">&lt;programlisting language="scaly">@@file 02-first/first.scaly@@&lt;/programlisting>
+&lt;screen>@@exp 02-first/first.out@@&lt;/screen></programlisting>
+    <variablelist>
+      <varlistentry>
+        <term><literal>@@file</literal> <replaceable>directory/file</replaceable><literal>@@</literal></term>
+        <listitem>
+          <para>a file of the examples, whole;
+            <literal>@@flines</literal> with two numbers behind the
+            file, its lines from the first to the second.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>@@exp</literal> <replaceable>directory/file</replaceable><literal>@@</literal></term>
+        <listitem>
+          <para>what was recorded for that directory under
+            <filename role="made">expected/</filename>: what a program
+            printed (<filename role="made">first.out</filename>) or
+            the facts of a PDF it wrote
+            (<filename role="made">first.pdf.facts</filename>);
+            <literal>@@lines</literal> with two numbers, some lines of
+            it; <literal>@@wexp</literal> and
+            <literal>@@wlines</literal> the same with lines that are
+            longer than a page is wide folded.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <programlisting language="sh">python3 book/tools/build.py              # every chapter that has a template
+python3 book/tools/build.py first        # one
+python3 book/tools/build.py --check      # write nothing; say what differs</programlisting>
+
+    <section xml:id="dev-books-templates-src">
+      <title>A Chapter With a Template Is Changed in Its Template</title>
+      <para>A chapter in <filename>book/chapters/</filename> that has
+        a file of its name in <filename>book/src/</filename> is
+        written by the script, and a change made in it is gone with
+        the next build. The text is changed in the template, the
+        chapter is built, and both are committed.
+        <option>--check</option> says for every template whether its
+        chapter is what it gives, and fails where one is not: after a
+        change to a template that was not built, and after an example
+        was recorded anew and the chapters were not. A chapter without
+        a template is written by hand.</para>
+    </section>
+
+    <section xml:id="dev-books-shown">
+      <title>A Program and an Output a Book Shows Are Files of the Examples</title>
+      <para><indexterm><primary>listings taken from the examples</primary></indexterm>No program, no part of one and nothing a program printed
+        is typed into a chapter. A listing in Scaly and every
+        <tag>screen</tag> stand in a template and are a directive
+        there, so that what a book shows was compiled, run and
+        compared. A program that is typed in is wrong the first time
+        the package changes, and nobody notices.
+        <filename>book/tools/names.py</filename> holds it: a listing
+        in Scaly or a screen that is no directive in its template
+        fails, and so does one in a chapter without a template.</para>
+      <para>The one exception is a declaration quoted from the
+        package, which says so:</para>
+      <programlisting language="xml">&lt;programlisting language="scaly" role="source">procedure end_page(mutable this)&lt;/programlisting></programlisting>
+      <para>Every line of such a listing must be a line of the package
+        or of its tests, blanks at its ends aside, and the script
+        holds that too. A declaration that changes in the code fails
+        the check until the reference quotes the new one.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-books-examples">
+    <title>Examples That Are Run Again</title>
+    <para><indexterm significance="preferred"><primary><filename>book/examples/run.sh</filename></primary></indexterm><indexterm><primary>examples of the books</primary></indexterm><filename>book/examples/run.sh</filename> builds and runs
+      every program of the books and compares:</para>
+    <programlisting language="sh">book/examples/run.sh                       # all
+book/examples/run.sh 04-fonts 06-images    # two directories
+book/examples/run.sh --record 04-fonts     # write what they give now</programlisting>
+    <para>A directory holds the examples of one chapter; the number
+      before its name puts the directories in the order of the
+      chapters. In it:</para>
+    <variablelist>
+      <varlistentry>
+        <term><replaceable>name</replaceable><filename role="made">.scaly</filename></term>
+        <listitem>
+          <para>a program. It is built with <command>scaly
+            build</command> and run without arguments, with freed
+            memory poisoned as the tests run theirs, in a scratch
+            directory that holds the package as
+            <filename role="made">packages</filename>, the data of the
+            tests as <filename role="made">data</filename>, and the
+            files of all example directories. It must end with status
+            0.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><replaceable>name</replaceable><filename role="made">.cmd</filename></term>
+        <listitem>
+          <para>a few lines for the shell, run there after the
+            programs of the directory, with the tool as
+            <command>scaly</command> on the
+            <envar role="system">PATH</envar> and the root of the
+            repository in <envar>PDF_ROOT</envar>. A line
+            <literal># needs: git</literal> or <literal># needs:
+            python</literal> names what it cannot do without; where
+            that is missing, the command is skipped and named.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename role="made">expected/</filename></term>
+        <listitem>
+          <para>what each gave: its standard output
+            (<replaceable>name</replaceable><filename role="made">.out</filename>),
+            its standard error if it wrote any, and for every PDF it
+            wrote the facts of the file
+            (<replaceable>file</replaceable><filename role="made">.pdf.facts</filename>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary><filename>book/tools/pdfcheck.py</filename></primary></indexterm>The facts are what
+      <filename>book/tools/pdfcheck.py</filename> says of a PDF. The
+      script reads the one kind of file the package writes, and first
+      holds that it is that: the table at the end has an entry for
+      every object, each object begins where its entry says, every
+      stream is as long as it says, every object that is named is
+      there, and the page tree counts the pages there are. Then it
+      lists what it found: the version, the length and the sum of the
+      bytes as the tests count it, each page with its size, the fonts,
+      images, links, destinations, the outline, the page labels, the
+      title. A file that does not hold fails the example; a file whose
+      facts are not those recorded fails it too. Where
+      <command>pdfinfo</command> of poppler is on the machine, every
+      file is also read by it, as a reader that does not know how the
+      package writes.</para>
+    <para><option>--record</option> writes
+      <filename role="made">expected/</filename> anew from what the
+      programs give now. It is for reading with
+      <command>git diff</command> after the package changed, not for
+      making a failure go away. The chapters are built again after
+      it.</para>
+
+    <section xml:id="dev-books-examples-one">
+      <title>The Files of All Examples Lie Side by Side</title>
+      <para>The programs run in one directory that holds the files of
+        every example directory, so that a later chapter can use what
+        an earlier one wrote. A file therefore has a name no other
+        directory has: it begins with the ID of its chapter, and a
+        program writes its PDF under its own name,
+        <filename role="made">fonts-measure.pdf</filename> for
+        <filename>book/examples/04-fonts/fonts-measure.scaly</filename>.
+        The script fails at once when two directories have a file of
+        one name.</para>
+    </section>
+
+    <section xml:id="dev-books-examples-machine">
+      <title>What an Example Gives Is the Same on Every Machine</title>
+      <para>An example is compared byte for byte, so it prints nothing
+        that a machine decides: no path, no time, no font of the
+        system. The programs take their fonts and images from the data
+        of the tests, whose glyphs are rectangles; a chapter says so
+        where a reader would wonder. A command that cannot help
+        printing something of the machine cuts it out before it prints
+        (<filename>book/examples/01-install/install-fetch.cmd</filename>
+        shows the address in place of the path it fetched from). And
+        since the package writes the same bytes for the same calls,
+        the length and the sum of every example's PDF are part of what
+        is compared: a change to the package's output fails the books
+        until they are recorded and read again.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-books-checks">
+    <title>The Checks</title>
+    <para><indexterm significance="preferred"><primary><filename>book/tools/names.py</filename></primary></indexterm><indexterm><primary>checks of the books</primary></indexterm>One command runs what can be checked without the tool and
+      without an engine:</para>
+    <programlisting language="sh">python3 book/tools/build.py --check</programlisting>
+    <para>It compares every chapter with its template and then runs
+      the two scripts beside it.
+      <filename>book/tools/names.py</filename> reads every chapter and
+      holds what its markup claims:</para>
+    <variablelist>
+      <varlistentry>
+        <term><tag>filename</tag></term>
+        <listitem>
+          <para>is a file of the repository by its path from the root,
+            and is there; a directory has a slash at its end; a
+            pattern matches something. A file that is made, or lies
+            outside the repository, says
+            <literal>role="made"</literal>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><tag>function</tag>, <tag>methodname</tag>, <tag>property</tag>, <tag>classname</tag>, <tag>constant</tag></term>
+        <listitem>
+          <para>is a name of the sources: every part of it between
+            dots occurs as a word in the package, the tests, the tools
+            or the scripts and examples of the books.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><tag>envar</tag></term>
+        <listitem>
+          <para>is a variable one of these reads; a variable of
+            another program says whose it is with a
+            <literal>role</literal>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><tag>programlisting</tag>, <tag>screen</tag></term>
+        <listitem>
+          <para>a listing says its language, and one the stylesheets
+            can colour; a program and an output are taken from the
+            examples; a declaration quoted stands in the
+            source.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><tag>chapter</tag>, <tag>section</tag></term>
+        <listitem>
+          <para>have the IDs the pages need
+            (<xref linkend="dev-books-ids"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>What fails is said a line each, with the file and the line.
+      A word that is right and is refused -- an operator of PDF, a
+      table of a font, a word of Scaly -- is no name of these sources
+      and is marked up as what it is, a <tag>literal</tag>.</para>
+    <para><indexterm><primary><filename>book/tools/languages.py</filename></primary></indexterm><filename>book/tools/languages.py</filename> is for a set in
+      another language (<xref linkend="dev-books-languages"/>) and
+      says in one line that there is none.</para>
+    <para>The checks that need more are run by hand before a commit
+      that touches the books: the document is valid, the examples
+      pass, and the books are set without a message.</para>
+    <programlisting language="sh">xmllint --noout --valid book/pdf-book.xml
+book/examples/run.sh
+DAZZLE=<replaceable>dazzle</replaceable> book/tools/set.sh pdf <replaceable>out</replaceable>
+DAZZLE=<replaceable>dazzle</replaceable> book/tools/set.sh html <replaceable>out</replaceable>/html</programlisting>
+  </section>
+
+  <section xml:id="dev-books-setting">
+    <title>Setting the Books</title>
+    <para><indexterm significance="preferred"><primary><filename>book/tools/set.sh</filename></primary></indexterm><indexterm><primary>dazzle (the engine)</primary><secondary>sets the books</secondary></indexterm><indexterm><primary>outfit for DocBook</primary></indexterm>The books are set by dazzle, a DSSSL engine, with the
+      stylesheets for DocBook that the editor dazy brings: its outfit
+      for DocBook, which is a document type, an SGML declaration for
+      XML and stylesheets for print and for HTML. The engine writes
+      the PDFs of these books through the package they describe.
+      <filename>book/tools/set.sh</filename> does it:</para>
+    <variablelist>
+      <varlistentry>
+        <term><command>set.sh pdf</command> <replaceable>out</replaceable></term>
+        <listitem>
+          <para>writes a PDF for each book,
+            <filename role="made">pdf-install.pdf</filename>,
+            <filename role="made">pdf-user.pdf</filename> and
+            <filename role="made">pdf-developer.pdf</filename>: the
+            name of the package and the ID of the book without its
+            <literal>book-</literal>. The whole set is read for each,
+            and one book of it is set
+            (<filename>book/style/pdf-book.dsl</filename>); a
+            reference into another book names that book and is no link
+            there.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><command>set.sh html</command> <replaceable>out</replaceable></term>
+        <listitem>
+          <para>writes the pages of all three books into one
+            directory, with a first page that lists the books and
+            their contents, the style sheet and the script and file
+            of the search
+            (<filename>book/style/pdf-book-html.dsl</filename>). With
+            <envar>SET_PDFS</envar> saying where the PDFs lie, the
+            first page and the page of each book lead to them.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary><envar>DAZZLE</envar></primary></indexterm><indexterm><primary><envar>OUTFIT</envar></primary></indexterm>The engine is the program <envar>DAZZLE</envar> names, or
+      the <command>dazzle</command> on the
+      <envar role="system">PATH</envar>. The head of the script says
+      the rest: a third argument for a set in another language,
+      <option>-V</option> for a parameter of the stylesheets,
+      <envar>SET_PDF_PREFIX</envar> for other names of the PDFs,
+      <envar>SET_FONTS</envar> to fail on a machine without the fonts
+      the books want. An error of the engine fails the script; what the
+      engine says otherwise is shown.</para>
+
+    <section xml:id="dev-books-outfit">
+      <title>The Outfit Is a Copy That Is Not in the Repository</title>
+      <para>The document names its document type as
+        <filename role="made">docbook/dazy.dtd</filename>, beside
+        itself, and the stylesheets of the books name those of the
+        outfit as
+        <filename role="made">../docbook/dsssl/dazy.dsl</filename>. So
+        the books want a copy of the outfit in
+        <filename role="made">book/docbook/</filename>. The copy is
+        not committed -- <filename>.gitignore</filename> names it --,
+        because it is dazy's and is renewed from there:</para>
+      <programlisting language="sh">python3 <replaceable>dazy</replaceable>/docbook/outfit.py book/docbook</programlisting>
+      <para><filename>book/tools/set.sh</filename> sets with the outfit
+        whose script <envar>OUTFIT</envar> names, where that is set,
+        and lays it into its scratch directory; else with the copy in
+        <filename role="made">book/docbook/</filename>, where one is
+        laid; else, as in an export of a commit, with that of a
+        checkout of dazy beside this repository. An editor and
+        <command>xmllint</command> need the copy in its place; the
+        scripts of the checks do not. The books are written for the
+        version of the outfit they were last set with; a newer one may
+        set a page differently, and the books are looked at after it
+        is taken.</para>
+    </section>
+
+    <section xml:id="dev-books-tree">
+      <title>Setting Writes Nothing Into the Tree</title>
+      <para>The script copies the document, the chapters and the
+        stylesheets to a scratch directory, lays the outfit beside
+        them there and starts the engine there. Nothing it does
+        touches the tree, so the books can be set while a chapter is
+        being written, and from an export of a commit, which is how a
+        site sets them: from what is committed, not from what lies in
+        a checkout.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-books-adding">
+    <title>Adding a Chapter</title>
+    <orderedlist>
+      <listitem>
+        <para>Choose its ID; write
+          <filename role="made">book/chapters/</filename><replaceable>id</replaceable><filename role="made">.xml</filename>,
+          or its template in <filename>book/src/</filename> if it
+          shows programs.</para>
+      </listitem>
+      <listitem>
+        <para>Declare it as an entity at the head of
+          <filename>book/pdf-book.xml</filename> and name it where it
+          stands in its book.</para>
+      </listitem>
+      <listitem>
+        <para>Put its programs into a new directory under
+          <filename>book/examples/</filename>, record them, and read
+          what was recorded.</para>
+      </listitem>
+      <listitem>
+        <para>Run the checks (<xref linkend="dev-books-checks"/>).</para>
+      </listitem>
+    </orderedlist>
+    <para>A chapter of the <citetitle>Developer's Guide</citetitle>
+      says what its piece is for, how its parts work together, and
+      then what must hold: each rule a section with an ID and a title
+      that says the rule, and under it the rule, the reason, what goes
+      wrong otherwise and the test that holds it. No dates and no
+      story of how something was found: the reason for a rule is said
+      as a reason.</para>
+  </section>
+
+  <section xml:id="dev-books-languages">
+    <title>A Set in Another Language</title>
+    <para><indexterm><primary>languages of the books</primary></indexterm>The books are in English. A set in another language is a
+      second document beside the first,
+      <filename role="made">book/pdf-book.de.xml</filename> for
+      German, with its chapters in
+      <filename role="made">book/chapters/de/</filename> and their
+      templates in <filename role="made">book/src/de/</filename>,
+      under the same names. <filename>book/tools/set.sh</filename>
+      sets it when the language is its third argument, into a
+      directory of that name. The two sets stay in step by their IDs:
+      <filename>book/tools/languages.py</filename>, which
+      <filename>book/tools/build.py</filename> runs with its checks,
+      holds that the second set has the chapters of the first, each
+      with the same elements under the same IDs, the same number of
+      listings, and templates that take the same files -- a listing is
+      not translated, it is run again. There is no such set
+      yet.</para>
+  </section>
+</chapter>

@@ -1,0 +1,254 @@
+<chapter xml:id="ref-units">
+  <title>Units, Coordinates and Colours</title>
+  <para>This part is the reference: what every procedure takes and
+    answers. Its first chapter says what the numbers mean that all of
+    them share.</para>
+
+  <section xml:id="ref-units-lengths">
+    <title>A Length Is a Whole Number of Thousandths of a Point</title>
+    <para><indexterm significance="preferred"><primary>thousandths of a point</primary></indexterm><indexterm><primary>lengths, their unit</primary></indexterm>Every length -- a size of a page, a position, a font size, a
+      thickness, a radius, a spacing -- is an <literal>int</literal> in
+      thousandths of a point. There are 72 points to the inch, so:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>a length</entry>
+            <entry>in thousandths of a point</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>a point</entry>
+            <entry>1000</entry>
+          </row>
+          <row>
+            <entry>an inch</entry>
+            <entry>72000</entry>
+          </row>
+          <row>
+            <entry>a millimetre</entry>
+            <entry>72000 / 25.4, about 2835</entry>
+          </row>
+          <row>
+            <entry>a centimetre</entry>
+            <entry>about 28346</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary>page sizes</primary></indexterm><indexterm><primary>A4</primary></indexterm><indexterm><primary>Letter (paper size)</primary></indexterm>The usual sheets, upright, rounded to the unit:</para>
+    <informaltable>
+      <tgroup cols="3">
+        <thead>
+          <row>
+            <entry>sheet</entry>
+            <entry>width</entry>
+            <entry>height</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>A3 (297 by 420 mm)</entry>
+            <entry>841890</entry>
+            <entry>1190551</entry>
+          </row>
+          <row>
+            <entry>A4 (210 by 297 mm)</entry>
+            <entry>595276</entry>
+            <entry>841890</entry>
+          </row>
+          <row>
+            <entry>A5 (148 by 210 mm)</entry>
+            <entry>419528</entry>
+            <entry>595276</entry>
+          </row>
+          <row>
+            <entry>Letter (8.5 by 11 inches)</entry>
+            <entry>612000</entry>
+            <entry>792000</entry>
+          </row>
+          <row>
+            <entry>Legal (8.5 by 14 inches)</entry>
+            <entry>612000</entry>
+            <entry>1008000</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>A sheet on its side has the two numbers the other way
+      round. The program <literal>first-units</literal> of
+      <xref linkend="first"/> shows a function that converts
+      millimetres.</para>
+    <para>In the file a length stands in points, with as many of its
+      three decimals as are not zero: 72000 is written
+      <literal>72</literal>, 500 is <literal>0.5</literal>, 595276 is
+      <literal>595.276</literal>. Nothing is rounded on the way.</para>
+  </section>
+
+  <section xml:id="ref-units-coordinates">
+    <title>A Position Is Measured From the Top Left Corner</title>
+    <para><indexterm significance="preferred"><primary>coordinates</primary></indexterm>x grows to the right and y grows downwards, both from the
+      top left corner of the page that is open. The file itself counts
+      from the bottom left corner; the package turns every y round
+      with the height of the open page.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Text</term>
+        <listitem>
+          <para><indexterm><primary>baseline</primary></indexterm>is placed by the left end of its baseline.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>A rectangle, an image, a link</term>
+        <listitem>
+          <para>is given by its top left corner, its width and its
+            height.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>A circle</term>
+        <listitem>
+          <para>is given by its centre and its radius.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>A line, a point of a path</term>
+        <listitem>
+          <para>is given by its points. A line of a thickness lies
+            half on each side of them.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>A destination</term>
+        <listitem>
+          <para>is a height on its page, a y alone.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Nothing keeps a mark on the page: a position may be
+      negative or beyond the page's size, and what lies outside is in
+      the file and is not shown.</para>
+  </section>
+
+  <section xml:id="ref-units-fonts">
+    <title>Sizes, Widths and a Font's Own Units</title>
+    <para><indexterm><primary>units of a font</primary></indexterm><indexterm><primary>font size</primary></indexterm>A font size is a length like any other: 12000 is twelve
+      points. What is measured at a size -- by
+      <function>text_width</function>,
+      <function>unkerned_width</function>,
+      <function>line_height</function>, <function>descent</function>,
+      <function>underline</function>,
+      <function>score_thickness</function>, <function>strike</function>
+      and <function>cap_height</function> -- is answered in the unit
+      the size was given in. Whoever hands in thousandths of a point
+      gets thousandths of a point.</para>
+    <para>Three functions answer in the font's own units instead,
+      because they say what the font says and take no size:
+      <function>advance</function>, the width of one character;
+      <function>kern</function>, what a pair is moved by; and
+      <function>math_value</function>. <function>units</function> says
+      how many of these units make the size of the font: 1000 for a
+      standard font, and for a font given what its file says, often
+      1000 or 2048. A width at a size is the advance times the size
+      divided by the units.</para>
+    <para>Divisions are whole-number divisions and drop what is left
+      over. A width is computed from the sum of the advances and
+      kernings of a run, divided once at the end, so a long run is as
+      exact as a short one.</para>
+  </section>
+
+  <section xml:id="ref-units-colours">
+    <title>Colours</title>
+    <para><indexterm significance="preferred"><primary>colour</primary></indexterm>Colours are red, green and blue. They are given in two
+      ways:</para>
+    <itemizedlist>
+      <listitem>
+        <para><function>set_color</function>,
+          <function>fill_rectangle</function> and
+          <function>fill_circle</function> take three numbers, each
+          from 0 to 255.</para>
+      </listitem>
+      <listitem>
+        <para><function>begin_path</function> takes a colour as one
+          number, <literal>0xRRGGBB</literal>: red in the highest of
+          its three bytes. Here -1 means no colour: the path is not
+          filled, or its line is not drawn.</para>
+      </listitem>
+    </itemizedlist>
+    <para>The file has a colour as three numbers from 0 to 1 with three
+      decimals; a part of 200 is written as
+      <literal>0.784</literal>. Each of the 256 values comes out as a
+      number of its own. The package does not look at the numbers it
+      is given: one outside 0 to 255 is written as it computes, and a
+      reader makes of it what it will. Marks are in the colour space
+      of screens, DeviceRGB; there is no other.</para>
+  </section>
+
+  <section xml:id="ref-units-numbers">
+    <title>The Numbers a Document Hands Out</title>
+    <para><indexterm><primary>number</primary><secondary>of a font</secondary></indexterm><indexterm><primary>number</primary><secondary>of an image</secondary></indexterm>Fonts, images and entries of the outline are known by
+      numbers, each an <literal>int</literal>:</para>
+    <variablelist>
+      <varlistentry>
+        <term>A font</term>
+        <listitem>
+          <para>0 to 11 are the standard fonts
+            (<xref linkend="ref-font"/>). The fonts given to a document
+            are 12, 13 and so on, in the order they were given; these
+            numbers are good in that document only.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>An image</term>
+        <listitem>
+          <para>0, 1 and so on, in the order a document took them,
+            whatever kind they are. <function>clear</function> forgets
+            the images, and the count begins again.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>An entry of the outline</term>
+        <listitem>
+          <para>0, 1 and so on, in the order they were added.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>A page</term>
+        <listitem>
+          <para>has no number a program holds. Where a page is named
+            -- in <function>add_page_label</function>, in what
+            <function>destination_page</function> answers -- the first
+            page is 0.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary>-1 (the answer for what is refused)</primary></indexterm>-1 is the answer for what could not be taken or is not
+      there: a file that is no font or no image, a name no destination
+      has. It is an answer to look at, never a number to hand on: see
+      <xref linkend="ref-document-add-font"/> and
+      <xref linkend="ref-document-image-width"/> for what happens
+      otherwise.</para>
+  </section>
+
+  <section xml:id="ref-units-text">
+    <title>Text, Bytes and Paths</title>
+    <para><indexterm><primary>UTF-8</primary></indexterm><indexterm><primary><literal>Slice[u8]</literal></primary></indexterm>Text is UTF-8 wherever the package takes any: what is set,
+      a title, the title of an outline entry. It is handed over as a
+      <literal>Slice[u8]</literal>, a run of bytes; a string literal
+      of a program is one. A byte that begins no character of UTF-8 is
+      taken as U+FFFD, the replacement character, which a standard font
+      does not have. The names of destinations and the addresses of
+      links are bytes too; a name is best kept to ASCII letters,
+      digits, hyphens, underscores and full stops, which a file takes
+      as they are.</para>
+    <para>The bytes of a font file or an image file are a
+      <literal>Slice[u8]</literal> as well:
+      <literal>File.read_to_string(path).as_slice()</literal> reads a
+      file. The path <function>write</function> takes and the paths
+      <classname>PdfFontFiles</classname> takes and answers are values
+      of the type <literal>String</literal>.</para>
+    <para>A single character is a <literal>u32</literal>, its number
+      in Unicode: <literal>0x20AC</literal> for the euro.</para>
+  </section>
+</chapter>

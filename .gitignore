@@ -2,3 +2,5 @@
 *.pdf
 # the PDFs the tests read are inputs
 !tests/data/*.pdf
+# the outfit for DocBook the books are set with: a copy, laid by its script
+/book/docbook/

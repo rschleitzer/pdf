@@ -1,0 +1,32 @@
+package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.FontFiles.PdfFontFiles
+use pdf.Document.PdfDocument
+
+; the font files of a directory, and the file of a family in a style
+var files PdfFontFiles()
+files.scan(String("data"), 0)
+let regular_path files.find("Tiny", false, false)
+let bold_path files.find("Tiny", true, false)
+let italic_path files.find("Tiny", false, true)
+print "`files.count()` font files; regular: `regular_path`, bold: `bold_path`"
+if italic_path.get_length() = 0
+    print "the family has no italic"
+
+; a font is given as the bytes of its file and answers its number
+var doc PdfDocument()
+let regular doc.add_font(File.read_to_string(regular_path).as_slice())
+let bold doc.add_font(File.read_to_string(bold_path).as_slice())
+let none doc.add_font("a text is no font file, however long it may be")
+print "the fonts are `regular` and `bold`; what is no font answers `none`"
+
+doc.begin_page(300000, 120000)
+doc.text(bold, 16000, 20000, 35000, "Tiny Bold")
+let step doc.line_height(regular, 12000)
+doc.text(regular, 12000, 20000, 35000 + step, "Abc é Ω Ж € 中 😀")
+if doc.has_character(regular, 0x3B1) = false
+    print "the font has no alpha"
+doc.text(regular, 12000, 20000, 35000 + 2 * step, "alpha: α")
+doc.end_page()
+doc.write(String("fonts.pdf"))

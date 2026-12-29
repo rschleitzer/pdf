@@ -1,0 +1,23 @@
+package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+; millimetres as thousandths of a point: an inch is 25.4 mm and 72000 units
+function mm(length: int) returns int
+    (length * 720000 + 127) / 254
+
+let width mm(210)
+let height mm(297)
+let margin mm(25)
+var doc PdfDocument()
+doc.begin_page(width, height)
+let font PdfFont.select("Helvetica", false, false)
+; the first baseline: a margin from the top, and the size of the text below it
+doc.text(font, 12000, margin, margin + 12000, "25 mm from the left edge")
+; a rule along the bottom margin, half a point thick
+doc.line(margin, height - margin, width - margin, height - margin, 500)
+doc.end_page()
+doc.write(String("first-units.pdf"))
+print "the page: `width` by `height`, the margin: `margin`"

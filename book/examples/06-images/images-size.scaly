@@ -1,0 +1,40 @@
+package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Document.PdfDocument
+
+; the size an image file states for itself, without a document
+let file File.read_to_string("data/photo.jpg")
+var width 0
+var height 0
+var across 0
+var down 0
+if PdfDocument.probe(file.as_slice(), &width, &height)
+{
+    PdfDocument.resolution(file.as_slice(), &across, &down)
+    print "`width` by `height` pixels"
+    print "`across / 1000` by `down / 1000` pixels to the inch"
+    ; pixels, divided by pixels to the inch, times 72000 units to the inch
+    let wide width * 72000 / (across / 1000)
+    let high height * 72000 / (down / 1000)
+    print "its own size: `wide` by `high`"
+}
+
+; a PDF is taken as a drawing of its first page
+let page File.read_to_string("data/box.pdf")
+PdfDocument.pdf_size(page.as_slice(), &width, &height)
+print "the page of box.pdf: `width` by `height`"
+var doc PdfDocument()
+let box doc.add_pdf(page.as_slice())
+doc.begin_page(200000, 100000)
+doc.image(box, 20000, 20000, width * 4, height * 4)
+doc.end_page()
+doc.write(String("images-size.pdf"))
+
+; what is refused answers -1
+let png File.read_to_string("data/interlaced.png")
+let interlaced doc.add_png(png.as_slice())
+let pdf File.read_to_string("data/stream-resource.pdf")
+let other doc.add_pdf(pdf.as_slice())
+let wrong doc.add_jpeg(File.read_to_string("data/rgb.png").as_slice())
+print "refused: `interlaced` `other` `wrong`"

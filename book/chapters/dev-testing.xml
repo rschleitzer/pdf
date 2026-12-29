@@ -1,0 +1,328 @@
+<chapter xml:id="dev-testing">
+  <title>Tests and Tools</title>
+  <para>The package is held by one script that takes a few seconds:
+    twelve programs that each build something and print one line, and
+    two checks that files of the repository are what they are said to
+    be. Two tools generate what nobody should write by hand. And the
+    programs of these books are a second suite beside the first. This
+    chapter says how each works and what a change owes them.</para>
+
+  <section xml:id="dev-testing-run">
+    <title>One Script</title>
+    <para><indexterm significance="preferred"><primary><filename>tests/run.sh</filename></primary></indexterm><indexterm><primary>tests</primary><secondary>running them</secondary></indexterm>The tests are run from anywhere; the script goes to the root
+      of the repository itself:</para>
+    <programlisting language="sh">tests/run.sh
+tests/run.sh <replaceable>path-to-scaly</replaceable>
+SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
+    <para><indexterm><primary><envar>SCALY</envar></primary></indexterm>It takes the tool from its argument, else from the variable
+      <envar>SCALY</envar>, else the <command>scaly</command> on the
+      <envar role="system">PATH</envar>, and says so and ends with
+      status 2 if there is none. Then it does three things:</para>
+    <orderedlist>
+      <listitem>
+        <para>Every <filename>tests/*.scaly</filename> is built with
+          <command>scaly build</command> into a scratch directory and
+          run. A test passes when it ends with status 0 and the line
+          it printed is, character for character, the line its source
+          has behind <literal>; Expected:</literal>.</para>
+      </listitem>
+      <listitem>
+        <para><command>python3 tools/metrics.py --check</command>: the
+          width table in the tree is what its generator
+          writes.</para>
+      </listitem>
+      <listitem>
+        <para><command>scaly publish --check</command>: no published
+          version of the package was changed
+          (<xref linkend="dev-change"/>). The same command also says
+          when the number of the version being written understates
+          what it changed; the script counts only the first as a
+          failure and prints the second in a line that begins with
+          <literal>SKIP</literal>, so before a version is published
+          the command is run by itself.</para>
+      </listitem>
+    </orderedlist>
+    <para>The line <literal>pdf:</literal> with the two numbers counts
+      what passed and what failed, and each
+      failure has a line of its own under it: the test, how it ended,
+      what it printed in place of what was expected. The status is 0
+      when nothing failed.</para>
+    <para><indexterm><primary>working directory of a build</primary></indexterm>The script must stand in the root when it builds, and does:
+      the tool finds a package that a program declares without an
+      address in the directory <filename>packages/</filename> of the
+      directory it is started in, and the tests declare
+      <literal>package pdf 0.2.0</literal> so. They also name their
+      data as <filename>tests/data/</filename> from there. A test
+      built by hand is built at the root too.</para>
+  </section>
+
+  <section xml:id="dev-testing-program">
+    <title>A Test Program</title>
+    <para><indexterm><primary>tests</primary><secondary>the shape of one</secondary></indexterm>Each test is a whole program with a
+      <literal>main</literal>. Its head comment says what the test is
+      about and then, word by word, what each part of its one line of
+      output means; the line <literal>; Expected:</literal> under
+      that is the output itself. The program makes a document, calls
+      what it tests, asks the document for its bytes with
+      <function>finish</function>, and looks at them in two ways: it
+      counts how often a piece of text that must be in the file is
+      there -- the content of a page is not compressed, so an operator
+      or an object can be searched for as text --, and it prints the
+      length of the file and the sum of its bytes.</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>test</entry>
+            <entry>what it holds</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><filename>tests/hello.scaly</filename></entry>
+            <entry>the smallest document: the three families, a
+              colour, a rule, a filled rectangle, a destination, a
+              page label; a width from the metrics</entry>
+          </row>
+          <row>
+            <entry><filename>tests/circles.scaly</filename></entry>
+            <entry>circles drawn and filled</entry>
+          </row>
+          <row>
+            <entry><filename>tests/paths.scaly</filename></entry>
+            <entry>paths: filled with a hole, drawn, both; ends and
+              corners; the colour afterwards</entry>
+          </row>
+          <row>
+            <entry><filename>tests/states.scaly</filename></entry>
+            <entry>save and restore, clipping, turning and scaling;
+              the colour after a restore</entry>
+          </row>
+          <row>
+            <entry><filename>tests/fonts.scaly</filename></entry>
+            <entry>fonts found by family and style, given, measured
+              and embedded as subsets; a character beyond the basic
+              plane, a composed glyph, a refused file; pages set,
+              cleared and set again; a title outside ASCII</entry>
+          </row>
+          <row>
+            <entry><filename>tests/opentype.scaly</filename></entry>
+            <entry>a font with PostScript outlines, embedded whole;
+              the version of the file; the MATH constants</entry>
+          </row>
+          <row>
+            <entry><filename>tests/kerning.scaly</filename></entry>
+            <entry>kerning from the GPOS table by pairs and by
+              classes, from the old table, and what must not count;
+              text set and measured with and without</entry>
+          </row>
+          <row>
+            <entry><filename>tests/lines.scaly</filename></entry>
+            <entry>the height and the descent of a line for the four
+              ways a font states them, and for a standard font</entry>
+          </row>
+          <row>
+            <entry><filename>tests/images.scaly</filename></entry>
+            <entry>a JPEG and four kinds of PNG taken, one with a soft
+              mask; an interlaced one and a text refused; a damaged
+              one written as nothing</entry>
+          </row>
+          <row>
+            <entry><filename>tests/forms.scaly</filename></entry>
+            <entry>the first page of a PDF as a form with its matrix;
+              a PDF with a stream among its resources refused</entry>
+          </row>
+          <row>
+            <entry><filename>tests/links.scaly</filename></entry>
+            <entry>links to an address and to a destination set later,
+              an address escaped</entry>
+          </row>
+          <row>
+            <entry><filename>tests/outline.scaly</filename></entry>
+            <entry>the outline: levels, counts, a title in
+              UTF-16</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary>tests</primary><secondary>looking at the file one wrote</secondary></indexterm>All but <filename>tests/lines.scaly</filename>, which builds
+      no file, write their file when they are given a name, so that it
+      can be looked at in a reader:</para>
+    <programlisting language="sh">scaly build tests/paths.scaly -o <replaceable>scratch</replaceable>/paths
+<replaceable>scratch</replaceable>/paths <replaceable>scratch</replaceable>/paths.pdf</programlisting>
+    <para><indexterm><primary><envar>SCALY_POISON</envar></primary></indexterm>The script runs every test with
+      <envar>SCALY_POISON</envar> set to 1. That turns on a mode of
+      Scaly's memory in which every piece of memory that is given back
+      is overwritten first. A program that reads memory it no longer
+      owns then fails where it does so, instead of passing because the
+      old bytes happened to be still there. With slices into buffers
+      that grow, that is the mistake this code would make.</para>
+  </section>
+
+  <section xml:id="dev-testing-tools">
+    <title>The Two Tools</title>
+    <variablelist>
+      <varlistentry>
+        <term><filename>tools/metrics.py</filename></term>
+        <listitem>
+          <para><indexterm significance="preferred"><primary><filename>tools/metrics.py</filename></primary></indexterm><indexterm><primary>font metrics files</primary></indexterm>writes
+            <filename>packages/pdf/0.2.0/pdf/Metrics.scaly</filename>,
+            the widths of the eight proportional standard fonts for
+            the codes 32 to 255 of their encoding, from the Adobe Font
+            Metrics files in <filename>tools/afm/</filename>. It
+            finds the version directory itself, the highest one the
+            tree holds. With <option>--check</option> it writes
+            nothing and says whether the file in the tree is what it
+            would write. The metrics files are Adobe's and may be
+            passed on with their notice,
+            <filename>tools/afm/MustRead.html</filename>; the
+            directory has the files of nine fonts, of which the script
+            reads eight: every glyph of Courier is 600 wide, and the
+            code says so without a table.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>tools/tinyfont.py</filename></term>
+        <listitem>
+          <para><indexterm significance="preferred"><primary><filename>tools/tinyfont.py</filename></primary></indexterm><indexterm significance="preferred"><primary>fonts of the tests</primary></indexterm>writes the eight fonts of
+            <filename>tests/data/</filename>. They are fonts only in
+            form: every glyph is a rectangle as wide and as high as
+            its code makes it, and one glyph, the e with an acute
+            accent, is composed of two others. Each font is made for
+            what a test asks: a regular one with a character beyond
+            the basic plane and so both kinds of character map; a bold
+            one with the map of the basic plane alone; one with
+            PostScript outlines and a MATH table; one whose GPOS table
+            kerns, with entries that must not count; one with the
+            old kerning table alone; and three whose OS/2 table states
+            the line in the three ways there are. The script takes no
+            arguments and writes the files anew.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Both need python3 and nothing beside its standard library.
+      The images and the two PDF files of
+      <filename>tests/data/</filename> are kept as files; no script
+      writes them.</para>
+  </section>
+
+  <section xml:id="dev-testing-examples">
+    <title>The Programs of These Books</title>
+    <para><indexterm><primary><filename>book/examples/run.sh</filename></primary></indexterm><indexterm significance="preferred"><primary><filename>book/tools/pdfcheck.py</filename></primary></indexterm>Every program the three books show lies under
+      <filename>book/examples/</filename>, and
+      <filename>book/examples/run.sh</filename> builds and runs them
+      all, as a user would write them, with the address of the package
+      in their declaration. It holds what each printed against what
+      the book shows, and reads every PDF they wrote again with
+      <filename>book/tools/pdfcheck.py</filename>: that the table of
+      the file leads to every object, that every stream is as long as
+      it says, that the pages counted are there; and what is in the
+      file -- its length and the sum of its bytes, its pages, fonts,
+      images, links, destinations, outline -- is compared with what
+      was recorded. Where poppler's <command>pdfinfo</command> is on
+      the machine, each file is read by that as well.
+      <xref linkend="dev-books"/> has the details.</para>
+    <para>The two suites overlap on purpose. The tests of the package
+      hold single capabilities and their edges; the examples hold that
+      the package does, call for call, what its books tell a user.
+      A change to the bytes of a file fails both.</para>
+  </section>
+
+  <section xml:id="dev-testing-must">
+    <title>What Must Hold</title>
+
+    <section xml:id="dev-testing-bytes">
+      <title>A Test That Builds a File Prints Its Length and the Sum of Its Bytes</title>
+      <para><indexterm significance="preferred"><primary>sum of the bytes of a file</primary></indexterm><indexterm><primary>same bytes</primary><secondary>how the tests hold them</secondary></indexterm>The bytes of a file for given calls are what users lean
+        on (<xref linkend="dev-file-same-bytes"/>), and this is where
+        that is held. A test adds up the bytes of the finished file
+        modulo 65521 and prints the length and that sum in its line,
+        behind the word <literal>bytes</literal>: nine of the twelve
+        do,
+        <filename>tests/opentype.scaly</filename> prints the length
+        alone, and <filename>tests/kerning.scaly</filename> and
+        <filename>tests/lines.scaly</filename> hold numbers that are
+        measured. Whatever a change does to a file these tests build
+        -- one digit of a coordinate, the order of two keys of a
+        dictionary -- shows as another sum.</para>
+      <para>So a failing sum is never mended by itself. First the
+        change is understood: which bytes moved and why. If they were
+        meant to move, the expected line is changed in the same
+        commit, and the commit says that the output changed; the
+        engine built on the package has files to renew then. If they
+        were not, the change is wrong. A new test that builds a file
+        prints the two numbers as the others do.</para>
+    </section>
+
+    <section xml:id="dev-testing-expected">
+      <title>A Test Says in Its Head What Its Line Means</title>
+      <para>The expected line of a test is a row of words and
+        numbers. What makes it readable a year later is the comment
+        above it, which names every word of the line and says what the
+        number behind it is and why it is that number:
+        <filename>tests/lines.scaly</filename> derives each of its
+        heights from the values <filename>tools/tinyfont.py</filename>
+        wrote into the font. A check that is added to a test is added
+        to that comment. A number in an expected line that nobody can
+        derive is a number nobody will dare to change.</para>
+    </section>
+
+    <section xml:id="dev-testing-fonts-written">
+      <title>The Fonts of the Tests Are Written by a Script and Belong to Nobody Else</title>
+      <para>No font file of a foundry lies in the repository, and none
+        comes in. A font that a test needs -- one with a table in a
+        form not covered yet, one that is damaged in a certain way --
+        is a new font written by
+        <filename>tools/tinyfont.py</filename>, as the eight are. That
+        keeps the repository free of anybody's licence, keeps the
+        fonts a few kilobytes small, and makes every number a test
+        expects one that can be read off the script. The script is run
+        again when it is changed, and the fonts it wrote are committed
+        with it. No check holds that the fonts in the tree are what
+        the script writes, as one holds the width table: after
+        running the script, git says whether a font changed.</para>
+    </section>
+
+    <section xml:id="dev-testing-generated">
+      <title>The Width Table Is Generated, Never Edited</title>
+      <para><filename>packages/pdf/0.2.0/pdf/Metrics.scaly</filename>
+        says in its head that it is generated. A width that seems
+        wrong is looked up in the metrics file of its font; a change
+        to the table's form is a change to
+        <filename>tools/metrics.py</filename>, which is then run. The
+        check of <filename>tests/run.sh</filename> fails for a table
+        that was touched by hand, and for a generator that was changed
+        without being run.</para>
+    </section>
+
+    <section xml:id="dev-testing-skip">
+      <title>What Cannot Be Asked Is Skipped by Name, Never Passed</title>
+      <para><indexterm><primary>SKIP</primary></indexterm>The check of the published versions asks the repository's
+        remote, <literal>origin</literal>, what is published there,
+        and cannot always: there may be
+        no network, no git repository around the tree, or a tool too
+        old to know the command. The script then prints a line that
+        begins with <literal>SKIP publish --check</literal> and gives
+        the reason, and counts neither a pass nor a failure. A check
+        that could not run is said; it is not counted among those that
+        held. (The branch that prints the line is wider than it
+        should be: it also takes an answer of the command that is no
+        inability, the understated number named above.) <filename>book/examples/run.sh</filename> does the same
+        for a command that needs something the machine does not have.
+        Whoever reads a result reads the lines above the count.</para>
+    </section>
+
+    <section xml:id="dev-testing-new">
+      <title>A New Capability Comes With Its Test, and With What It Refuses</title>
+      <para>Every capability of the package has a test that uses it
+        and looks at the file, and the tests of things that take a
+        file -- a font, an image, a PDF -- each hand over something
+        that must be refused as well, and look at the -1. A new
+        procedure comes with a new test or a new part of one: what it
+        writes, found in the bytes; what it answers at its edges; and
+        the length and the sum. Where it reads a file, the file is one
+        that a script of the repository writes or that is small and
+        nobody else's.</para>
+    </section>
+  </section>
+</chapter>

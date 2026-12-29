@@ -1,0 +1,203 @@
+<chapter xml:id="images">
+  <title>Images</title>
+  <para>A document takes photographs as JPEG files, drawings and
+    screen pictures as PNG files, and the first page of a PDF as a
+    drawing. An image is taken once and may be placed any number of
+    times, at any size.</para>
+  <para>The pictures of this chapter are those the package's tests
+    use, 40 pixels wide and 20 high:
+    <filename>tests/data/photo.jpg</filename>, a field of colours that
+    run from blue and magenta at the top to green and yellow at the
+    bottom; <filename>tests/data/alpha.png</filename>, an orange red
+    that is transparent at its left edge and solid at its right; and
+    <filename>tests/data/box.pdf</filename>, a page of 20 by 14 points
+    with a rectangle and its two diagonals.</para>
+
+  <section xml:id="images-placing">
+    <title>Taking an Image and Placing It</title>
+    <programlisting language="scaly">package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Document.PdfDocument
+
+var doc PdfDocument()
+; an image is taken as the bytes of its file and answers its number
+let photo doc.add_jpeg(File.read_to_string("data/photo.jpg").as_slice())
+let drawing doc.add_png(File.read_to_string("data/alpha.png").as_slice())
+print "the photograph is image `photo`, the drawing image `drawing`"
+let across doc.image_width(photo)
+let down doc.image_height(photo)
+print "the photograph: `across` by `down` pixels"
+
+doc.begin_page(300000, 160000)
+; two inches wide, as high as its proportions make it
+let wide 144000
+let high wide * doc.image_height(photo) / doc.image_width(photo)
+doc.image(photo, 20000, 20000, wide, high)
+
+; the drawing has an alpha channel: what lies under it shows through
+doc.fill_rectangle(180000, 20000, 100000, 60000, 250, 220, 120)
+doc.image(drawing, 190000, 30000, 80000, 40000)
+; the same image once more, small: it is in the file once
+doc.image(drawing, 20000, 110000, 40000, 20000)
+doc.end_page()
+doc.write(String("images.pdf"))</programlisting>
+    <screen>the photograph is image 0, the drawing image 1
+the photograph: 40 by 20 pixels</screen>
+    <para>The page shows the field of colours two inches wide and one
+      high at the top left; at the top right a yellow rectangle with
+      the red drawing on it, through whose left half the yellow shows;
+      and the drawing once more, small, below the photograph, where the
+      white of the page shows through it.</para>
+    <variablelist>
+      <varlistentry>
+        <term><function>add_jpeg</function>, <function>add_png</function></term>
+        <listitem>
+          <para><indexterm><primary><function>add_jpeg</function></primary></indexterm><indexterm><primary><function>add_png</function></primary></indexterm>take the bytes of a file and answer the number of the
+            image: 0 for the first image a document takes, 1 for the
+            next. The program reads the file itself;
+            <literal>File.read_to_string</literal> of the standard
+            library reads any file, text or not. Each of the two
+            procedures takes its own kind of file only, and answers -1
+            for anything else.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>image</function></term>
+        <listitem>
+          <para><indexterm><primary><function>image</function></primary></indexterm>places an image on the open page: its number, the top left
+            corner of a rectangle, and the rectangle's width and
+            height. The image is stretched to fill the rectangle,
+            whatever its own proportions are.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>image_width</function>, <function>image_height</function></term>
+        <listitem>
+          <para><indexterm><primary><function>image_width</function></primary></indexterm><indexterm><primary><function>image_height</function></primary></indexterm><indexterm><primary>proportions of an image</primary></indexterm>answer the pixels of an image taken, from which the
+            program computes the height that goes with a width.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary>transparency</primary></indexterm><indexterm><primary>alpha channel</primary></indexterm>A PNG may say for every pixel how much of what lies under it
+      shows through: an alpha channel. The package carries that into
+      the file, and the program does nothing for it but place the
+      image after what is to lie under it.</para>
+    <screen>version 1.4
+bytes 5321 sum 49952
+pages 1
+page 1: 300 x 160 points, 137 bytes of content, 0 links
+image in object 3: 40 x 20, 8 bits, DeviceRGB, DCTDecode, 782 bytes
+image in object 4: 40 x 20, 8 bits, DeviceRGB, RunLengthDecode, 2420 bytes, soft mask in object 5
+image in object 5: 40 x 20, 8 bits, DeviceGray, RunLengthDecode, 801 bytes</screen>
+    <para>The file holds three image objects for the two images: the
+      photograph, as the JPEG file has it; the colours of the drawing;
+      and its transparency as an image of its own, which the file calls
+      a soft mask. The drawing is placed twice and is in the file once.
+      <xref linkend="ref-images"/> says which files go in as they are
+      and which are decoded.</para>
+  </section>
+
+  <section xml:id="images-size">
+    <title>The Size of an Image, and a PDF as an Image</title>
+    <para><indexterm><primary>size of an image</primary></indexterm><indexterm><primary>resolution of an image</primary></indexterm>An image has no size on paper until a program gives it one.
+      Many files state a resolution, though -- so many pixels to the
+      inch --, and with that a size of their own. Three procedures read
+      a file without a document; they are called on the type, not on a
+      document:</para>
+    <programlisting language="scaly">package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Document.PdfDocument
+
+; the size an image file states for itself, without a document
+let file File.read_to_string("data/photo.jpg")
+var width 0
+var height 0
+var across 0
+var down 0
+if PdfDocument.probe(file.as_slice(), &amp;width, &amp;height)
+{
+    PdfDocument.resolution(file.as_slice(), &amp;across, &amp;down)
+    print "`width` by `height` pixels"
+    print "`across / 1000` by `down / 1000` pixels to the inch"
+    ; pixels, divided by pixels to the inch, times 72000 units to the inch
+    let wide width * 72000 / (across / 1000)
+    let high height * 72000 / (down / 1000)
+    print "its own size: `wide` by `high`"
+}
+
+; a PDF is taken as a drawing of its first page
+let page File.read_to_string("data/box.pdf")
+PdfDocument.pdf_size(page.as_slice(), &amp;width, &amp;height)
+print "the page of box.pdf: `width` by `height`"
+var doc PdfDocument()
+let box doc.add_pdf(page.as_slice())
+doc.begin_page(200000, 100000)
+doc.image(box, 20000, 20000, width * 4, height * 4)
+doc.end_page()
+doc.write(String("images-size.pdf"))
+
+; what is refused answers -1
+let png File.read_to_string("data/interlaced.png")
+let interlaced doc.add_png(png.as_slice())
+let pdf File.read_to_string("data/stream-resource.pdf")
+let other doc.add_pdf(pdf.as_slice())
+let wrong doc.add_jpeg(File.read_to_string("data/rgb.png").as_slice())
+print "refused: `interlaced` `other` `wrong`"</programlisting>
+    <screen>40 by 20 pixels
+72 by 72 pixels to the inch
+its own size: 40000 by 20000
+the page of box.pdf: 20000 by 14000
+refused: -1 -1 -1</screen>
+    <variablelist>
+      <varlistentry>
+        <term><function>PdfDocument.probe</function></term>
+        <listitem>
+          <para><indexterm><primary><function>probe</function></primary></indexterm>reads the pixels of a JPEG or a PNG from the head of the
+            file into the two variables handed to it, and answers
+            whether it could. A program can so plan a page before it
+            takes any image.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>PdfDocument.resolution</function></term>
+        <listitem>
+          <para><indexterm><primary><function>resolution</function></primary></indexterm>reads the resolution a file states, across and down, in
+            thousandths of a pixel to the inch. A file that states
+            none, like the photograph here, is taken at 72 to the inch,
+            where a pixel is a point.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>PdfDocument.pdf_size</function></term>
+        <listitem>
+          <para><indexterm><primary><function>pdf_size</function></primary></indexterm>reads the size of the first page of a PDF, in thousandths
+            of a point.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary><function>add_pdf</function></primary></indexterm><indexterm><primary>PDF as an image</primary></indexterm><function>add_pdf</function> takes the first page of a PDF
+      file as an image. It is placed with <function>image</function>
+      like any other, here at four times its size, and stays what it
+      was, lines and text that are sharp at any size: the page of the
+      program shows the rectangle with its diagonals, 80 by 56
+      points.</para>
+    <screen>version 1.4
+bytes 903 sum 60421
+pages 1
+page 1: 200 x 100 points, 31 bytes of content, 0 links
+form in object 3: box 0 0 20 14, 71 bytes of content</screen>
+    <para><indexterm><primary>image files</primary><secondary>refused</secondary></indexterm>The last lines show what is refused. An interlaced PNG is
+      not taken; of PDF files those are taken whose page needs nothing
+      but its own drawing instructions, and
+      <filename>tests/data/stream-resource.pdf</filename>, whose page
+      has an image of its own, is not; and a PNG handed to
+      <function>add_jpeg</function> is no JPEG. Each answers -1. A
+      program looks at the number before it goes on:
+      <function>image</function> places nothing for a number that is no
+      image, but <function>image_width</function> and
+      <function>image_height</function> must not be asked about
+      one.</para>
+  </section>
+</chapter>

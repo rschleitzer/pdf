@@ -1,0 +1,27 @@
+package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Document.PdfDocument
+
+var doc PdfDocument()
+; an image is taken as the bytes of its file and answers its number
+let photo doc.add_jpeg(File.read_to_string("data/photo.jpg").as_slice())
+let drawing doc.add_png(File.read_to_string("data/alpha.png").as_slice())
+print "the photograph is image `photo`, the drawing image `drawing`"
+let across doc.image_width(photo)
+let down doc.image_height(photo)
+print "the photograph: `across` by `down` pixels"
+
+doc.begin_page(300000, 160000)
+; two inches wide, as high as its proportions make it
+let wide 144000
+let high wide * doc.image_height(photo) / doc.image_width(photo)
+doc.image(photo, 20000, 20000, wide, high)
+
+; the drawing has an alpha channel: what lies under it shows through
+doc.fill_rectangle(180000, 20000, 100000, 60000, 250, 220, 120)
+doc.image(drawing, 190000, 30000, 80000, 40000)
+; the same image once more, small: it is in the file once
+doc.image(drawing, 20000, 110000, 40000, 20000)
+doc.end_page()
+doc.write(String("images.pdf"))

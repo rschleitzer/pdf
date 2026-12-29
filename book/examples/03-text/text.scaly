@@ -1,0 +1,42 @@
+package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+let width 595276
+let left 72000
+let right width - 72000
+var doc PdfDocument()
+doc.begin_page(width, 841890)
+
+; a heading, centred between the margins
+let heavy PdfFont.select("Helvetica", true, false)
+let title "Tides at the Harbour"
+let wide doc.text_width(heavy, 18000, title)
+doc.text(heavy, 18000, left + (right - left - wide) / 2, 90000, title)
+
+; three lines, each a line of the font below the one before
+let serif PdfFont.select("Times", false, false)
+let step doc.line_height(serif, 11000)
+var y 130000
+doc.text(serif, 11000, left, y, "High water is twice a day,")
+y := y + step
+doc.text(serif, 11000, left, y, "about fifty minutes later each day.")
+y := y + step
+let italic PdfFont.select("Times", false, true)
+doc.text(italic, 11000, left, y, "Spring tides follow the moon.")
+
+; a number set flush right, in red; then black again
+let mono PdfFont.select("Courier", false, false)
+let figure "4.20 m"
+doc.set_color(200, 0, 0)
+let figure_wide doc.text_width(mono, 11000, figure)
+doc.text(mono, 11000, right - figure_wide, 130000, figure)
+doc.set_color(0, 0, 0)
+
+; letters spaced out by a point and a half
+doc.spaced_text(heavy, 9000, left, 200000, "TIDE TABLE", 1500)
+doc.end_page()
+doc.write(String("text.pdf"))
+print "the heading is `wide` wide, a line of Times at 11 points `step` high"

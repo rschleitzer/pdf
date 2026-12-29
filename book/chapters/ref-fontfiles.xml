@@ -1,0 +1,109 @@
+<chapter xml:id="ref-fontfiles">
+  <title>PdfFontFiles: the Font Files of a Directory</title>
+  <para><indexterm significance="preferred"><primary><classname>PdfFontFiles</classname></primary></indexterm><indexterm significance="preferred"><primary>font files</primary></indexterm>A text asks for a font by the name of its family and its
+    style; a document wants the bytes of a file. A
+    <classname>PdfFontFiles</classname>, of the module
+    <literal>pdf.FontFiles</literal>, stands between the two: it reads
+    from every font file of a directory what the file calls its family
+    and which style it says it has, and answers the path of the file
+    for a family and a style. It reads files and knows nothing of
+    documents; one such value serves any number of them.</para>
+  <programlisting language="scaly" role="source">use pdf.FontFiles.PdfFontFiles</programlisting>
+  <programlisting language="scaly" role="source">var files PdfFontFiles()</programlisting>
+
+  <section xml:id="ref-fontfiles-family">
+    <title>What a Family Is</title>
+    <para><indexterm><primary>family name</primary><secondary>of a font file</secondary></indexterm><indexterm><primary>style of a font</primary></indexterm>A family is what a font file calls its family in its table
+      of names: the name with the number 1, the one that the four
+      styles regular, bold, italic and bold italic of a typeface
+      share. A cut beyond those four -- a light one, a condensed one
+      -- usually has a family name of its own there, and is found
+      under that name. Where a file has the name in several languages
+      and forms, a Windows name in English is taken before any other.
+      A character of the name outside ASCII is kept as a question
+      mark.</para>
+    <para>The style is two bits of the file's head, which say whether
+      the font is bold and whether it is italic. The words in a file's
+      name -- <filename role="made">Regular</filename>,
+      <filename role="made">BdIt</filename> -- are not looked at, and
+      neither is the name of the file.</para>
+  </section>
+
+  <section xml:id="ref-fontfiles-procedures">
+    <title>The Procedures</title>
+
+    <section xml:id="ref-fontfiles-scan">
+      <title><function>scan</function></title>
+      <programlisting language="scaly" role="source">procedure scan(mutable this, directory: String, depth: int)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>scan</function></primary></indexterm>Takes the font files of a directory and of the directories
+        in it, as many levels down as <literal>depth</literal> says: 0
+        is the directory alone, 1 the directories in it as well. A
+        font file is one whose name ends in
+        <filename role="made">.ttf</filename> or
+        <filename role="made">.otf</filename>, all in small letters or
+        all in capitals, and that is a TrueType font or an OpenType font with
+        PostScript outlines with a family name. Anything else is
+        passed over without a word: a file of another kind under such
+        a name, a font collection
+        (<filename role="made">.ttc</filename>), a directory that is
+        not there.</para>
+      <para>Of each file only its head, the list of its tables and
+        its table of names are read, a small part of the file, so
+        that the fonts of a whole system are scanned quickly.</para>
+      <para>Several directories are taken by several calls. A
+        directory scanned twice has its files in the list twice,
+        which <function>count</function> shows and
+        <function>find</function> does not mind.</para>
+    </section>
+
+    <section xml:id="ref-fontfiles-add-file">
+      <title><function>add_file</function></title>
+      <programlisting language="scaly" role="source">procedure add_file(mutable this, path: String)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>add_file</function></primary></indexterm>Takes one font file by its path, whatever its name ends in,
+        under the same conditions; <function>scan</function> calls it
+        for every file it finds.</para>
+    </section>
+
+    <section xml:id="ref-fontfiles-count">
+      <title><function>count</function></title>
+      <programlisting language="scaly" role="source">function count(this) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>count</function></primary></indexterm>Answers how many font files were taken.</para>
+    </section>
+
+    <section xml:id="ref-fontfiles-find">
+      <title><function>find</function></title>
+      <programlisting language="scaly" role="source">function find(this, family: Slice[u8], bold: bool, italic: bool) returns String</programlisting>
+      <para><indexterm significance="preferred"><primary><function>find</function></primary></indexterm>Answers the path of the file of a family in a style, as
+        <function>scan</function> built it from the directory it was
+        given, or an empty <literal>String</literal> when there is
+        none. The family must be the whole name, with the ASCII
+        letters in any case: <quote>tiny</quote> finds the family
+        Tiny, and <quote>Tin</quote> finds nothing. A family's
+        name is kept in ASCII, with a question mark for every letter
+        outside it: such a family is found only when it is asked for
+        with the question mark in that letter's place. The style must be
+        the font's own: asked for a bold italic of a family that has
+        only a regular and a bold font, <function>find</function>
+        answers the empty path and not the nearest font. Where
+        several files fit, the first one taken is answered.</para>
+      <para>A program looks at the length of the path before it reads
+        the file. If it does not, it reads nothing, hands no bytes to
+        <function>add_font</function>, and gets -1 from there.</para>
+    </section>
+
+    <section xml:id="ref-fontfiles-lower">
+      <title><function>lower</function></title>
+      <programlisting language="scaly" role="source">function lower(c: u8) returns u8</programlisting>
+      <para><indexterm significance="preferred"><primary><function>lower</function></primary></indexterm>What <function>find</function> compares with: a capital
+        ASCII letter as its small one, any other byte as it
+        is.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-fontfiles-others">
+    <title>What a Program Does Not Call</title>
+    <para><function>read_file</function> and <function>read</function>
+      are the pieces of <function>add_file</function> that read a file
+      that is open; they are the type's own.</para>
+  </section>
+</chapter>

@@ -1,0 +1,33 @@
+package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.FontFiles.PdfFontFiles
+use pdf.Document.PdfDocument
+
+var files PdfFontFiles()
+files.scan(String("data"), 0)
+var doc PdfDocument()
+let path files.find("Tiny Kern", false, false)
+let font doc.add_font(File.read_to_string(path).as_slice())
+
+; a pair that kerns, in the font's own units, and what it does to a width
+let pair doc.kern(font, 0x41, 0x56)
+let kerned doc.text_width(font, 12000, "AVA")
+let plain doc.unkerned_width(font, 12000, "AVA")
+print "A V kerns by `pair` of `doc.units(font)` units"
+print "AVA at 12 points: `kerned` kerned, `plain` without"
+
+doc.begin_page(300000, 120000)
+doc.text(font, 12000, 20000, 40000, "AVA")
+doc.unkerned_text(font, 12000, 20000 + kerned + 12000, 40000, "AVA", 0)
+
+; a word underlined: the font says where the line goes and how thick it is
+let word "To"
+let below doc.underline(font, 12000)
+let thick doc.score_thickness(font, 12000)
+doc.text(font, 12000, 20000, 80000, word)
+let end 20000 + doc.text_width(font, 12000, word)
+doc.line(20000, 80000 + below, end, 80000 + below, thick)
+doc.end_page()
+doc.write(String("fonts-measure.pdf"))
+print "the underline lies `below` below the baseline and is `thick` thick"

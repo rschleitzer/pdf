@@ -1,0 +1,255 @@
+<chapter xml:id="dev-change">
+  <title>How a Change Is Made, and a Version Published</title>
+  <para>The package is small, and it is built on: a change is easy to
+    make and reaches every program that uses the package. This chapter
+    says what those programs rely on, the way a change takes from the
+    first line to the commit, and how a version gets its number and is
+    published.</para>
+
+  <section xml:id="dev-change-users">
+    <title>What the Users of the Package Lean On</title>
+    <para><indexterm><primary>users of the package</primary></indexterm>A program that uses the package, and above all one that is
+      built on it as the engine dazzle is, relies on four things. Each
+      can be broken by a change that passes for an improvement.</para>
+    <variablelist>
+      <varlistentry>
+        <term>The declarations</term>
+        <listitem>
+          <para>The procedures it calls, with their names, their
+            arguments in their order and what they answer.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The meaning of the numbers</term>
+        <listitem>
+          <para>Lengths in thousandths of a point from the top left
+            corner; the fonts given numbered from 12 and the images
+            from 0, in the order they came; -1 for what was
+            refused.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>What is measured</term>
+        <listitem>
+          <para>A program that breaks lines does so by what
+            <function>text_width</function> and
+            <function>line_height</function> answer. A width that
+            comes out one unit larger moves a word to the next line
+            somewhere, and with it every page behind it.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The bytes</term>
+        <listitem>
+          <para>The file that a given sequence of calls writes
+            (<xref linkend="dev-file-same-bytes"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>None of this forbids a change. It says which changes are
+      seen by others, and those are made knowingly: with the tests
+      changed on purpose, the version counted, and the commit saying
+      it.</para>
+  </section>
+
+  <section xml:id="dev-change-way">
+    <title>The Way of a Change</title>
+    <orderedlist>
+      <listitem>
+        <para>Read the section <quote>What Must Hold</quote> of the
+          chapter the change belongs to:
+          <xref linkend="dev-file-must"/> for the file,
+          <xref linkend="dev-fonts"/> and
+          <xref linkend="dev-images"/> for those, and
+          <xref linkend="dev-overview-must"/> for the structure.</para>
+      </listitem>
+      <listitem>
+        <para>Make the change in the version directory the tree holds
+          (<xref linkend="dev-change-versions"/>).</para>
+      </listitem>
+      <listitem>
+        <para>Give it its test, or its part of one
+          (<xref linkend="dev-testing-new"/>), and run
+          <filename>tests/run.sh</filename>. Where an expected line
+          changes, know why (<xref linkend="dev-testing-bytes"/>).</para>
+      </listitem>
+      <listitem>
+        <para>Run <filename>book/examples/run.sh</filename>. A program
+          of the books that prints something else now, or writes
+          another file, says that the books tell users something that
+          is no longer so.</para>
+      </listitem>
+      <listitem>
+        <para>Say it where users read: the
+          <filename>README.md</filename> and the books
+          (<xref linkend="dev-change-said"/>).</para>
+      </listitem>
+      <listitem>
+        <para>Commit, with a subject that says what the package does
+          now (<xref linkend="dev-change-commit"/>).</para>
+      </listitem>
+    </orderedlist>
+    <para><indexterm><primary>dazzle (the engine)</primary><secondary>trying a change against it</secondary></indexterm>A change that moves bytes or widths is tried against the
+      engine before it is pushed. The engine declares the package
+      with its address, and the tool takes a directory
+      <filename role="made">packages/pdf</filename> in the engine's own
+      tree before anything it fetched: with a link there to
+      <filename>packages/pdf/</filename> of this tree, the engine's
+      tests run against the package as it is changed.</para>
+  </section>
+
+  <section xml:id="dev-change-must">
+    <title>What Must Hold</title>
+
+    <section xml:id="dev-change-versions">
+      <title>A Version Is a Directory, and a Published One Does Not Change</title>
+      <para><indexterm significance="preferred"><primary>version</primary><secondary>of the package</secondary></indexterm><indexterm><primary>published version</primary></indexterm><indexterm><primary><filename>packages/pdf/published</filename></primary></indexterm>The package lies in
+        <filename>packages/pdf/0.2.0/</filename>, the directory of its
+        version, and a program names the version it wants. Which
+        versions are published is said by
+        <filename>packages/pdf/published</filename>: a line for each,
+        with the commit it was published at and the git tree of its
+        directory there. A build that asks for a published version is
+        given exactly those files, from that commit, today and in ten
+        years; the tool refuses a fetched copy whose tree is another.
+        So nothing in a published version's files is ever changed, not
+        a comment.</para>
+      <para>The tree holds one directory. While its version has no
+        line in the record it is the version being written, and
+        changes go into it. Once it is published, the first change
+        after that begins the next version:</para>
+      <programlisting language="sh">scaly next pdf <replaceable>new-version</replaceable></programlisting>
+      <para><indexterm><primary><command>scaly next</command></primary></indexterm>That renames the directory and rewrites every file under
+        version control that names it: the
+        <filename>README.md</filename>,
+        <filename>tools/metrics.py</filename>, and the chapters of
+        these books with their templates, which name the modules by
+        their paths. <filename>book/tools/names.py</filename> says
+        afterwards whether a path was missed. The declarations
+        <literal>package pdf 0.2.0</literal> in the tests, the
+        examples and the <filename>README.md</filename> do not
+        follow, and need not within a line of versions; nor does the
+        version on the title pages of the books.</para>
+      <para>A version that is not published yet can still be asked
+        for: a build takes it from the head of the default branch, and
+        keeps what it fetched until its user asks for an update. Every
+        commit that is pushed is therefore one that somebody may
+        build against, and the tests pass at every one of them.</para>
+    </section>
+
+    <section xml:id="dev-change-number">
+      <title>The Number of a Version Says What It Changed</title>
+      <para><indexterm><primary>version</primary><secondary>what its number says</secondary></indexterm>A version is compared with the one before it by its
+        declarations. Below 1.0, a version in which a declaration of
+        the one before is gone or reads differently takes a new second
+        number; one that changes anything else -- a body, or a
+        declaration added -- takes a new third number. The first two
+        numbers together are a line. Within a line a program written
+        for an older version builds with a newer one, and the tool
+        relies on that: where the package lies in a directory
+        <filename role="made">packages</filename> of a project, a
+        declaration of 0.2.0 takes a directory 0.2.1 that is there,
+        and never one of another line. A version that is fetched is
+        the one the declaration names. So the number tells a user
+        what asking for the newer version costs: nothing within a
+        line, a look at their calls across lines.</para>
+      <para>The tool checks the first half of this, the declarations,
+        and cannot check the second: a procedure that keeps its
+        declaration and answers something else, or writes other bytes,
+        looks to it like a change of a body. That is for the person
+        who changes it to count. A change to what is measured or to
+        the bytes of files that were written before is one that
+        callers see (<xref linkend="dev-change-users"/>), and is given
+        the second number although no declaration moved.</para>
+    </section>
+
+    <section xml:id="dev-change-said">
+      <title>A Change Is Said Where Users Read</title>
+      <para><indexterm><primary><filename>README.md</filename></primary></indexterm>The <filename>README.md</filename> says in a page what the
+        package does and what it does not: which fonts and images it
+        takes, what is embedded, what is refused. A change that adds a
+        capability, takes one away or moves one of those limits
+        changes those sentences in the same commit. The same change
+        has its place in the books: a procedure in
+        <xref linkend="ref-document"/> under its declaration, a limit
+        in <xref linkend="not-here"/>, a new invariant in the chapter
+        of this book it belongs to, as a section with an ID and a
+        title that says the rule. The declarations the reference
+        quotes are held against the source by
+        <filename>book/tools/names.py</filename>, so a declaration
+        that changed fails the books' check until the reference says
+        the new one.</para>
+      <para>The comments in the code are read as well: the head of
+        each module says what the module is, and the comment over a
+        list says what its records hold
+        (<xref linkend="dev-overview-stride"/>).</para>
+    </section>
+
+    <section xml:id="dev-change-commit">
+      <title>A Commit Says What the Package Does Now</title>
+      <para><indexterm><primary>subject of a commit</primary></indexterm>The subject of a commit is a sentence about the package,
+        not about the work: the thing it is about, a colon, and what
+        is true of it from this commit on, in the words a user knows
+        from the <filename>README.md</filename>. It may be long;
+        where it says everything, there is no body. Whoever reads the
+        log reads what changed for a caller, and a commit that moves
+        bytes or widths says so there.</para>
+    </section>
+
+    <section xml:id="dev-change-public">
+      <title>The Tree Is Public and Carries Nobody Else's Files</title>
+      <para>Everything in the repository is under its licence and can
+        be passed on. Test data is written by a script of the tree or
+        made for it: no font of a foundry, no photograph of somebody,
+        no document of a customer. The only files that are not the
+        author's are Adobe's metrics files, which come with a notice
+        that lets them be passed on with it and stays beside them. A
+        file a test needs is made, not found.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-change-publishing">
+    <title>Publishing a Version</title>
+    <para><indexterm significance="preferred"><primary>publishing a version</primary></indexterm><indexterm><primary><command>scaly publish</command></primary></indexterm>Publishing is one line in a file and a promise: from then on
+      that version is those files. The steps:</para>
+    <orderedlist>
+      <listitem>
+        <para>Everything is committed, and
+          <filename>tests/run.sh</filename> and
+          <filename>book/examples/run.sh</filename> pass. Among the
+          tests is the check itself,</para>
+        <programlisting language="sh">scaly publish --check</programlisting>
+        <para>which asks the repository's remote, <literal>origin</literal>
+          unless another is named, what is published there and says whether a published
+          directory or a line of the record is not what it was, and
+          whether the number of the new version understates what its
+          declarations changed.</para>
+      </listitem>
+      <listitem>
+        <para>The <filename>README.md</filename> and the books say
+          what the version has. The books name the version they are
+          written for on their title pages; that is the four lines
+          <tag>releaseinfo</tag> of
+          <filename>book/pdf-book.xml</filename>, one for the set and
+          one for each book.</para>
+      </listitem>
+      <listitem>
+        <para>At the root of the repository:</para>
+        <programlisting language="sh">scaly publish</programlisting>
+        <para>The tool writes the line of the new version into
+          <filename>packages/pdf/published</filename> -- the version,
+          the commit at the head, the tree of the directory --,
+          commits the record and pushes both commits.</para>
+      </listitem>
+    </orderedlist>
+    <para>There is no archive to build and nothing to upload: a
+      package is fetched from its repository with git, and the record
+      is what makes a version of it one that stays. The directory of a
+      published version may leave the tree when the next one begins;
+      the commit the record names still has it.</para>
+    <para>The handbooks on the site of Scaly are set from what is
+      committed in this repository, by a script of the Scaly
+      repository; after a version is published they are set again, so
+      that they describe what a new user gets.</para>
+  </section>
+</chapter>

@@ -1,0 +1,113 @@
+<chapter xml:id="twice">
+  <title>Writing the File, and Setting Pages Twice</title>
+  <para>Until its end a program only tells the document what is on
+    its pages. This chapter is about the end -- the file, as bytes or
+    on the disk -- and about a document that must be set twice because
+    its pages say something that is known only when all of them are
+    set.</para>
+  <programlisting language="scaly">package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+; Three pages, each saying which of how many it is. How many there are is
+; known when all are set: so they are set once to count, and once more.
+procedure pages(mutable doc: ref[PdfDocument], total: int)
+{
+    let font PdfFont.select("Times", false, false)
+    var n 1
+    while n &lt;= 3
+    {
+        doc.begin_page(200000, 100000)
+        doc.text(font, 12000, 20000, 40000, "A page of the tide table")
+        doc.text(font, 9000, 20000, 85000, "Page `n` of `total`")
+        doc.end_page()
+        n := n + 1
+    }
+}
+
+var doc PdfDocument()
+doc.set_title("Tide Table")
+pages(&amp;doc, 0)
+let total doc.page_count()
+doc.clear()
+pages(&amp;doc, total)
+
+; the bytes of the file; a second finish answers the same bytes
+let bytes doc.finish()
+let again doc.finish()
+print "`total` pages, `bytes.length` bytes, `again.length` when asked again"
+if doc.write(String("twice.pdf"))
+    print "written"</programlisting>
+  <screen>3 pages, 1548 bytes, 1548 when asked again
+written</screen>
+  <para>The file has three pages, each with a line of text and under
+    it <quote>Page 1 of 3</quote>, <quote>Page 2 of 3</quote>,
+    <quote>Page 3 of 3</quote>.</para>
+
+  <section xml:id="twice-clear">
+    <title>Setting the Pages Again</title>
+    <para><indexterm><primary><function>clear</function></primary></indexterm><indexterm><primary>pages set twice</primary></indexterm>How many pages a document has is known when the last one is
+      set, and the first one wants to say it. A program that lays out
+      a book meets the same thing with every reference to a page
+      further on. The way out is to set the pages twice: once to see
+      where things come to stand, and once more knowing it.
+      <function>page_count</function> answers how many pages there
+      are so far, and <function>clear</function> forgets them, so that
+      the second round begins with an empty document.</para>
+    <para><function>clear</function> forgets the pages with all their
+      marks, the images taken, the destinations, the links and the
+      page labels. It keeps the fonts given: a font is read once, and
+      its number stays good. It keeps the title too -- and the entries
+      of the outline. A program that sets its pages twice therefore
+      adds the outline once, after the last round, or the reader shows
+      every entry twice.</para>
+  </section>
+
+  <section xml:id="twice-finish">
+    <title>The File as Bytes, or on the Disk</title>
+    <para><indexterm><primary><function>finish</function></primary></indexterm><indexterm><primary><function>write</function></primary><secondary>the file on the disk</secondary></indexterm><function>finish</function> builds the file and answers its
+      bytes, for a program that sends them somewhere itself.
+      <function>write</function> is <function>finish</function> and
+      the bytes written to a path; it answers false where the file
+      cannot be made.</para>
+    <para>The file is built once. A second
+      <function>finish</function> answers the same bytes again, as the
+      program shows, and so does a <function>write</function> after a
+      <function>finish</function>. What a program places after that is
+      not in them: a document that is finished takes nothing more,
+      until <function>clear</function> empties it for another
+      round.</para>
+    <para><indexterm><primary><function>set_title</function></primary></indexterm><indexterm><primary>title of a document</primary></indexterm><function>set_title</function> gives the document its title in the
+      information the file has about itself, which a reader shows
+      among the properties of the file. It may be set at any time before the file is built.</para>
+    <screen>version 1.4
+bytes 1548 sum 40762
+pages 3
+page 1: 200 x 100 points, 96 bytes of content, 0 links
+page 2: 200 x 100 points, 96 bytes of content, 0 links
+page 3: 200 x 100 points, 96 bytes of content, 0 links
+font Times-Roman (standard)
+title "Tide Table"</screen>
+    <para>Beside the title the file says one thing about itself, that
+      the package produced it. It carries no date and no author.</para>
+  </section>
+
+  <section xml:id="twice-on">
+    <title>Where to Go From Here</title>
+    <para>The tour has used most of what the package has. The chapters
+      that follow are the reference: <xref linkend="ref-units"/> for
+      the numbers, <xref linkend="ref-document"/> for every procedure
+      of a document with all its arguments and what it does at its
+      edges, <xref linkend="ref-font"/> and
+      <xref linkend="ref-fontfiles"/> for the two types beside it,
+      <xref linkend="ref-fonts"/> and <xref linkend="ref-images"/> for
+      what of a font and of an image goes into a file, and
+      <xref linkend="not-here"/> for what the package does not do --
+      above all, it does not break text into lines and pages. A
+      program that needs that builds it on the measuring shown here,
+      as the engine dazzle does, whose PDF files are written through
+      this package.</para>
+  </section>
+</chapter>

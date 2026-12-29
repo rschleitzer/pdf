@@ -1,0 +1,240 @@
+<chapter xml:id="drawing">
+  <title>Rules, Shapes and Paths</title>
+  <para>Beside text a page takes straight lines, rectangles, circles
+    and paths of any shape, and a program can cut off what it draws at
+    a rectangle or turn it. This chapter draws a small chart with the
+    ready-made shapes and then two paths of its own.</para>
+
+  <section xml:id="drawing-chart">
+    <title>A Chart From Lines, Rectangles and Circles</title>
+    <programlisting language="scaly">package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+var doc PdfDocument()
+doc.begin_page(300000, 200000)
+let font PdfFont.select("Helvetica", false, false)
+
+; four bars, each a filled rectangle in a colour of its own
+let floor 160000
+var heights Array[int]()
+heights.add(40000)
+heights.add(90000)
+heights.add(65000)
+heights.add(110000)
+var i: size_t 0
+while i &lt; heights.get_length()
+{
+    let x 60000 + (i as int) * 50000
+    doc.fill_rectangle(x, floor - heights[i], 30000, heights[i], 70, 130, 180)
+    i := i + 1
+}
+
+; the axes in the current colour, a dark grey, one point thick
+doc.set_color(60, 60, 60)
+doc.line(50000, 40000, 50000, floor, 1000)
+doc.line(50000, floor, 260000, floor, 1000)
+
+; a dashed line across at the height of the second bar: three on, two off
+var dashes Array[int]()
+dashes.add(3000)
+dashes.add(2000)
+let second floor - 90000
+doc.dashed_line(50000, second, 260000, second, 500, dashes.as_slice(), 0)
+
+; a circle drawn around the top of the highest bar, and a filled dot in it
+doc.circle(225000, floor - 110000, 8000, 750)
+doc.fill_circle(225000, floor - 110000, 2500, 200, 0, 0)
+
+; the label of the upright axis, turned to read up the page
+doc.save()
+doc.turn(35000, 100000, 90, 1000, 1000)
+let unit "metres"
+let half doc.text_width(font, 9000, unit) / 2
+doc.text(font, 9000, 35000 - half, 100000, unit)
+doc.restore()
+
+doc.text(font, 9000, 50000, 180000, "the four tides of two days")
+doc.end_page()
+doc.write(String("drawing.pdf"))</programlisting>
+    <para>The page shows four blue bars of different heights standing
+      on a horizontal axis, an upright axis at their left, a dashed
+      line across at the height of the second bar, a small circle with
+      a red dot in it at the top of the fourth, the word
+      <quote>metres</quote> reading up the page beside the upright
+      axis, and a caption below.</para>
+    <variablelist>
+      <varlistentry>
+        <term><function>fill_rectangle</function></term>
+        <listitem>
+          <para><indexterm><primary><function>fill_rectangle</function></primary></indexterm>fills a rectangle given by its top left corner, its width
+            and its height, in a colour of its own: red, green and blue
+            follow as the last three numbers. The colour set with
+            <function>set_color</function> is not touched by it.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>line</function></term>
+        <listitem>
+          <para><indexterm><primary><function>line</function></primary></indexterm>draws from one point to another in the current colour --
+            the one <function>set_color</function> set for the text
+            and rules that follow --, as thick as its last number
+            says.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>dashed_line</function></term>
+        <listitem>
+          <para><indexterm><primary><function>dashed_line</function></primary></indexterm><indexterm><primary>dashes</primary></indexterm>is a line with a pattern: the lengths of dashes and gaps
+            in turn, here three points drawn and two left out, and a
+            phase, the distance into the pattern at which the line
+            begins. The pattern is a slice of numbers; the program
+            collects them in an array.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>circle</function> and <function>fill_circle</function></term>
+        <listitem>
+          <para><indexterm><primary><function>circle</function></primary></indexterm><indexterm><primary><function>fill_circle</function></primary></indexterm>take a centre and a radius. The first draws the line of
+            the circle in the current colour with a thickness, the
+            second fills it in a colour of its own.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary>order of marks</primary></indexterm>The order of the calls is the order on the page. The bars are
+      placed first and the axes after them, so the axis lies over the
+      feet of the bars, and the red dot lies over the bar it marks. A
+      page has no layers beyond that.</para>
+  </section>
+
+  <section xml:id="drawing-turned">
+    <title>Text Up the Page</title>
+    <para><indexterm><primary><function>turn</function></primary></indexterm><indexterm><primary><function>save</function></primary></indexterm><indexterm><primary><function>restore</function></primary></indexterm><indexterm><primary>graphics state</primary></indexterm>The label of the upright axis is ordinary text, placed while
+      the page is turned. <function>turn</function> takes a point, an
+      angle and two scales: whatever is drawn after it is scaled about
+      the point, across and down, in thousandths -- 1000 is as it is
+      --, and then turned about the point counter-clockwise. The angle
+      is a quarter turn or several: 90, 180 or 270 degrees. With 90 a
+      text that would run to the right runs up the page.</para>
+    <para>The turning holds for everything that follows. So the
+      program brackets it: <function>save</function> keeps the state
+      the page is drawn in, and <function>restore</function> brings it
+      back as it was at the <function>save</function> before. Between
+      the two the label is placed as if the page were not turned: its
+      baseline through the point, and half its width to the left of
+      it, so that the turned word is centred on the point.</para>
+  </section>
+
+  <section xml:id="drawing-paths">
+    <title>A Path of Your Own</title>
+    <para><indexterm><primary>path</primary></indexterm><indexterm><primary><function>begin_path</function></primary></indexterm><indexterm><primary><function>end_path</function></primary></indexterm>Any other shape is a path: a sequence of points joined by
+      straight lines and curves, which is then filled, drawn as a
+      line, or both.</para>
+    <programlisting language="scaly">package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+var doc PdfDocument()
+doc.begin_page(300000, 150000)
+
+; a triangle with a triangular hole: filled by the even-odd rule, its line
+; two points thick with round corners
+doc.begin_path(0xEFC3A3, 0x2A5DB0, 2000, 0, 1)
+doc.move_to(20000, 120000)
+doc.line_to(120000, 120000)
+doc.line_to(70000, 30000)
+doc.close_path()
+doc.move_to(55000, 105000)
+doc.line_to(85000, 105000)
+doc.line_to(70000, 75000)
+doc.close_path()
+doc.end_path(true, true, true)
+
+; a wave: one cubic curve, drawn only, its ends round
+doc.begin_path(0 - 1, 0x1D1D1F, 1500, 1, 0)
+doc.move_to(150000, 75000)
+doc.curve_to(180000, 20000, 220000, 130000, 270000, 75000)
+doc.end_path(false, true, false)
+
+; text cut off at the right edge of a rectangle
+let font PdfFont.select("Helvetica", true, false)
+doc.save()
+doc.clip(150000, 100000, 72000, 30000)
+doc.text(font, 14000, 150000, 120000, "cut off at the edge")
+doc.restore()
+doc.end_page()
+doc.write(String("drawing-paths.pdf"))</programlisting>
+    <para>The page shows a triangle filled in a light orange with a
+      blue line around it and a smaller triangular hole in its middle,
+      through which the white of the page shows and which has a blue
+      line of its own; to its right a black line that swings up and
+      down once like a wave; and under the wave the beginning of a line
+      of text, which ends abruptly in the middle of a letter.</para>
+    <variablelist>
+      <varlistentry>
+        <term><function>begin_path</function></term>
+        <listitem>
+          <para>begins a path and says how it will be painted: the
+            colour it is filled with and the colour of its line, each
+            one number, 0xRRGGBB, or -1 for none; the thickness of the
+            line; how its ends are made (0 cut off straight, 1 round,
+            2 square, reaching half a thickness further); and how its
+            corners are made (0 pointed, 1 round, 2 cut off).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>move_to</function>, <function>line_to</function>, <function>curve_to</function>, <function>close_path</function></term>
+        <listitem>
+          <para><indexterm><primary><function>move_to</function></primary></indexterm><indexterm><primary><function>line_to</function></primary></indexterm><indexterm><primary><function>curve_to</function></primary></indexterm><indexterm><primary><function>close_path</function></primary></indexterm>are its points. <function>move_to</function> goes to a
+            point without a line, which begins a piece of the path;
+            <function>line_to</function> draws a straight line to a
+            point; <function>curve_to</function> a curve to its last
+            point, bent towards the two points named before it;
+            <function>close_path</function> a straight line back to
+            where the piece began.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>end_path</function></term>
+        <listitem>
+          <para>paints it: whether it is filled, whether its line is
+            drawn, and by which rule the inside is told from the
+            outside. With the last argument true it is the even-odd
+            rule, by which a piece inside another piece is a hole,
+            whichever way round it was drawn.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>A path is painted in colours of its own and leaves the
+      current colour as it was, as the filled shapes do.</para>
+  </section>
+
+  <section xml:id="drawing-clip">
+    <title>Drawing Inside a Rectangle Only</title>
+    <para><indexterm><primary><function>clip</function></primary></indexterm><indexterm><primary>clipping</primary></indexterm>The last lines of the program cut text off.
+      <function>clip</function> names a rectangle by its top left
+      corner, its width and its height; from then on nothing is drawn
+      outside it. Like the turning, the clipping holds until the
+      <function>restore</function> that belongs to the
+      <function>save</function> before it; there is no other way to
+      end it, so a <function>clip</function> without a
+      <function>save</function> before it holds to the end of the
+      page.</para>
+    <para>A <function>restore</function> brings back the colour as
+      well: a colour set between <function>save</function> and
+      <function>restore</function> is gone after it. The package knows
+      that and writes the next colour a program sets in any case.</para>
+    <screen>version 1.4
+bytes 972 sum 63628
+pages 1
+page 1: 300 x 150 points, 267 bytes of content, 0 links
+font Helvetica-Bold (standard)</screen>
+    <para>Shapes cost little: the whole page is a few hundred bytes of
+      content, which is not compressed and can be read in the file as
+      text.</para>
+  </section>
+</chapter>

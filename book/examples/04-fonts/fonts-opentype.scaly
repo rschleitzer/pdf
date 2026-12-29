@@ -1,0 +1,16 @@
+package scaly 0.2.0
+package pdf 0.2.0 "github.com/rschleitzer/pdf"
+
+use pdf.FontFiles.PdfFontFiles
+use pdf.Document.PdfDocument
+
+var files PdfFontFiles()
+files.scan(String("data"), 0)
+var doc PdfDocument()
+let path files.find("Tiny PS", false, false)
+let font doc.add_font(File.read_to_string(path).as_slice())
+doc.begin_page(300000, 80000)
+doc.text(font, 12000, 20000, 40000, "a + b = c")
+doc.end_page()
+doc.write(String("fonts-opentype.pdf"))
+print "the font is `font`"

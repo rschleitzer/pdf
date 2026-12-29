@@ -1,0 +1,90 @@
+<chapter xml:id="ref-beneath">
+  <title>The Modules Beneath</title>
+  <para><indexterm><primary>modules beneath the document</primary></indexterm>A document is built on three more types of the package: the
+    reader of font files, the decoder of compressed data and the reader
+    of PDF objects. Scaly does not hide them, so a program can name
+    and call them. They are the package's own tools, made for what
+    <classname>PdfDocument</classname> needs of them and no further,
+    and their shape may change from one version to the next where a
+    document's does not. This chapter says what each is, with its main
+    entry points; how they work is in <xref linkend="dev-fonts"/> and
+    <xref linkend="dev-images"/>.</para>
+  <para>Two of the three are only names for a group of procedures,
+    which are called on the type and work on buffers the caller hands
+    them; the third, the decoder, is a value a program makes.</para>
+
+  <section xml:id="ref-beneath-inflate">
+    <title><classname>PdfInflate</classname>: Decoding DEFLATE</title>
+    <para><indexterm significance="preferred"><primary><classname>PdfInflate</classname></primary></indexterm><indexterm><primary>DEFLATE</primary></indexterm><indexterm><primary>run-length coding</primary></indexterm>The module <literal>pdf.Inflate</literal> decodes the
+      compression of PNG files, of zlib and of gzip (DEFLATE, RFC
+      1951), and writes the run-length coding of PDF. A value of it is
+      made, since decoding needs tables:</para>
+    <programlisting language="scaly" role="source">var inflate PdfInflate()
+procedure run(mutable this, data: Slice[u8], mutable out: ref[Array[u8]]) returns bool
+procedure run_lengths(data: Slice[u8], mutable out: ref[Array[u8]])</programlisting>
+    <para><function>run</function> decodes <literal>data</literal>,
+      which is the bare DEFLATE stream -- behind the two bytes of a
+      zlib head, if it has one -- and appends what it holds to
+      <literal>out</literal>. It answers false for a stream that is
+      damaged or ends early; what was decoded up to there stays in
+      <literal>out</literal>. <function>run_lengths</function>, called
+      on the type, appends <literal>data</literal> coded as a PDF
+      reader's RunLengthDecode filter reads it. There is no procedure
+      that compresses with DEFLATE.</para>
+  </section>
+
+  <section xml:id="ref-beneath-truetype">
+    <title><classname>PdfTrueType</classname>: Reading a Font File</title>
+    <para><indexterm significance="preferred"><primary><classname>PdfTrueType</classname></primary></indexterm>The module <literal>pdf.TrueType</literal> reads TrueType and
+      OpenType font files. It builds nothing up from a font: the
+      file's bytes lie in a buffer of the caller, and a font is a
+      record of numbers -- where its tables are in that buffer, and
+      the few values a PDF asks for -- appended to a list of the
+      caller. Every question about the font is then answered from the
+      bytes, given the buffer, the list and the place of the record in
+      it. <classname>PdfDocument</classname> keeps such a buffer and
+      such a list for the fonts it is given.</para>
+    <programlisting language="scaly" role="source">procedure parse(data: Slice[u8], file: size_t, mutable records: ref[Array[int]], mutable names: ref[Array[u8]]) returns bool
+function glyph(data: Slice[u8], records: ref[Array[int]], r: size_t, ch: u32) returns int
+function advance(data: Slice[u8], records: ref[Array[int]], r: size_t, glyph: int) returns int
+function kern(data: Slice[u8], records: ref[Array[int]], r: size_t, first: int, second: int) returns int
+procedure subset(data: Slice[u8], records: ref[Array[int]], r: size_t, mutable used: ref[Array[u8]], used_at: size_t, mutable out: ref[Array[u8]])</programlisting>
+    <para><function>parse</function> reads the font file that begins
+      at <literal>file</literal> in <literal>data</literal> and appends
+      its record to <literal>records</literal> and its PostScript name
+      to <literal>names</literal>; false for what is no font the
+      package uses. <function>glyph</function> answers the number of
+      the glyph of a character, 0 for none;
+      <function>advance</function> the width of a glyph and
+      <function>kern</function> the kerning of two glyphs, in the
+      font's units; <function>subset</function> writes the font again
+      with the outlines of only the glyphs marked as used. The fields
+      of a record are named by constants that begin with
+      <literal>PTT_</literal>; <constant>PTT_SIZE</constant> is how
+      many numbers a record has.</para>
+  </section>
+
+  <section xml:id="ref-beneath-objects">
+    <title><classname>PdfObjects</classname>: Reading the Objects of a PDF</title>
+    <para><indexterm significance="preferred"><primary><classname>PdfObjects</classname></primary></indexterm>The module <literal>pdf.Objects</literal> reads a PDF file as
+      far as it takes to put its first page into another document:
+      it finds objects by their heads, follows references, looks keys
+      up in dictionaries, decodes a stream, and copies a value with
+      everything it refers to. It is no general reader of PDF.</para>
+    <programlisting language="scaly" role="source">procedure first_page(data: Slice[u8]) returns size_t
+procedure media_box(data: Slice[u8], mutable x: ref[int], mutable y: ref[int], mutable width: ref[int], mutable height: ref[int]) returns bool
+procedure lookup(data: Slice[u8], dict: size_t, key: Slice[u8]) returns size_t
+procedure resolve(data: Slice[u8], from: size_t) returns size_t
+procedure stream_data(data: Slice[u8], dict: size_t, mutable out: ref[Array[u8]]) returns bool
+procedure copy_direct(data: Slice[u8], from: size_t, mutable out: ref[Array[u8]], depth: int) returns bool</programlisting>
+    <para>All of them take the bytes of the whole file as
+      <literal>data</literal> and speak of places in it:
+      <function>first_page</function> answers where the dictionary of
+      the first page begins, <function>lookup</function> where the
+      value of a key begins in the dictionary at a place, and
+      <function>resolve</function> the place of a value with any
+      reference followed; 0 is <quote>not found</quote> throughout.
+      <function>media_box</function> answers the box of the first page
+      in thousandths of a point.</para>
+  </section>
+</chapter>

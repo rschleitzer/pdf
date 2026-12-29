@@ -1,0 +1,19 @@
+version 1.4
+bytes 2852 sum 62419
+pages 3
+page 1: 300 x 200 points, 248 bytes of content, 3 links
+page 2: 300 x 200 points, 40 bytes of content, 0 links
+page 3: 300 x 200 points, 43 bytes of content, 0 links
+font Helvetica (standard)
+font Helvetica-Bold (standard)
+link at 30 127 69.127 141 goes to tides
+link at 30 107 84.406 121 goes to currents
+link at 30 67 102.754 81 opens https://scaly.io/
+outline entry "The Harbour" -> contents (entries under it)
+outline entry "Tides" -> tides
+outline entry "Currents" -> currents
+destination contents: page 1, 200 points from the bottom
+destination tides: page 2, 180 points from the bottom
+destination currents: page 3, 180 points from the bottom
+page labels from page 1: style r, beginning at 1
+page labels from page 2: style D, beginning at 1

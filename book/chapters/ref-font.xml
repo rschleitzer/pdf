@@ -1,0 +1,281 @@
+<chapter xml:id="ref-font">
+  <title>PdfFont: the Standard Fonts</title>
+  <para><indexterm significance="preferred"><primary><classname>PdfFont</classname></primary></indexterm><indexterm significance="preferred"><primary>standard fonts</primary></indexterm>The standard fonts are twelve faces a PDF reader brings
+    along, or stands in for with faces of its own: Helvetica, Times and Courier, each upright and
+    italic, medium and bold. A document names them and embeds nothing.
+    <classname>PdfFont</classname>, of the module
+    <literal>pdf.Font</literal>, is the type that knows them; it also
+    reads UTF-8 for the whole package. Its functions are called on the
+    type, <literal>PdfFont.select(...)</literal>: no value of it is
+    made.</para>
+  <programlisting language="scaly" role="source">use pdf.Font.PdfFont</programlisting>
+
+  <section xml:id="ref-font-numbers">
+    <title>The Twelve Fonts and Their Numbers</title>
+    <para><indexterm><primary>number</primary><secondary>of a standard font</secondary></indexterm>A standard font is a number from 0 to 11: the number of its
+      family, plus 1 if it is bold, plus 2 if it is italic.</para>
+    <programlisting language="scaly" role="source">define PDF_HELVETICA: int 0
+define PDF_TIMES: int 4
+define PDF_COURIER: int 8
+define PDF_BOLD: int 1
+define PDF_ITALIC: int 2
+define PDF_FONT_COUNT: int 12</programlisting>
+    <informaltable>
+      <tgroup cols="4">
+        <thead>
+          <row>
+            <entry>number</entry>
+            <entry>the font, as the file names it</entry>
+            <entry>number</entry>
+            <entry>the font</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>0</entry>
+            <entry>Helvetica</entry>
+            <entry>2</entry>
+            <entry>Helvetica-Oblique</entry>
+          </row>
+          <row>
+            <entry>1</entry>
+            <entry>Helvetica-Bold</entry>
+            <entry>3</entry>
+            <entry>Helvetica-BoldOblique</entry>
+          </row>
+          <row>
+            <entry>4</entry>
+            <entry>Times-Roman</entry>
+            <entry>6</entry>
+            <entry>Times-Italic</entry>
+          </row>
+          <row>
+            <entry>5</entry>
+            <entry>Times-Bold</entry>
+            <entry>7</entry>
+            <entry>Times-BoldItalic</entry>
+          </row>
+          <row>
+            <entry>8</entry>
+            <entry>Courier</entry>
+            <entry>10</entry>
+            <entry>Courier-Oblique</entry>
+          </row>
+          <row>
+            <entry>9</entry>
+            <entry>Courier-Bold</entry>
+            <entry>11</entry>
+            <entry>Courier-BoldOblique</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary><constant>PDF_FONT_COUNT</constant></primary></indexterm><constant>PDF_FONT_COUNT</constant> is where the fonts given
+      to a document begin: the first of them is font 12. A program may
+      compute a standard font's number itself,
+      <literal>PDF_TIMES + PDF_BOLD</literal>, or ask for it by
+      name.</para>
+  </section>
+
+  <section xml:id="ref-font-choosing">
+    <title>Choosing a Font</title>
+
+    <section xml:id="ref-font-select">
+      <title><function>select</function></title>
+      <programlisting language="scaly" role="source">function select(family: Slice[u8], bold: bool, italic: bool) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>select</function></primary></indexterm><indexterm><primary>family name</primary><secondary>of a standard font</secondary></indexterm>Answers the number of the standard font a family name asks
+        for, bold or not, italic or not. The name is searched for
+        words, anywhere in it and whatever the case of its letters, in
+        this order:</para>
+      <orderedlist>
+        <listitem>
+          <para><literal>courier</literal>, <literal>mono</literal>,
+            <literal>typewriter</literal>: Courier;</para>
+        </listitem>
+        <listitem>
+          <para><literal>sans</literal>, <literal>helvetica</literal>,
+            <literal>arial</literal>: Helvetica;</para>
+        </listitem>
+        <listitem>
+          <para><literal>times</literal>, <literal>serif</literal>,
+            <literal>roman</literal>, <literal>palatino</literal>,
+            <literal>georgia</literal>, <literal>schoolbook</literal>,
+            <literal>bookman</literal>, <literal>garamond</literal>:
+            Times;</para>
+        </listitem>
+        <listitem>
+          <para>none of these, or an empty name: Helvetica.</para>
+        </listitem>
+      </orderedlist>
+      <para>The order decides where a name has two of the words:
+        <quote>DejaVu Sans Mono</quote> is Courier, <quote>Sans
+        Serif</quote> is Helvetica, <quote>Liberation Serif</quote> is
+        Times. The function always answers a font; it is no way to ask
+        whether a name is known.</para>
+    </section>
+
+    <section xml:id="ref-font-names">
+      <title><function>names</function></title>
+      <programlisting language="scaly" role="source">function names(family: Slice[u8], word: Slice[u8]) returns bool</programlisting>
+      <para><indexterm significance="preferred"><primary><function>names</function></primary></indexterm>What <function>select</function> searches with: true when
+        <literal>word</literal>, which must be in small letters,
+        occurs in <literal>family</literal>, whose capital ASCII
+        letters count as small ones.</para>
+    </section>
+
+    <section xml:id="ref-font-base-name">
+      <title><function>base_name</function></title>
+      <programlisting language="scaly" role="source">function base_name(font: int) returns Slice[u8]</programlisting>
+      <para><indexterm significance="preferred"><primary><function>base_name</function></primary></indexterm>Answers the name a font goes by in a PDF file, as the table
+        above has it. A number from 11 on answers the name of font
+        11.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-font-characters">
+    <title>The Characters of a Standard Font</title>
+    <para><indexterm significance="preferred"><primary>code page 1252</primary></indexterm><indexterm><primary>WinAnsiEncoding</primary></indexterm><indexterm significance="preferred"><primary>characters</primary><secondary>of a standard font</secondary></indexterm>A standard font is written with one byte for a character, in
+      the encoding a PDF calls WinAnsiEncoding, which is Windows code
+      page 1252. So it has these characters and no others:</para>
+    <itemizedlist>
+      <listitem>
+        <para>U+0020 to U+007E, the printing characters of
+          ASCII;</para>
+      </listitem>
+      <listitem>
+        <para>U+00A0 to U+00FF, the upper half of Latin-1: the letters
+          with accents of the western European languages, the
+          no-break space, guillemets, the signs for currencies,
+          fractions and so on;</para>
+      </listitem>
+      <listitem>
+        <para>the 27 characters code page 1252 has at the codes 128 to
+          159: the euro sign; the low and the curly quotation marks,
+          single and double; the two single guillemets; the ellipsis;
+          the en dash and the em dash; the dagger and the double
+          dagger; the bullet; the per mille sign; the trade mark sign;
+          the florin; the circumflex and the small tilde; and the
+          letters Š, š, Ž, ž, Œ, œ and Ÿ.</para>
+      </listitem>
+    </itemizedlist>
+    <para>A few characters the encoding lacks are set as the one that
+      looks the same: the hyphen U+2010, the non-breaking hyphen
+      U+2011 and the minus sign U+2212 as the hyphen-minus; the spaces
+      of fixed width, U+2000 to U+200A, as the space; the horizontal
+      bar U+2015 as the em dash.</para>
+    <para><indexterm><primary>question mark</primary></indexterm>Every other character is set as a question mark and measured
+      as one: Greek, Cyrillic, the letters of central Europe beyond the
+      seven named, arrows, signs of mathematics -- and every character
+      below U+0020, a tab and a line end among them.</para>
+
+    <section xml:id="ref-font-encode">
+      <title><function>encode</function></title>
+      <programlisting language="scaly" role="source">function encode(ch: u32) returns u8</programlisting>
+      <para><indexterm significance="preferred"><primary><function>encode</function></primary></indexterm>Answers the code of a character in the encoding, or 0 when
+        it has none. <function>has_character</function> of a document
+        asks this for a standard font.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-font-measuring">
+    <title>Measuring Without a Document</title>
+    <para>The widths of the standard fonts are part of the package, so
+      a run can be measured before there is a document.
+      <function>PdfDocument.text_width</function> and its kin call
+      these functions for a standard font.</para>
+
+    <section xml:id="ref-font-text-width">
+      <title><function>text_width</function></title>
+      <programlisting language="scaly" role="source">function text_width(font: int, size: int, text: Slice[u8]) returns int</programlisting>
+      <para><indexterm><primary><function>text_width</function></primary><secondary>of <classname>PdfFont</classname></secondary></indexterm>Answers the width of a run of text in a standard font at a
+        size, in the unit of the size. A character the fonts do not
+        have is as wide as the question mark set for it. The font must
+        be a number from 0 to 11.</para>
+    </section>
+
+    <section xml:id="ref-font-width">
+      <title><function>width</function></title>
+      <programlisting language="scaly" role="source">function width(font: int, code: u8) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>width</function></primary></indexterm>Answers the advance of one code of the encoding -- what
+        <function>encode</function> answered, not a character -- in
+        thousandths of the font size. Every code of the four Courier
+        fonts is 600. In the other fonts a code below 32 and a code
+        the encoding leaves undefined are 0.</para>
+    </section>
+
+    <section xml:id="ref-font-ascender">
+      <title><function>ascender</function></title>
+      <programlisting language="scaly" role="source">function ascender(font: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>ascender</function></primary></indexterm><indexterm significance="preferred"><primary><function>descender</function></primary></indexterm>How far a family rises above the baseline, and
+        <function>descender</function> how far it falls below it, both
+        positive and in thousandths of the font size:</para>
+      <programlisting language="scaly" role="source">function descender(font: int) returns int</programlisting>
+      <informaltable>
+        <tgroup cols="3">
+          <thead>
+            <row>
+              <entry>family</entry>
+              <entry><function>ascender</function></entry>
+              <entry><function>descender</function></entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>Helvetica</entry>
+              <entry>718</entry>
+              <entry>207</entry>
+            </row>
+            <row>
+              <entry>Times</entry>
+              <entry>683</entry>
+              <entry>217</entry>
+            </row>
+            <row>
+              <entry>Courier</entry>
+              <entry>629</entry>
+              <entry>157</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </informaltable>
+      <para>The four fonts of a family share their numbers.</para>
+    </section>
+  </section>
+
+  <section xml:id="ref-font-utf8">
+    <title>Reading and Writing UTF-8</title>
+    <para><indexterm><primary>UTF-8</primary></indexterm>The package reads text with these three, and a program that
+      walks a text itself -- to set it character by character, or to
+      break it into lines -- may use them too.</para>
+
+    <section xml:id="ref-font-decode">
+      <title><function>decode</function></title>
+      <programlisting language="scaly" role="source">function decode(text: Slice[u8], at: size_t) returns u32</programlisting>
+      <para><indexterm significance="preferred"><primary><function>decode</function></primary></indexterm>Answers the character that begins at
+        <literal>text[at]</literal>, or U+FFFD, the replacement
+        character, where the bytes there are no UTF-8: a byte that
+        cannot begin a character, or one whose following bytes are
+        missing or are not continuation bytes. It reads the form and
+        not the number: an overlong form, a surrogate and a number
+        beyond U+10FFFF, which UTF-8 forbids, are answered as the
+        numbers they spell.</para>
+    </section>
+
+    <section xml:id="ref-font-decoded">
+      <title><function>decoded</function></title>
+      <programlisting language="scaly" role="source">function decoded(text: Slice[u8], at: size_t) returns size_t</programlisting>
+      <para><indexterm significance="preferred"><primary><function>decoded</function></primary></indexterm>Answers how many bytes the character at
+        <literal>text[at]</literal> takes, 1 to 4; 1 for a byte that
+        begins none, so that a walk always moves on. A loop over a
+        text calls <function>decode</function> and then adds
+        <function>decoded</function> to its place.</para>
+    </section>
+
+    <section xml:id="ref-font-append">
+      <title><function>append</function></title>
+      <programlisting language="scaly" role="source">procedure append(mutable to: ref[Array[u8]], ch: u32)</programlisting>
+      <para><indexterm significance="preferred"><primary><function>append</function></primary></indexterm>Appends a character to an array of bytes as UTF-8, in one
+        to four bytes.</para>
+    </section>
+  </section>
+</chapter>

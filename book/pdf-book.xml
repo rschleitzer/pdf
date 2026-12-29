@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE set PUBLIC "-//dazy//DTD DocBook V5.2.1-Based Variant dazy V1.0//EN"
+  "docbook/dazy.dtd" [
+  <!ENTITY install-what SYSTEM "chapters/install-what.xml">
+  <!ENTITY install-project SYSTEM "chapters/install-project.xml">
+  <!ENTITY install-tests SYSTEM "chapters/install-tests.xml">
+
+  <!ENTITY first SYSTEM "chapters/first.xml">
+  <!ENTITY text SYSTEM "chapters/text.xml">
+  <!ENTITY fonts SYSTEM "chapters/fonts.xml">
+  <!ENTITY drawing SYSTEM "chapters/drawing.xml">
+  <!ENTITY images SYSTEM "chapters/images.xml">
+  <!ENTITY navigation SYSTEM "chapters/navigation.xml">
+  <!ENTITY twice SYSTEM "chapters/twice.xml">
+  <!ENTITY ref-units SYSTEM "chapters/ref-units.xml">
+  <!ENTITY ref-document SYSTEM "chapters/ref-document.xml">
+  <!ENTITY ref-font SYSTEM "chapters/ref-font.xml">
+  <!ENTITY ref-fontfiles SYSTEM "chapters/ref-fontfiles.xml">
+  <!ENTITY ref-fonts SYSTEM "chapters/ref-fonts.xml">
+  <!ENTITY ref-images SYSTEM "chapters/ref-images.xml">
+  <!ENTITY ref-beneath SYSTEM "chapters/ref-beneath.xml">
+  <!ENTITY not-here SYSTEM "chapters/not-here.xml">
+
+  <!ENTITY dev-overview SYSTEM "chapters/dev-overview.xml">
+  <!ENTITY dev-file SYSTEM "chapters/dev-file.xml">
+  <!ENTITY dev-fonts SYSTEM "chapters/dev-fonts.xml">
+  <!ENTITY dev-images SYSTEM "chapters/dev-images.xml">
+  <!ENTITY dev-testing SYSTEM "chapters/dev-testing.xml">
+  <!ENTITY dev-change SYSTEM "chapters/dev-change.xml">
+  <!ENTITY dev-books SYSTEM "chapters/dev-books.xml">
+]>
+<set xmlns="http://docbook.org/ns/docbook" version="5.2" xml:lang="en" xml:id="pdf">
+  <info>
+    <title>The pdf Book</title>
+    <subtitle>Writing PDF files from a Scaly program</subtitle>
+    <releaseinfo>For version 0.2.0 of the package</releaseinfo>
+    <abstract>
+      <para>pdf is a package for the Scaly programming language that
+        writes PDF files: pages with text, rules, shapes and images,
+        with named destinations, links, an outline and page labels. It
+        places marks where a program tells it to and needs no library.
+        These are its three books.
+        <citetitle>Installation</citetitle> gets the package into a
+        program. The <citetitle>User's Guide</citetitle> is a tour from
+        the first document to a page with fonts, images and links, and
+        then the reference of every procedure. The
+        <citetitle>Developer's Guide</citetitle> says how the package
+        is made and what must hold when it is changed.</para>
+      <para>The three are one DocBook document, a set of books. Every
+        program they show was compiled and run, and the file it wrote
+        was read again.</para>
+    </abstract>
+  </info>
+
+  <book xml:id="book-install">
+    <info>
+      <title>Installation</title>
+      <subtitle>Getting the package into a Scaly program</subtitle>
+      <releaseinfo>For version 0.2.0 of the package</releaseinfo>
+      <abstract>
+        <para>How the package pdf gets into a program: what it needs,
+          the one line that declares it, where the tool fetches it from
+          and keeps it, which version a program gets and how it gets a
+          newer one, a copy of the package inside a project, and the
+          repository with its tests.</para>
+        <para>This is the first of the three books of
+          <citetitle>The pdf Book</citetitle>. Using the package is the
+          subject of the <citetitle>User's Guide</citetitle>; how it is
+          made is in the <citetitle>Developer's Guide</citetitle>.</para>
+      </abstract>
+    </info>
+
+    &install-what;
+    &install-project;
+    &install-tests;
+
+    <index xml:id="index-install"/>
+  </book>
+
+  <book xml:id="book-user">
+    <info>
+      <title>User's Guide</title>
+      <subtitle>Pages, text, shapes, images and links from a Scaly program</subtitle>
+      <releaseinfo>For version 0.2.0 of the package</releaseinfo>
+      <abstract>
+        <para>The manual of the package pdf, in two parts. The tour
+          goes from the first document to pages with fonts of your own,
+          shapes, images, links, an outline and page labels; each of
+          its programs was compiled and run. The reference lists every
+          procedure a program calls, with what it takes and what it
+          answers: units and coordinates, the document, the standard
+          fonts, the font files of a directory, what of a font and of
+          an image goes into the file, the modules beneath the
+          document, and at the end what is not here.</para>
+        <para>This is the second of the three books of
+          <citetitle>The pdf Book</citetitle>. Getting the package into
+          a program is the subject of
+          <citetitle>Installation</citetitle>; how the package is made
+          is in the <citetitle>Developer's Guide</citetitle>.</para>
+      </abstract>
+    </info>
+
+    <part xml:id="part-tour">
+      <title>A Tour</title>
+      &first;
+      &text;
+      &fonts;
+      &drawing;
+      &images;
+      &navigation;
+      &twice;
+    </part>
+
+    <part xml:id="part-reference">
+      <title>Reference</title>
+      &ref-units;
+      &ref-document;
+      &ref-font;
+      &ref-fontfiles;
+      &ref-fonts;
+      &ref-images;
+      &ref-beneath;
+    </part>
+
+    &not-here;
+
+    <index xml:id="index"/>
+  </book>
+
+  <book xml:id="book-developer">
+    <info>
+      <title>Developer's Guide</title>
+      <subtitle>How the package is made, for whoever changes it</subtitle>
+      <releaseinfo>For version 0.2.0 of the package</releaseinfo>
+      <abstract>
+        <para>How the package pdf is built, and why it is built so:
+          its modules, how the file is written object by object, how a
+          font is read, cut down and embedded, how an image goes in,
+          the tests and the tools, a change and a published version,
+          and these books. Each chapter says what its piece is for, how
+          its parts work together, and what must hold in it: the rules
+          that break when the obvious is done, each with the test that
+          holds it.</para>
+        <para>This is the third of the three books of
+          <citetitle>The pdf Book</citetitle>. Getting the package into
+          a program is the subject of
+          <citetitle>Installation</citetitle>; using it is in the
+          <citetitle>User's Guide</citetitle>.</para>
+      </abstract>
+    </info>
+
+    &dev-overview;
+    &dev-file;
+    &dev-fonts;
+    &dev-images;
+    &dev-testing;
+    &dev-change;
+    &dev-books;
+
+    <index xml:id="index-developer"/>
+  </book>
+</set>

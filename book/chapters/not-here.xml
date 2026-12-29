@@ -1,0 +1,176 @@
+<appendix xml:id="not-here">
+  <title>What Is Not Here</title>
+  <para><indexterm><primary>limits of the package</primary></indexterm>The package is small on purpose. This appendix lists what one
+    might look for in it and does not find, so that nobody looks
+    twice. Much of it is what a program built on the package does
+    itself; some of it a PDF can do and these files do not.</para>
+
+  <section xml:id="not-here-layout">
+    <title>Layout</title>
+    <itemizedlist>
+      <listitem>
+        <para><indexterm><primary>line breaking</primary></indexterm><indexterm><primary>page breaking</primary></indexterm>No line breaking and no page breaking. A run of text is
+          one line, wherever it ends; a page ends when the program
+          begins the next. There are no paragraphs, no alignment, no
+          hyphenation, no tables, no lists, no headers and footers:
+          the package measures, and the program decides. The PDF
+          backend of the engine dazzle is such a program.</para>
+      </listitem>
+      <listitem>
+        <para>No shaping of text: no ligatures, no contextual forms,
+          no combining of marks, no text from right to left and none
+          set vertically (<xref linkend="ref-fonts-text"/>).</para>
+      </listitem>
+      <listitem>
+        <para>No spacing between words as such, only after every
+          character; no raising or lowering of text other than by its
+          position; no text drawn as an outline.</para>
+      </listitem>
+      <listitem>
+        <para>No underlining or striking through: the fonts say where
+          such a line goes, and the program draws it.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+
+  <section xml:id="not-here-fonts">
+    <title>Fonts</title>
+    <itemizedlist>
+      <listitem>
+        <para>No characters outside Windows code page 1252 in a
+          standard font, and no other encoding for those fonts. The
+          two standard fonts Symbol and ZapfDingbats are not
+          offered.</para>
+      </listitem>
+      <listitem>
+        <para>No Type 1 font files, no WOFF, no bitmap fonts; of a
+          collection only the first font; of a variable font no
+          instance but the one its plain tables hold, and none at all
+          where its outlines are of the PostScript kind.</para>
+      </listitem>
+      <listitem>
+        <para>No subset of a font with PostScript outlines: it is
+          embedded whole.</para>
+      </listitem>
+      <listitem>
+        <para>No fallback from one font to another for a character a
+          font lacks: <function>has_character</function> answers, and
+          the program chooses.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+
+  <section xml:id="not-here-drawing">
+    <title>Drawing</title>
+    <itemizedlist>
+      <listitem>
+        <para>No turning by an angle other than a quarter turn or
+          several, and no shearing.</para>
+      </listitem>
+      <listitem>
+        <para>No colours but red, green and blue for what is drawn:
+          no grey as such, no printing colours, no spot colours, no
+          colour profiles.</para>
+      </listitem>
+      <listitem>
+        <para>No transparency of what is drawn: a mark covers what
+          lies under it. Only an image may bring transparency
+          along.</para>
+      </listitem>
+      <listitem>
+        <para>No gradients, no patterns, no clipping to a shape other
+          than a rectangle, no dashes for a circle or a path.</para>
+      </listitem>
+      <listitem>
+        <para>No ellipses, arcs or rounded rectangles ready made: they
+          are paths of curves.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+
+  <section xml:id="not-here-images">
+    <title>Images</title>
+    <itemizedlist>
+      <listitem>
+        <para>No GIF, TIFF, WebP, BMP or SVG. No interlaced PNG, no
+          PNG of sixteen bits with an alpha channel, no transparency
+          of a palette's colours.</para>
+      </listitem>
+      <listitem>
+        <para>No change to an image: it is not scaled down, not
+          compressed again, not cropped other than by
+          <function>clip</function>.</para>
+      </listitem>
+      <listitem>
+        <para>Of a PDF only its first page, and only of a file the
+          package reads (<xref linkend="ref-images-pdf"/>).</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+
+  <section xml:id="not-here-file">
+    <title>The File</title>
+    <itemizedlist>
+      <listitem>
+        <para><indexterm><primary>compression</primary></indexterm>No compression: the pages and the fonts are in the file as
+          they are, and an image as its own file compressed it; only
+          the two images made of a PNG with an alpha channel are
+          packed by the package, by run lengths. A file
+          with much text is several times larger than a program that
+          compresses would write it; a tool that rewrites PDF files
+          can pack it afterwards.</para>
+      </listitem>
+      <listitem>
+        <para>No encryption, no password, no signature.</para>
+      </listitem>
+      <listitem>
+        <para><indexterm><primary>date of a file</primary></indexterm>No date, no author, no subject, no keywords, no
+          identifier: the file says its title, if it was given one,
+          and that the package produced it. That is on purpose: the
+          same calls write the same bytes.</para>
+      </listitem>
+      <listitem>
+        <para>No annotations other than the two kinds of links, no
+          form fields to fill in, no attachments, no sound, no
+          script.</para>
+      </listitem>
+      <listitem>
+        <para>No tags that say what the text is -- a heading, a
+          paragraph, a table -- and so none of the standards built on
+          them: no PDF/UA, no PDF/A.</para>
+      </listitem>
+      <listitem>
+        <para>No box of a page other than its size, no rotation of a
+          page as a whole, no word to the reader about how to show
+          the file beyond opening the outline where there is
+          one.</para>
+      </listitem>
+      <listitem>
+        <para>No reading of a PDF beyond the first page taken as an
+          image: an existing file is not changed, merged or added
+          to.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+
+  <section xml:id="not-here-checks">
+    <title>Checks</title>
+    <itemizedlist>
+      <listitem>
+        <para><indexterm><primary>errors</primary></indexterm>No error reports. A procedure that takes a file answers -1
+          for one it cannot use; nearly everything else is taken as
+          given. Colours outside their range, a page label in a style
+          that is none, a path ended that was not begun are written
+          into the file as they come, and it is a reader that
+          complains.</para>
+      </listitem>
+      <listitem>
+        <para>No watch over the order of calls: a destination or a
+          link before the first page, and a question about an image or
+          about a font's formula table with a number that is none,
+          stop the program (<xref linkend="ref-document"/> names each
+          case).</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+</appendix>

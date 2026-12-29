@@ -1,0 +1,161 @@
+<chapter xml:id="fonts">
+  <title>Fonts of Your Own</title>
+  <para>A document can be given a font file: TrueType or OpenType. Such
+    a font goes into the PDF, so the page looks the same wherever it is
+    read, and the text may be any Unicode the font has. This chapter
+    finds a font file by the name of its family, gives it to a
+    document, sets and measures text in it, and looks at what its
+    kerning and its line do.</para>
+  <para><indexterm><primary>fonts of the tests</primary></indexterm><indexterm><primary>Tiny (the fonts of the tests)</primary></indexterm>The programs here use the fonts the package's tests are run
+    with, which lie in <filename>tests/data/</filename> and are laid
+    beside the programs as <filename role="made">data/</filename>. They
+    are fonts only in form: every character of theirs is a rectangle,
+    as wide and as high as its code makes it. They have the Latin
+    letters, the digits, a few signs, and one character each of several
+    scripts. On your pages take a font of your system; everything works
+    the same, and looks better.</para>
+
+  <section xml:id="fonts-files">
+    <title>Finding the File of a Family</title>
+    <para><indexterm><primary><classname>PdfFontFiles</classname></primary></indexterm><indexterm><primary>font files</primary></indexterm>A text asks for a font by name, <quote>Tiny, bold</quote>.
+      The names of font files follow no rule, so the files are asked: a
+      <classname>PdfFontFiles</classname> reads, from every font file
+      of a directory, the family name and the style the file states
+      for itself. <function>scan</function> takes the directory and how
+      many levels below it are looked into as well; 0 is the directory
+      alone. On a real system the directory is where the fonts are --
+      <filename role="made">/usr/share/fonts</filename>,
+      <filename role="made">/Library/Fonts</filename>,
+      <filename role="made">C:\Windows\Fonts</filename> -- with a depth
+      of two or three. <function>find</function> then answers the path
+      of the file of a family in a style, or an empty path:</para>
+    <programlisting language="scaly">@@flines 04-fonts/fonts.scaly 1 15@@</programlisting>
+    <para>The name of the family must be the whole name the font gives
+      itself, in any case of its letters; the style is bold or not,
+      italic or not, exactly. The family Tiny has a regular and a bold
+      font and no italic one, so the third question is answered with
+      an empty path. A program looks at that before it reads the
+      file.</para>
+  </section>
+
+  <section xml:id="fonts-giving">
+    <title>Giving a Font to the Document</title>
+    <para><indexterm><primary><function>add_font</function></primary><secondary>giving a font file</secondary></indexterm><function>add_font</function> takes the bytes of a font file
+      and answers the number of the font, to be used wherever the
+      number of a standard font is. The first font given is 12, the
+      next 13. What is no font the package can use answers -1 -- and
+      that number must not be used as a font. The rest of the
+      program:</para>
+    <programlisting language="scaly">@@flines 04-fonts/fonts.scaly 17 32@@</programlisting>
+    <screen>@@exp 04-fonts/fonts.out@@</screen>
+    <para>The page has a line in the bold font and under it a line of
+      rectangles of many widths and heights: Latin letters, an e with
+      an acute accent, a Greek, a Cyrillic and a Chinese character, the
+      euro and, from beyond the sixteen bits of the basic plane, the
+      emoji U+1F600. Each is one character of the text and one glyph
+      of the font. (The emoji is the last character of the run in the
+      program. In the listing above a replacement mark may stand in
+      its place; the file of the example,
+      <filename>book/examples/04-fonts/fonts.scaly</filename>, has the
+      character itself.)</para>
+    <para><indexterm><primary><function>has_character</function></primary></indexterm><indexterm><primary>characters</primary><secondary>a font lacks</secondary></indexterm>The third line shows what happens with a character the font
+      lacks. No question mark is set, as with a standard font: what
+      is set is the glyph every font has for <quote>not here</quote>,
+      mostly an empty box. <function>has_character</function> answers
+      beforehand, so that a program can take another font for such a
+      character.</para>
+    <para>What the file holds:</para>
+    <screen>@@exp 04-fonts/fonts.pdf.facts@@</screen>
+    <para><indexterm><primary>subset of a font</primary></indexterm>Two fonts are embedded, and each font file in the PDF is a
+      good deal smaller than the file it was read from: it holds the
+      outlines of the glyphs the pages use and no others. The six
+      letters before a font's name mark it as such a subset. Beside
+      each font the file holds a table from the glyphs back to the
+      characters, so a reader can search the text and copy it, though
+      the page itself holds only numbers of glyphs.
+      <xref linkend="ref-fonts"/> says exactly what of a font goes into
+      the file.</para>
+  </section>
+
+  <section xml:id="fonts-kerning">
+    <title>Kerning, and Measuring With It</title>
+    <para><indexterm><primary>kerning</primary></indexterm>Many fonts say that certain pairs of letters stand closer
+      than their widths make them: an A and a V lean into each other.
+      The package follows the font in what it sets and in what it
+      measures, so that a width measured is the width set. A program
+      that sets text character by character, or wants none of it, asks
+      for the plain widths:</para>
+    <programlisting language="scaly">@@file 04-fonts/fonts-measure.scaly@@</programlisting>
+    <screen>@@exp 04-fonts/fonts-measure.out@@</screen>
+    <variablelist>
+      <varlistentry>
+        <term><function>kern</function></term>
+        <listitem>
+          <para><indexterm><primary><function>kern</function></primary></indexterm>answers what a font says of two characters one after the
+            other, in the font's own units; <function>units</function>
+            says how many of those make the size of the font. Negative
+            is closer.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>text_width</function> and <function>text</function></term>
+        <listitem>
+          <para>measure and set with the kerning.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>unkerned_width</function> and <function>unkerned_text</function></term>
+        <listitem>
+          <para><indexterm><primary><function>unkerned_text</function></primary></indexterm><indexterm><primary><function>unkerned_width</function></primary></indexterm>measure and set every character by its own width.
+            <function>unkerned_text</function> takes a spacing as its
+            last argument, like <function>spaced_text</function>; 0 is
+            none.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>The page shows <quote>AVA</quote> twice in a line, the first
+      narrower than the second. A standard font kerns nothing:
+      <function>kern</function> answers 0 for it.</para>
+    <para><indexterm><primary>underlining</primary></indexterm><indexterm><primary><function>underline</function></primary></indexterm><indexterm><primary><function>score_thickness</function></primary></indexterm>The second half of the program underlines a word. The package
+      has no procedure that underlines; it says where the font wants
+      the line -- <function>underline</function>: how far below the
+      baseline, <function>score_thickness</function>: how thick -- and
+      the program draws it, here with <function>line</function>, as
+      long as the word measures. <function>strike</function> answers the same for a
+      line through the letters, counted upwards from the
+      baseline.</para>
+  </section>
+
+  <section xml:id="fonts-line">
+    <title>The Line of a Font</title>
+    <para><indexterm><primary>line of a font</primary></indexterm><indexterm><primary><function>line_height</function></primary><secondary>of a font given</secondary></indexterm><indexterm><primary><function>descent</function></primary></indexterm>The first program stepped from one line to the next by
+      <function>line_height</function>. For a font given that is what
+      the font file says: how far its letters rise above the baseline,
+      how far they fall below it, and the gap the font wants between
+      two lines. <function>descent</function> answers the part below
+      the baseline alone, which a program needs to put a box around a
+      line or to keep the last line of a page off its edge. Both take
+      the size and answer in its unit.</para>
+    <para>Font files say these things in more than one place, and
+      programs do not agree which to believe. The package reads a font
+      as applications on Windows read it, so a line is as high here as
+      a word processor there makes it; <xref linkend="ref-fonts"/> has
+      the rule.</para>
+  </section>
+
+  <section xml:id="fonts-opentype">
+    <title>OpenType Fonts With PostScript Outlines</title>
+    <para><indexterm><primary>OpenType fonts</primary></indexterm>Font files come with two kinds of outlines. Those of TrueType
+      are what the fonts so far had. An OpenType font may instead hold
+      outlines of the kind PostScript uses; such files mostly end in
+      <filename role="made">.otf</filename>. A program does nothing
+      different for one:</para>
+    <programlisting language="scaly">@@file 04-fonts/fonts-opentype.scaly@@</programlisting>
+    <screen>@@exp 04-fonts/fonts-opentype.pdf.facts@@</screen>
+    <para>Two things differ in the file. The font is embedded whole,
+      with every glyph it has, and not as a subset: its name has no six
+      letters before it. And the file says it is a PDF of version 1.6,
+      the first version in which a reader must take a font file of this
+      kind.</para>
+  </section>
+</chapter>
