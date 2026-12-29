@@ -177,18 +177,29 @@
       colour of a page is written whatever it is, and the spacing to
       0, which is what a page of a PDF begins with. The field
       <property>open</property> is set and never asked.</para>
-    <para>The colours of <function>fill_rectangle</function>,
-      <function>fill_circle</function> and of a path are written
-      between <literal>q</literal> and <literal>Q</literal>, so the
+    <para>The colours of <function>fill_rectangle</function> and
+      <function>fill_circle</function> are written between
+      <literal>q</literal> and <literal>Q</literal> in one call, so the
       state of the page is afterwards what it was, and
       <property>cur_color</property> stays true without being
-      touched. For a path that holds only as long as no colour is set
-      and no spaced text is placed between
-      <function>begin_path</function> and
-      <function>end_path</function>: the <literal>Q</literal> of
-      <function>end_path</function> takes such a colour back in the
-      file, and unlike <function>restore</function> it resets nothing
-      the document remembers.</para>
+      touched.</para>
+    <para><indexterm><primary><property>in_path</property></primary></indexterm><indexterm><primary><property>path_color</property></primary></indexterm>Two more fields follow a path.
+      <property>in_path</property> is true from
+      <function>begin_path</function> to
+      <function>end_path</function>. The points of a path and its end
+      write nothing where it is false, so that no point stands in the
+      content without a path and no <literal>Q</literal> without its
+      <literal>q</literal>; and a second
+      <function>begin_path</function> writes nothing where it is true:
+      the open path goes on.
+      <property>path_color</property> is the colour the document knew
+      when the path began. While the path is open
+      <property>cur_color</property> is <quote>not known</quote>, and
+      when it ends it is that colour again
+      (<xref linkend="dev-file-path-colour"/>).
+      <function>begin_page</function> and <function>clear</function>
+      set <property>in_path</property> to false and write
+      nothing.</para>
   </section>
 
   <section xml:id="dev-file-values">
@@ -229,7 +240,11 @@
         <listitem>
           <para><indexterm><primary><function>color_operands</function></primary></indexterm>three parts of a colour, each from 0 to 255, as numbers
             from 0 to 1: the part times 1000 divided by 255, spelled
-            as a length is.</para>
+            as a length is. <function>component</function> takes a
+            part into that range first, one below 0 to 0 and one above
+            255 to 255; <function>set_color</function> asks it too,
+            for the number it remembers, so that two colours the file
+            writes alike are one colour to the document.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -272,7 +287,8 @@
   <section xml:id="dev-file-finish">
     <title>Finishing: Numbers First, Then the Objects</title>
     <para><indexterm><primary><function>finish</function></primary></indexterm><indexterm><primary>object numbers</primary></indexterm><function>finish</function> answers the file it built before,
-      if there is one. Otherwise it first has the images decoded that
+      if there is one, and no bytes for a document without a page
+      (<xref linkend="dev-file-no-page"/>). Otherwise it first has the images decoded that
       wait for it (<xref linkend="dev-images"/>) and then counts
       through what the document holds to give every object its number,
       in the order the objects will be written:</para>
@@ -355,7 +371,8 @@
             (<literal>/Outlines</literal>, with
             <literal>/PageMode /UseOutlines</literal>, which makes a
             reader show it) and, written out in place, the page labels
-            (<literal>/PageLabels</literal>).</para>
+            (<literal>/PageLabels</literal>;
+            <xref linkend="dev-file-labels"/>).</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -441,7 +458,9 @@
     </variablelist>
     <para><indexterm><primary><function>write</function></primary></indexterm><function>write</function> is <function>finish</function> and
       the bytes handed to the C library: <literal>fopen</literal>,
-      <literal>fwrite</literal>, <literal>fclose</literal>.</para>
+      <literal>fwrite</literal>, <literal>fclose</literal>. Where
+      <function>finish</function> answers no bytes, it answers false
+      before it opens anything.</para>
   </section>
 
   <section xml:id="dev-file-outline">
@@ -499,8 +518,8 @@
         a change to them is a change of the package's behaviour that
         must be meant, said in the commit and, by the rules of
         <xref linkend="dev-change"/>, counted in the version. It is
-        held by the tests themselves: nine of the twelve print the
-        length of the file they built and the sum of its bytes, and
+        held by the tests themselves: sixteen of the twenty print the
+        length of a file they built and the sum of its bytes, and
         one more the length (<xref linkend="dev-testing-bytes"/>). A
         change that moves a byte fails them, and the number in the
         test is changed in the same commit, on purpose.</para>
@@ -590,8 +609,42 @@
         <filename>tests/states.scaly</filename> sets a colour after a
         save and the same colour again after the restore, and counts
         that it is written both times. The <literal>Q</literal> that
-        <function>end_path</function> writes is the one that does
-        not follow this rule (<xref linkend="dev-file-edges"/>).</para>
+        <function>end_path</function> writes is met in another way,
+        since there the document knows what the file is back
+        at.</para>
+    </section>
+
+    <section xml:id="dev-file-path-colour">
+      <title>Where the File Takes a Colour Back, the Document Does</title>
+      <para><indexterm><primary>colour</primary></indexterm>A path lies between a <literal>q</literal> and a
+        <literal>Q</literal>, and a colour set between
+        <function>begin_path</function> and
+        <function>end_path</function> is gone in the file when the
+        path ends. So <function>begin_path</function> keeps
+        <property>cur_color</property> in
+        <property>path_color</property>, and
+        <function>end_path</function> puts it back. In between
+        <property>cur_color</property> is -1: a path has two colours
+        of its own, one to fill with and one to draw with, so the file
+        is at none the document could name, and whatever colour is set
+        while the path is open is written. At the end the document
+        could
+        forget the colour, as <function>restore</function> does; but
+        it knows the colour of before the path, and with it a colour
+        that was set before the path and is set again after it is not
+        written twice.</para>
+      <para>Without this the document believes in a colour the file
+        no longer has: a caller that sets blue inside the path and
+        blue again after it gets the second call swallowed, and text
+        in the colour of before; and one that sets, inside the path,
+        the colour of before it finds that call swallowed and the path
+        in its own. A procedure that comes to write a
+        <literal>q</literal> in one call and its <literal>Q</literal>
+        in another keeps and gives back what the document remembers in
+        the same way. <filename>tests/colours.scaly</filename> holds
+        it: blue set in a path and after it is in the content both
+        times, and of red set before a path, in it and after it only
+        the last is left out.</para>
     </section>
 
     <section xml:id="dev-file-escaped">
@@ -604,9 +657,10 @@
         <function>put</function>, which is for the fixed words of the
         format alone: it goes through
         <function>put_string</function>, <function>put_name</function>
-        or <function>put_text</function>. The code has one exception
-        today: the style of a page label is one byte, written as it
-        was given (<xref linkend="dev-file-edges"/>). A line of text of
+        or <function>put_text</function>. The style of a page label
+        is a byte of the caller's that is written as it is, and may
+        be, because only five letters come so far
+        (<xref linkend="dev-file-labels"/>). A line of text of
         <filename>tests/hello.scaly</filename> has parentheses and a
         backslash, and <filename>tests/links.scaly</filename> an
         address with parentheses, which it looks for escaped in the
@@ -615,7 +669,7 @@
 
     <section xml:id="dev-file-once">
       <title>A File Is Built Once, and Only Clearing Throws It Away</title>
-      <para><function>finish</function> keeps the file in the field
+      <para><indexterm><primary><function>clear</function></primary></indexterm><function>finish</function> keeps the file in the field
         <property>out</property> and answers it again when asked
         again. Building is not free of effects: it decodes images and
         marks, in the fonts given, the parts of composed glyphs as
@@ -624,71 +678,171 @@
         and <property>offsets</property> with the pages. A caller that
         adds pages after <function>finish</function> without clearing
         gets the old bytes.</para>
+      <para>What <function>clear</function> takes away is everything
+        that was said with the pages: their content, the images, the
+        destinations, the links, the page labels, the entries of the
+        outline, and which glyphs were used. What it leaves is what
+        was said of the document: the fonts given with their numbers,
+        the title, and how many levels of the outline show opened. The
+        line between the two is the caller that sets its pages twice,
+        the first time to measure: it makes the same calls for its
+        pages again, so whatever those calls added must be gone, or
+        the file has it twice. A new list that is filled while pages
+        are set is emptied in <function>clear</function>.
+        <filename>tests/twice.scaly</filename> sets a page with a
+        destination, a link, a label and two entries of the outline,
+        clears, sets it again, and holds that the file has each once
+        and the title still; <filename>tests/fonts.scaly</filename>
+        holds that the fonts stay.</para>
     </section>
-  </section>
 
-  <section xml:id="dev-file-edges">
-    <title>Edges the Code Does Not Guard</title>
-    <para><indexterm><primary>edges the code does not guard</primary></indexterm>The package checks what it reads from a file and little of
-      what a caller hands it. Whoever changes the module should know
-      where it stands today; the reference of the
-      <citetitle>User's Guide</citetitle> tells callers the same
-      (<xref linkend="ref-document"/>).</para>
-    <itemizedlist>
-      <listitem>
-        <para>A destination or a link added before the first page has
-          the page -1 in its record.
-          <function>destination_page</function> then answers -1 for
-          its name as for an unknown one, and
-          <function>finish</function> stops the program when it asks
-          for the height of that page.</para>
-      </listitem>
-      <listitem>
-        <para>A font number is tested against
-          <constant>PDF_FONT_COUNT</constant> to tell a standard font
-          from a font given, and a font given against the length of
-          the records. A negative number passes as a standard font:
-          <function>show_text</function> writes
-          <literal>/F0</literal>, and the width table is read outside
-          its rows. <function>has_math</function> and
-          <function>math_value</function> leave out the test against
-          the records, and stop the program for a number beyond the
-          fonts given.</para>
-      </listitem>
-      <listitem>
-        <para><function>image</function> tests the number of an image;
-          <function>image_width</function>,
-          <function>image_height</function>, <function>form_x</function>,
-          <function>form_y</function> and
-          <function>form_content</function> index the records with it
-          as it is.</para>
-      </listitem>
-      <listitem>
-        <para><function>clear</function> empties the lists of the
-          pages, images, destinations, links and labels, and leaves
-          <property>outlines</property>,
-          <property>outline_texts</property>,
-          <property>outline_open</property> and
-          <property>title</property> as they are.</para>
-      </listitem>
-      <listitem>
-        <para>Colours, the style of a page label, the degrees of
-          <function>turn</function> and the order of the calls of a
-          path are not looked at. A style that is no letter is written
-          into the catalog as the byte it is, and a parenthesis there
-          leaves a file a reader cannot read.</para>
-      </listitem>
-      <listitem>
-        <para>A colour set between <function>begin_path</function> and
-          <function>end_path</function> is taken back in the file by
-          the path's <literal>Q</literal> and stays in
-          <property>cur_color</property>: the same colour set again
-          after the path is not written.</para>
-      </listitem>
-    </itemizedlist>
-    <para>Guarding one of these changes no byte of a file that was
-      right before, and is a change like any other
-      (<xref linkend="dev-change"/>).</para>
+    <section xml:id="dev-file-no-page">
+      <title>A Document Without a Page Is No File</title>
+      <para><indexterm><primary>document without a page</primary></indexterm>A PDF has at least one page; readers refuse one whose page
+        tree is empty. So <function>finish</function> answers no bytes
+        for a document without a page, and it finishes nothing: pages
+        can still be added, and the next call builds the file.
+        <function>write</function> answers false and makes no file,
+        not even an empty one, which would stand where a caller looks
+        for its result. A caller tells this case from a file that
+        could not be written by <function>page_count</function>.
+        <filename>tests/nothing.scaly</filename> asks both of a
+        document before its first page and goes on to a file with a
+        page; <filename>tests/twice.scaly</filename> asks a document
+        that was cleared.</para>
+    </section>
+
+    <section xml:id="dev-file-labels">
+      <title>Page Labels Are Kept in the Order of Their Pages, and the First Page Has One</title>
+      <para><indexterm><primary>page labels</primary></indexterm><indexterm><primary><function>add_page_label</function></primary></indexterm>The labels of a file are a list a reader searches by the
+        number of the page, and the format asks three things of it:
+        the pages ascend, none is there twice, and page 0 is among
+        them. A caller gives labels in the order it comes to them.
+        So <function>add_page_label</function> puts a label at its
+        place in <property>labels</property>, before the first of a
+        later page, and a page that has a label keeps it, as a name
+        keeps its first destination. And where there are labels and
+        none is for page 0, <function>finish</function> writes one for
+        it, decimal numbers from 1, which is what a reader shows of
+        pages without labels.</para>
+      <para>A page below 0 adds nothing, and neither does a style that
+        is none of the five letters <literal>D</literal>,
+        <literal>r</literal>, <literal>R</literal>,
+        <literal>a</literal> and <literal>A</literal>: the style is
+        written into the catalog as the byte it is, and a parenthesis
+        there would open a string that never ends, in the object a
+        reader begins with. A list out of order is worse to find: the
+        file opens, and some pages have the wrong numbers in some
+        readers. <filename>tests/labels.scaly</filename> gives labels
+        out of order, one page twice, a style that is a parenthesis
+        and a page -1, and holds the list as the file has it.</para>
+    </section>
+
+    <section xml:id="dev-file-edges">
+      <title>No Call Stops the Program for What It Is Handed</title>
+      <para><indexterm><primary>what a caller hands over</primary></indexterm><indexterm><primary>refused calls</primary></indexterm>A program that sets pages has its numbers and its files
+        from somewhere: an image a person chose, a font that was not
+        found, the -1 of a file that was refused and never looked at.
+        What a procedure does with one it cannot use is always one of
+        three things:</para>
+      <itemizedlist>
+        <listitem>
+          <para>What cannot be taken is refused, with an answer the
+            caller can ask for: -1 for the bytes of a font, an image
+            or a PDF, no bytes and false for a document without a
+            page.</para>
+        </listitem>
+        <listitem>
+          <para>A call that names a font, an image or a page there is
+            not does nothing. <function>show_text</function> sets
+            nothing in a font below 0 or beyond the fonts given,
+            <function>image</function> draws nothing for a number
+            without a record, and a destination or a link before the
+            first page is not added, since there is no page for it to
+            be on.</para>
+        </listitem>
+        <listitem>
+          <para>A question about one answers 0, false or nothing:
+            <function>image_width</function>,
+            <function>form_content</function>,
+            <function>has_math</function>,
+            <function>text_width</function>. A few answer what a
+            caller can go on with: <function>descent</function> and
+            <function>line_height</function> a share of the size,
+            <function>units</function> 1000.</para>
+        </listitem>
+      </itemizedlist>
+      <para>Everything is a record in a list here
+        (<xref linkend="dev-overview-data"/>), so a number that is not
+        looked at is a place in a list that is not there, and that
+        stops the program with an index out of bounds -- with it the
+        whole document, for one picture. Worse is the record that is
+        taken with a wrong number in it: the call that brought it is
+        long past when <function>finish</function> stops at it, and
+        nothing says which it was. And a place outside one table may
+        lie in another, which stops nothing and gives a wrong
+        file.</para>
+      <para>So a procedure that is handed a number asks before it
+        indexes: an image against <function>image_count</function>, a
+        form with <function>is_form</function>, a font first against
+        0, then against <constant>PDF_FONT_COUNT</constant>, then its
+        record against the length of
+        <property>font_records</property>. The test against 0 is one
+        of its own: a negative number is less than
+        <constant>PDF_FONT_COUNT</constant> and passes for a standard
+        font without it; only a function that answers the same for
+        both, as <function>kern</function> and
+        <function>has_math</function> do, leaves it out. What is read from a file has its own rules
+        (<xref linkend="dev-fonts-tables-whole"/>,
+        <xref linkend="dev-fonts-cost"/>,
+        <xref linkend="dev-images-ends-anywhere"/>,
+        <xref linkend="dev-images-bounded"/>).
+        <filename>tests/nothing.scaly</filename> asks for images and
+        fonts there are not and marks a page there is not;
+        <filename>tests/colours.scaly</filename> gives colours beyond
+        their range and the points of a path that is not open;
+        <filename>tests/labels.scaly</filename> and
+        <filename>tests/twice.scaly</filename> hold the labels and the
+        cleared document.</para>
+      <para>That a call stops nothing does not mean that all it writes
+        is right. Among what is not looked at, and is written as it
+        comes:</para>
+      <itemizedlist>
+        <listitem>
+          <para>the degrees of <function>turn</function>: 90, 180 and
+            270 turn, any other number scales and does not
+            turn;</para>
+        </listitem>
+        <listitem>
+          <para>of a page label, the first number, which the format
+            wants to be 1 or more, and whether the document has the
+            page;</para>
+        </listitem>
+        <listitem>
+          <para>whether <function>save</function> and
+            <function>restore</function> pair, and whether a path is
+            ended before its page is: what is left open lacks its
+            <literal>Q</literal>, and a <function>restore</function>
+            too many has one without its <literal>q</literal>;</para>
+        </listitem>
+        <listitem>
+          <para>text and other marks inside a path, where the format
+            allows the points of the path alone. The spacing of such a
+            text stays in <property>cur_spacing</property> although
+            the path's <literal>Q</literal> takes it back in the
+            file;</para>
+        </listitem>
+        <listitem>
+          <para>the name a link or an entry of the outline goes to: a
+            name no destination has is written like any other, since
+            the destination may come later, and leads nowhere if it
+            does not.</para>
+        </listitem>
+      </itemizedlist>
+      <para>Looking at one of these changes no byte of a file that was
+        right before, and is a change like any other
+        (<xref linkend="dev-change"/>).</para>
+    </section>
   </section>
 
   <section xml:id="dev-file-tests">
@@ -705,7 +859,15 @@
       <filename>tests/links.scaly</filename> links to an address and to
       a destination set later, on two pages;
       <filename>tests/outline.scaly</filename> the outline with its
-      counts and a title in UTF-16. How they are run is in
+      counts and a title in UTF-16;
+      <filename>tests/colours.scaly</filename> the colour after a path,
+      the range of a colour, and that every <literal>q</literal> has
+      its <literal>Q</literal>;
+      <filename>tests/labels.scaly</filename> the list of the page
+      labels; <filename>tests/twice.scaly</filename> what
+      <function>clear</function> forgets and what it keeps;
+      <filename>tests/nothing.scaly</filename> calls for what there is
+      not, and the document without a page. How they are run is in
       <xref linkend="dev-testing"/>.</para>
   </section>
 </chapter>

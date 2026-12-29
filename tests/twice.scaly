@@ -1,0 +1,85 @@
+; Pages set twice: clear forgets everything that was said with the pages, the
+; entries of the outline among them, and keeps what was said of the document.
+; A page with a destination, a link, a label and two entries of the outline
+; is set, the document cleared, and the same page set again.
+;   entries   how many entries the outline of the file has: the two of the
+;             second time
+;   root      whether the outline's root counts one entry shown: the top
+;             one, closed, as set_outline_open(0) before the clearing asked
+;   title     how often the file has the title given before the clearing
+;   marks     the destinations, links and labels in the file: one each
+;   cleared   of a second document, cleared and not set again: whether it
+;             answers no bytes
+;   bytes     the length of the file and the sum of its bytes
+; Expected: entries 2 root yes title 1 marks 1 1 1 cleared yes bytes 1371 29269
+
+package scaly 0.2.0
+package pdf 0.2.0
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+; How often `what` stands in `bytes`.
+function count(bytes: Slice[u8], what: Slice[u8]) returns int
+{
+    var n 0
+    var i: size_t 0
+    while i + what.length <= bytes.length
+    {
+        var j: size_t 0
+        while j < what.length and bytes[i + j] = what[j]
+            j := j + 1
+        if j = what.length
+            n := n + 1
+        i := i + 1
+    }
+    n
+}
+
+function word(yes: bool) returns String
+{
+    if yes
+        return String("yes")
+    String("no")
+}
+
+procedure page(mutable doc: ref[PdfDocument])
+{
+    doc.begin_page(200000, 100000)
+    doc.text(PDF_HELVETICA, 12000, 10000, 20000, "Chapter")
+    doc.add_destination("chapter", 10000)
+    doc.add_goto(10000, 30000, 50000, 12000, "chapter")
+    doc.add_page_label(0, 0x72, 1)
+    let top doc.add_outline(0 - 1, "Chapter", "chapter")
+    doc.add_outline(top, "Section", "chapter")
+    doc.end_page()
+}
+
+procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
+{
+    var doc PdfDocument()
+    doc.set_title("Twice")
+    doc.set_outline_open(0)
+    page(&doc)
+    doc.clear()
+    page(&doc)
+    let bytes doc.finish()
+    var sum 0
+    var i: size_t 0
+    while i < bytes.length
+    {
+        sum := (sum + (bytes[i] as int)) % 65521
+        i := i + 1
+    }
+    let root word(count(bytes, "/Type /Outlines /First ") = 1 and count(bytes, " 0 R /Count 1 >>") = 1 and count(bytes, "/Count -1 ") = 1)
+
+    var second PdfDocument()
+    page(&second)
+    second.clear()
+    let cleared word(second.finish().length = 0)
+    print "entries `count(bytes, \" /Dest /chapter >>\") - 1` root `root` title `count(bytes, \"/Title (Twice)\")` marks `count(bytes, \"/XYZ\")` `count(bytes, \"/Subtype /Link\")` `count(bytes, \"/PageLabels << /Nums [ 0 << /S /r /St 1 >> ] >>\")` cleared `cleared` bytes `bytes.length` `sum`\n"
+    ; given a name, the file is kept to be looked at
+    if argc > 1
+        doc.write(String(*(argv + 1)))
+    0
+}

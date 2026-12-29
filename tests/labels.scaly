@@ -1,0 +1,90 @@
+; Page labels as the file must have them: in the order of their pages
+; whatever the order they were given in, a page once, the first page
+; labelled in every file with labels, and no style but the five. Four pages;
+; labels are given for page 2, then for page 1, for page 1 again, for page 3
+; with a style that is none (a parenthesis, which would end the file for a
+; reader) and for page -1.
+;   order    whether the file has the labels of pages 0, 1 and 2 in that
+;            order and no other: page 0 with the numbers a reader shows
+;            without labels, page 1 with its first label
+;   given    of a second document, labelled from its first page on: whether
+;            its file has that label alone
+;   none     of a third, with no label that counts: how often its file
+;            names page labels at all
+;   bytes    the length of the first file and the sum of its bytes
+; Expected: order yes given yes none 0 bytes 1737 52546
+
+package scaly 0.2.0
+package pdf 0.2.0
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+; How often `what` stands in `bytes`.
+function count(bytes: Slice[u8], what: Slice[u8]) returns int
+{
+    var n 0
+    var i: size_t 0
+    while i + what.length <= bytes.length
+    {
+        var j: size_t 0
+        while j < what.length and bytes[i + j] = what[j]
+            j := j + 1
+        if j = what.length
+            n := n + 1
+        i := i + 1
+    }
+    n
+}
+
+function word(yes: bool) returns String
+{
+    if yes
+        return String("yes")
+    String("no")
+}
+
+procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
+{
+    var doc PdfDocument()
+    var p 0
+    while p < 4
+    {
+        doc.begin_page(200000, 100000)
+        doc.text(PDF_HELVETICA, 12000, 10000, 20000, "page")
+        doc.end_page()
+        p := p + 1
+    }
+    doc.add_page_label(2, 0x44, 1)
+    doc.add_page_label(1, 0x72, 1)
+    doc.add_page_label(1, 0x41, 5)
+    doc.add_page_label(3, 0x28, 1)
+    doc.add_page_label(0 - 1, 0x44, 1)
+    let bytes doc.finish()
+    var sum 0
+    var i: size_t 0
+    while i < bytes.length
+    {
+        sum := (sum + (bytes[i] as int)) % 65521
+        i := i + 1
+    }
+    let order word(count(bytes, "/PageLabels << /Nums [ 0 << /S /D /St 1 >> 1 << /S /r /St 1 >> 2 << /S /D /St 1 >> ] >>") = 1)
+
+    var second PdfDocument()
+    second.begin_page(200000, 100000)
+    second.add_page_label(0, 0x52, 3)
+    second.end_page()
+    let given word(count(second.finish(), "/PageLabels << /Nums [ 0 << /S /R /St 3 >> ] >>") = 1)
+
+    var third PdfDocument()
+    third.begin_page(200000, 100000)
+    third.add_page_label(0, 0x78, 1)
+    third.add_page_label(0 - 3, 0x44, 1)
+    third.end_page()
+    let none count(third.finish(), "/PageLabels")
+    print "order `order` given `given` none `none` bytes `bytes.length` `sum`\n"
+    ; given a name, the file is kept to be looked at
+    if argc > 1
+        doc.write(String(*(argv + 1)))
+    0
+}

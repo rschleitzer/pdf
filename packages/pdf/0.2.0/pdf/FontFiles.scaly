@@ -1,18 +1,20 @@
-; FontFiles -- which TrueType font files there are, by the family name and
-; the style each file says it has.
+; FontFiles -- which TrueType and OpenType font files there are, by the
+; family name and the style each file says it has.
 ;
 ; A program that sets text asks for a font by name -- "Times New Roman",
 ; bold -- and a file has to be found for it. The names of font files follow
-; no rule, so the files are asked: `scan` reads from every `.ttf` file of a
-; directory, and of the directories in it, the family name in its name table
-; and the style in its header. Of a file only those few hundred bytes are
-; read. `find` then answers the path of the file for a family and style.
+; no rule, so the files are asked: `scan` reads from every `.ttf` and `.otf`
+; file of a directory, and of the directories in it, the family name in its
+; name table and the style in its header. Of a file only those few hundred
+; bytes are read. `find` then answers the path of the file for a family and
+; style.
 ;
 ; A family here is what a font calls its family in the four styles regular,
 ; bold, italic and bold italic (name 1 of the name table); a font beyond
 ; those four -- a light or a condensed cut -- is a family of its own by that
-; name. Collections (`.ttc`) and fonts with PostScript outlines are left
-; out: the package embeds neither.
+; name. The name is kept as UTF-8, with every character a Windows name has,
+; and is asked for so. A font with PostScript outlines is listed as one with
+; TrueType outlines is; collections (`.ttc`) are left out.
 
 use pdf.TrueType.PdfTrueType
 
@@ -105,7 +107,7 @@ define PdfFontFiles
         if this.read(file, name_at, name_length) = false
             return
         let family_at text.get_length()
-        PdfTrueType.name(buffer.as_slice(), 0, 1, &text)
+        PdfTrueType.name_as(buffer.as_slice(), 0, 1, true, &text)
         if text.get_length() = family_at
             return
         entries.add(family_at as int)
@@ -126,8 +128,9 @@ define PdfFontFiles
         (fread(view.data as pointer[void], 1, length as c_size, file) as size_t) = length
     }
 
-    ; The file of a family in a style, the family's name in any case of its
-    ; letters; an empty path when there is none.
+    ; The file of a family in a style, the family's name in UTF-8 and in any
+    ; case of its letters from A to Z (a letter beyond those as the font
+    ; writes it); an empty path when there is none.
     function find(this, family: Slice[u8], bold: bool, italic: bool) returns String
     {
         var style 0

@@ -4,14 +4,26 @@
 ;
 ; What is read: the objects by their heads ("12 0 obj"), not by the
 ; cross-reference table, so a file whose objects lie in object streams is not
-; read; the trailer's /Root, the page tree down to the first page, with what
-; it inherits; its MediaBox; its content streams, without a filter or with
-; FlateDecode; its resources, copied as direct objects with every reference
+; read -- of a number the file has more than once the last, as a change
+; appended to a file replaces an object --; the last trailer's /Root, the
+; page tree down to the first page, with what it inherits; its MediaBox, cut
+; down to its CropBox, and by how much it is shown turned (Rotate); its
+; content streams, without a filter or with FlateDecode alone and no
+; predictor; its resources, copied as direct objects with every reference
 ; followed. A resource that is a stream (a font, an image of the page) cannot
 ; be a direct object: such a page is refused rather than set without it.
+;
+; A file may end anywhere: no place is read without asking whether it is in
+; the file, and a page whose dictionary is not all there is not taken.
 
 use scaly.containers.Array
 use pdf.Inflate.PdfInflate
+
+; how deep arrays and dictionaries may lie in one another in a value that is
+; passed over: each level is a call in a call
+define PDF_NESTED_MOST: int 256
+; how many times the bytes of its file the copy of a page's resources may be
+define PDF_COPIED_MOST: size_t 256
 
 define PdfObjects ()
 {
@@ -106,6 +118,17 @@ define PdfObjects ()
         true
     }
 
+    ; The number at `at`, in thousandths, a reference followed. False where
+    ; there is none, and where the reference names an object the file does
+    ; not have.
+    procedure number_at(data: Slice[u8], from: size_t, mutable milli: ref[int]) returns bool
+    {
+        let at PdfObjects.resolve(data, from)
+        if at = 0
+            return false
+        PdfObjects.number(data, at, milli)
+    }
+
     ; The number of the object a reference at `at` names ("12 0 R").
     procedure reference(data: Slice[u8], from: size_t, mutable number: ref[int]) returns bool
     {
@@ -126,9 +149,12 @@ define PdfObjects ()
         true
     }
 
-    ; Where the value of object `number` begins, 0 where there is none.
+    ; Where the value of object `number` begins, 0 where there is none: of
+    ; the last object of that number in the file, which is the one that
+    ; counts where a change was appended.
     procedure object_at(data: Slice[u8], number: int) returns size_t
     {
+        var found: size_t 0
         var at: size_t 0
         while at < data.length
         {
@@ -145,13 +171,13 @@ define PdfObjects ()
                     {
                         let k PdfObjects.skip_space(data, g_end)
                         if k + 3 <= data.length and data[k] = 0x6F and data[k + 1] = 0x62 and data[k + 2] = 0x6A
-                            return k + 3
+                            found := k + 3
                     }
                 }
             }
             at := at + 1
         }
-        0
+        found
     }
 
     ; The value at `at`, a reference followed (once per level, at most 32).
@@ -171,8 +197,16 @@ define PdfObjects ()
         at
     }
 
-    ; Where the value at `at` ends.
+    ; Where the value at `at` ends; never beyond the end of the file. A
+    ; value whose arrays and dictionaries lie more than PDF_NESTED_MOST deep
+    ; in one another ends where the file does: nothing behind it is found.
     procedure skip_value(data: Slice[u8], from: size_t) returns size_t
+        PdfObjects.skip_nested(data, from, 0)
+
+    ; The same, `depth` arrays and dictionaries deep in the value asked for:
+    ; an array or a dictionary that would be one more than the most is not
+    ; entered.
+    procedure skip_nested(data: Slice[u8], from: size_t, depth: int) returns size_t
     {
         var at PdfObjects.skip_space(data, from)
         if at >= data.length
@@ -180,6 +214,8 @@ define PdfObjects ()
         let c data[at]
         if c = 0x3C and at + 1 < data.length and data[at + 1] = 0x3C
         {
+            if depth >= PDF_NESTED_MOST
+                return data.length
             at := at + 2
             repeat
             {
@@ -188,18 +224,22 @@ define PdfObjects ()
                     return data.length
                 if data[at] = 0x3E and data[at + 1] = 0x3E
                     return at + 2
-                at := PdfObjects.skip_value(data, at)
-                at := PdfObjects.skip_value(data, at)
+                at := PdfObjects.skip_nested(data, at, depth + 1)
+                at := PdfObjects.skip_nested(data, at, depth + 1)
             }
         }
         if c = 0x3C
         {
             while at < data.length and data[at] <> 0x3E
                 at := at + 1
-            return at + 1
+            if at < data.length
+                return at + 1
+            return at
         }
         if c = 0x5B
         {
+            if depth >= PDF_NESTED_MOST
+                return data.length
             at := at + 1
             repeat
             {
@@ -208,7 +248,7 @@ define PdfObjects ()
                     return at
                 if data[at] = 0x5D
                     return at + 1
-                at := PdfObjects.skip_value(data, at)
+                at := PdfObjects.skip_nested(data, at, depth + 1)
             }
         }
         if c = 0x28
@@ -229,6 +269,8 @@ define PdfObjects ()
                 }
                 at := at + 1
             }
+            if at > data.length
+                return data.length
             return at
         }
         if c = 0x2F
@@ -286,6 +328,27 @@ define PdfObjects ()
         0
     }
 
+    ; Whether the dictionary at `at` is all there: its `>>` stands in the
+    ; file.
+    procedure closed(data: Slice[u8], dict: size_t) returns bool
+    {
+        var at PdfObjects.skip_space(data, dict)
+        if at + 1 >= data.length or data[at] <> 0x3C or data[at + 1] <> 0x3C
+            return false
+        at := at + 2
+        repeat
+        {
+            at := PdfObjects.skip_space(data, at)
+            if at + 1 >= data.length
+                return false
+            if data[at] = 0x3E and data[at + 1] = 0x3E
+                return true
+            at := PdfObjects.skip_value(data, at)
+            at := PdfObjects.skip_value(data, at)
+        }
+        false
+    }
+
     ; Is the name at `at` (references followed) this one?
     procedure is_name(data: Slice[u8], from: size_t, name: Slice[u8]) returns bool
     {
@@ -306,11 +369,24 @@ define PdfObjects ()
     }
 
     ; The value at `at` as a direct object into `out`: every reference
-    ; followed. False where one leads to a stream, or the nesting goes deeper
-    ; than 32.
+    ; followed. False where one leads to a stream, where the nesting goes
+    ; deeper than 32, and where the copy grows beyond PDF_COPIED_MOST times
+    ; the file it is made from: an object that is named again and again by
+    ; objects that are named again and again is written out each time, and
+    ; a file of a few hundred bytes could ask for more than any memory has.
     procedure copy_direct(data: Slice[u8], from: size_t, mutable out: ref[Array[u8]], depth: int) returns bool
     {
-        if depth > 32
+        let most out.get_length() + data.length * PDF_COPIED_MOST
+        if PdfObjects.copy_within(data, from, out, depth, most) = false
+            return false
+        ; (the last value written may have been the one too many)
+        out.get_length() <= most
+    }
+
+    ; The same, while `out` is no longer than `most`.
+    procedure copy_within(data: Slice[u8], from: size_t, mutable out: ref[Array[u8]], depth: int, most: size_t) returns bool
+    {
+        if depth > 32 or out.get_length() > most
             return false
         var at PdfObjects.skip_space(data, from)
         var n 0
@@ -327,7 +403,7 @@ define PdfObjects ()
             let k PdfObjects.skip_space(data, end)
             if k + 6 <= data.length and data[k] = 0x73 and data[k + 1] = 0x74 and data[k + 2] = 0x72 and data[k + 3] = 0x65 and data[k + 4] = 0x61 and data[k + 5] = 0x6D
                 return false
-            return PdfObjects.copy_direct(data, target, out, depth + 1)
+            return PdfObjects.copy_within(data, target, out, depth + 1, most)
         }
         if at >= data.length
             return false
@@ -346,7 +422,7 @@ define PdfObjects ()
                 let key_end PdfObjects.skip_value(data, at)
                 out.add(data.subslice(at, key_end))
                 out.add(0x20)
-                if PdfObjects.copy_direct(data, key_end, out, depth + 1) = false
+                if PdfObjects.copy_within(data, key_end, out, depth + 1, most) = false
                     return false
                 out.add(0x20)
                 at := PdfObjects.skip_value(data, key_end)
@@ -365,7 +441,7 @@ define PdfObjects ()
                     return false
                 if data[at] = 0x5D
                     break
-                if PdfObjects.copy_direct(data, at, out, depth + 1) = false
+                if PdfObjects.copy_within(data, at, out, depth + 1, most) = false
                     return false
                 out.add(0x20)
                 at := PdfObjects.skip_value(data, at)
@@ -379,7 +455,8 @@ define PdfObjects ()
     }
 
     ; The data of the stream whose dictionary begins at `at`, decoded, onto
-    ; `out`: without a filter or with FlateDecode only.
+    ; `out`: without a filter or with FlateDecode only -- named, or alone in
+    ; an array -- and no predictor.
     procedure stream_data(data: Slice[u8], dict: size_t, mutable out: ref[Array[u8]]) returns bool
     {
         let end PdfObjects.skip_value(data, dict)
@@ -396,27 +473,81 @@ define PdfObjects ()
         if length_at = 0
             return false
         var length 0
-        if PdfObjects.number(data, PdfObjects.resolve(data, length_at), &length) = false
+        if PdfObjects.number_at(data, length_at, &length) = false
             return false
         length := length / 1000
         if length < 0 or at + (length as size_t) > data.length
             return false
         let bytes data.subslice(at, at + (length as size_t))
-        let filter PdfObjects.lookup(data, dict, "Filter")
-        if filter = 0
+        var flate false
+        let filter_at PdfObjects.lookup(data, dict, "Filter")
+        if filter_at <> 0
+        {
+            var filter PdfObjects.resolve(data, filter_at)
+            if filter = 0 or filter >= data.length
+                return false
+            if data[filter] = 0x5B
+            {
+                ; an array: empty, or the one filter
+                filter := PdfObjects.skip_space(data, filter + 1)
+                if filter >= data.length
+                    return false
+                if data[filter] <> 0x5D
+                {
+                    if PdfObjects.is_name(data, filter, "FlateDecode") = false
+                        return false
+                    let behind PdfObjects.skip_space(data, PdfObjects.skip_value(data, filter))
+                    if behind >= data.length or data[behind] <> 0x5D
+                        return false
+                    flate := true
+                }
+            }
+            else if PdfObjects.is_name(data, filter, "FlateDecode")
+                flate := true
+            else
+                return false
+        }
+        if flate = false
         {
             out.add(bytes)
             return true
         }
-        if PdfObjects.is_name(data, filter, "FlateDecode") = false or bytes.length < 2
+        if bytes.length < 2 or PdfObjects.predicted(data, dict)
             return false
         ; past the two bytes of the zlib header
         var inflate PdfInflate()
         inflate.run(bytes.slice_from(2), out)
     }
 
+    ; Whether the stream whose dictionary begins at `dict` says that its
+    ; decoded bytes are rows to be predicted from (/DecodeParms with a
+    ; /Predictor above 1): those are not read here.
+    procedure predicted(data: Slice[u8], dict: size_t) returns bool
+    {
+        let parms_at PdfObjects.lookup(data, dict, "DecodeParms")
+        if parms_at = 0
+            return false
+        var parms PdfObjects.resolve(data, parms_at)
+        if parms = 0 or parms >= data.length
+            return false
+        ; an array of them: the one of the one filter
+        if data[parms] = 0x5B
+            parms := PdfObjects.resolve(data, parms + 1)
+        if parms = 0
+            return false
+        let predictor_at PdfObjects.lookup(data, parms, "Predictor")
+        if predictor_at = 0
+            return false
+        var predictor 0
+        if PdfObjects.number_at(data, predictor_at, &predictor) = false
+            return false
+        predictor > 1000
+    }
+
     ; Where the dictionary of the first page begins, 0 where it is not found:
-    ; from the trailer's /Root through /Pages and the first of the /Kids.
+    ; from the trailer's /Root through /Pages and the first of the /Kids. A
+    ; page whose dictionary the file ends in is not found: what it would
+    ; have said behind that is not known.
     procedure first_page(data: Slice[u8]) returns size_t
     {
         ; the last trailer of the file
@@ -444,7 +575,11 @@ define PdfObjects ()
         while node <> 0 and depth < 32
         {
             if PdfObjects.is_name(data, PdfObjects.lookup(data, node, "Type"), "Page")
-                return node
+            {
+                if PdfObjects.closed(data, node)
+                    return node
+                return 0
+            }
             let kids_at PdfObjects.lookup(data, node, "Kids")
             if kids_at = 0
                 return 0
@@ -476,8 +611,31 @@ define PdfObjects ()
         0
     }
 
+    ; The four numbers of the array at `at`, in thousandths, onto `v`; false
+    ; where there is no array of four numbers.
+    procedure four(data: Slice[u8], from: size_t, mutable v: ref[Array[int]]) returns bool
+    {
+        var at PdfObjects.resolve(data, from)
+        if at = 0 or at >= data.length or data[at] <> 0x5B
+            return false
+        at := at + 1
+        var k 0
+        while k < 4
+        {
+            at := PdfObjects.skip_space(data, at)
+            var n 0
+            if PdfObjects.number_at(data, at, &n) = false
+                return false
+            v.add(n)
+            at := PdfObjects.skip_value(data, at)
+            k := k + 1
+        }
+        true
+    }
+
     ; The MediaBox of the first page in thousandths of a point: its lower
-    ; left corner and its size.
+    ; left corner and its size, whichever two opposite corners the file
+    ; names. False where there is none, or one without a width or a height.
     procedure media_box(data: Slice[u8], mutable x: ref[int], mutable y: ref[int], mutable width: ref[int], mutable height: ref[int]) returns bool
     {
         let page PdfObjects.first_page(data)
@@ -486,26 +644,82 @@ define PdfObjects ()
         let box_at PdfObjects.inherited(data, page, "MediaBox")
         if box_at = 0
             return false
-        var at PdfObjects.resolve(data, box_at)
-        if at = 0 or data[at] <> 0x5B
-            return false
-        at := at + 1
         var v Array[int]()
-        var k 0
-        while k < 4
-        {
-            at := PdfObjects.skip_space(data, at)
-            var n 0
-            if PdfObjects.number(data, PdfObjects.resolve(data, at), &n) = false
-                return false
-            v.add(n)
-            at := PdfObjects.skip_value(data, at)
-            k := k + 1
-        }
+        if PdfObjects.four(data, box_at, &v) = false
+            return false
+        ; its corners in either order
         x := v[0]
         y := v[1]
         width := v[2] - v[0]
         height := v[3] - v[1]
+        if width < 0
+        {
+            x := v[2]
+            width := 0 - width
+        }
+        if height < 0
+        {
+            y := v[3]
+            height := 0 - height
+        }
         width > 0 and height > 0
+    }
+
+    ; What a reader shows of the first page, in thousandths of a point: its
+    ; MediaBox, or what of it lies in its CropBox where it has one that
+    ; leaves something -- the lower left corner and the size, in the page's
+    ; own coordinates -- and `turn`, by how many degrees clockwise the page
+    ; is shown turned: its /Rotate, 0, 90, 180 or 270 (0 for what is no
+    ; multiple of 90). False where media_box is.
+    procedure page_box(data: Slice[u8], mutable x: ref[int], mutable y: ref[int], mutable width: ref[int], mutable height: ref[int], mutable turn: ref[int]) returns bool
+    {
+        turn := 0
+        if PdfObjects.media_box(data, x, y, width, height) = false
+            return false
+        let page PdfObjects.first_page(data)
+        let crop_at PdfObjects.inherited(data, page, "CropBox")
+        var v Array[int]()
+        if crop_at <> 0 and PdfObjects.four(data, crop_at, &v)
+        {
+            ; its corners in either order; what of it is in the MediaBox
+            var left v[0]
+            var right v[2]
+            if left > right
+            {
+                left := v[2]
+                right := v[0]
+            }
+            var bottom v[1]
+            var top v[3]
+            if bottom > top
+            {
+                bottom := v[3]
+                top := v[1]
+            }
+            if left < x
+                left := x
+            if bottom < y
+                bottom := y
+            if right > x + width
+                right := x + width
+            if top > y + height
+                top := y + height
+            if right > left and top > bottom
+            {
+                x := left
+                y := bottom
+                width := right - left
+                height := top - bottom
+            }
+        }
+        let rotate_at PdfObjects.inherited(data, page, "Rotate")
+        var degrees 0
+        if rotate_at <> 0 and PdfObjects.number_at(data, rotate_at, &degrees)
+        {
+            ; (a number in thousandths: quarter turns alone, and whole ones)
+            if degrees % 90000 = 0
+                turn := (((degrees / 1000) % 360) + 360) % 360
+        }
+        true
     }
 }

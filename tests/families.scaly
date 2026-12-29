@@ -1,0 +1,34 @@
+; A family whose name has letters beyond ASCII is found by its name. The one
+; font of tests/data/names calls its family "Tiny Größe 中 😀" and is bold.
+;   files   how many font files the directory has
+;   found   whether the family is found by its name (yes), by its name with
+;           the letters from A to Z in the other case (yes), with question
+;           marks where its other letters are (no: the name is kept as it
+;           is), with its sharp s written as two letters (no), and in a
+;           style it has no file for (no)
+; Expected: files 1 found yes yes no no no
+
+package scaly 0.2.0
+package pdf 0.2.0
+
+use pdf.FontFiles.PdfFontFiles
+
+function word(yes: bool) returns String
+{
+    if yes
+        return String("yes")
+    String("no")
+}
+
+procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
+{
+    var files PdfFontFiles()
+    files.scan(String("tests/data/names"), 0)
+    let named word(files.find("Tiny Größe 中 😀", true, false).get_length() > 0)
+    let cased word(files.find("TINY GRößE 中 😀", true, false).get_length() > 0)
+    let marked word(files.find("Tiny Gr??e ? ?", true, false).get_length() > 0)
+    let spelled word(files.find("Tiny Grösse 中 😀", true, false).get_length() > 0)
+    let regular word(files.find("Tiny Größe 中 😀", false, false).get_length() > 0)
+    print "files `files.count()` found `named` `cased` `marked` `spelled` `regular`\n"
+    0
+}

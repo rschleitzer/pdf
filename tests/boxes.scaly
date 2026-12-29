@@ -1,0 +1,288 @@
+; The first page of a PDF as a reader shows it, and files that end anywhere.
+; The PDFs are written here, a page of 200 by 100 points with a line across
+; it, as the reader of this package reads them: objects and a trailer, no
+; table.
+;   updated  the size of a page whose object stands in the file a second
+;            time, appended with another MediaBox (30 by 10 points): the
+;            later one counts
+;   corners  the size of a page whose MediaBox names its upper right corner
+;            first: 150 by 80 points
+;   missing  whether a page has a size whose MediaBox names its height by
+;            a reference to an object the file does not have: no
+;   nested   what add_pdf answers for a page whose dictionary holds 256
+;            arrays each in the one before (taken: 1, the second image of
+;            its document), for one with 257 and one with a million of them
+;            (-1 each: an array that would be the 257th is not entered,
+;            and the end of the page's dictionary behind it is not found),
+;            and for a page whose resources name an object ten times that
+;            names the next ten times, twelve objects deep (-1: the copy
+;            of the resources may be 256 times the file and no more)
+;   askew    what form_turn answers for a page turned by 90.5 degrees: 0,
+;            as for whatever is no quarter turn
+;   filter   what add_pdf answers for box.pdf with its filter named in an
+;            array (taken: 0), and with a predictor said for it (-1: its
+;            rows are not read)
+;   crop     the size of a page with a CropBox of 100 by 60 points, and
+;            whether the form has that box and maps it onto the unit square
+;   turned   the size of the page turned by 90 degrees (100 across, 200
+;            down), what form_turn answers for it, the size of its box as
+;            image_width and image_height answer it (not turned), and
+;            whether the three forms turned by 90, 180 and 270 degrees have
+;            their matrices
+;   cut      of the page written with its trailer first, every beginning of
+;            the file handed to probe, pdf_size and add_pdf, and a document
+;            written with each that was taken: how many beginnings there
+;            are, and how many were taken -- the 19 from the end of the
+;            content on; none that ends in the page's dictionary, where a
+;            MediaBox is read already and the content not yet named
+;   window   what add_pdf answers for a page whose compressed content
+;            begins with a copy from before its own beginning, in a document
+;            that holds an image already: -1
+;   bytes    the length of the file with the five forms and the sum of its
+;            bytes
+; Expected: updated 30000 10000 corners 150000 80000 missing no nested 1 -1 -1 -1 askew 0 filter 0 -1 crop 100000 60000 yes turned 100000 200000 90 200000 100000 yes yes yes cut 298 19 window -1 bytes 1837 55610
+
+package scaly 0.2.0
+package pdf 0.2.0
+
+use pdf.Document.PdfDocument
+
+; How often `what` stands in `bytes`.
+function count(bytes: Slice[u8], what: Slice[u8]) returns int
+{
+    var n 0
+    var i: size_t 0
+    while i + what.length <= bytes.length
+    {
+        var j: size_t 0
+        while j < what.length and bytes[i + j] = what[j]
+            j := j + 1
+        if j = what.length
+            n := n + 1
+        i := i + 1
+    }
+    n
+}
+
+function word(yes: bool) returns String
+{
+    if yes
+        return String("yes")
+    String("no")
+}
+
+procedure read(name: String) returns String
+    File.read_to_string("tests/data/`name`")
+
+; A PDF of one page of 200 by 100 points with a line across it; `more` goes
+; into the page's dictionary.
+procedure one_page(mutable to: ref[Array[u8]], more: Slice[u8])
+{
+    to.add("%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 1 /Kids [3 0 R] >>\nendobj\n")
+    to.add("3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] ")
+    to.add(more)
+    to.add(" /Contents 4 0 R >>\nendobj\n4 0 obj\n<< /Length 17 >>\nstream\n0 0 m 200 100 l S\nendstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n")
+}
+
+; `from` with the first `what` in it replaced by `by`.
+procedure replaced(from: Slice[u8], what: Slice[u8], by: Slice[u8], mutable to: ref[Array[u8]])
+{
+    var i: size_t 0
+    while i + what.length <= from.length
+    {
+        var j: size_t 0
+        while j < what.length and from[i + j] = what[j]
+            j := j + 1
+        if j = what.length
+            break
+        i := i + 1
+    }
+    to.add(from.subslice(0, i))
+    to.add(by)
+    to.add(from.subslice(i + what.length, from.length))
+}
+
+; A PDF of one page whose dictionary has, before its MediaBox, `levels`
+; arrays each in the one before.
+procedure nested(mutable to: ref[Array[u8]], levels: int)
+{
+    to.add("%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 1 /Kids [3 0 R] >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /Deep ")
+    var i 0
+    while i < levels
+    {
+        to.add(0x5B)
+        i := i + 1
+    }
+    i := 0
+    while i < levels
+    {
+        to.add(0x5D)
+        i := i + 1
+    }
+    to.add(" /MediaBox [0 0 200 100] >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n")
+}
+
+procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
+{
+    var doc PdfDocument()
+    var width 0
+    var height 0
+
+    ; an object appended again
+    var updated Array[u8]()
+    one_page(&updated, "")
+    updated.add("3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 30 10] /Contents 4 0 R >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n")
+    PdfDocument.pdf_size(updated.as_slice(), &width, &height)
+    let updated_width width
+    let updated_height height
+
+    ; the filter in an array, and a predictor
+    let box read(String("box.pdf"))
+    var listed Array[u8]()
+    replaced(box.as_slice(), "/Filter /FlateDecode", "/Filter [/FlateDecode]", &listed)
+    let in_array doc.add_pdf(listed.as_slice())
+    var rows Array[u8]()
+    replaced(box.as_slice(), "/Filter /FlateDecode", "/Filter /FlateDecode /DecodeParms << /Predictor 12 >>", &rows)
+    let predicted doc.add_pdf(rows.as_slice())
+
+    ; a CropBox
+    var cropped Array[u8]()
+    one_page(&cropped, "/CropBox [50 20 150 80]")
+    PdfDocument.pdf_size(cropped.as_slice(), &width, &height)
+    let crop_width width
+    let crop_height height
+    let crop doc.add_pdf(cropped.as_slice())
+
+    ; turned
+    var by_90 Array[u8]()
+    one_page(&by_90, "/Rotate 90")
+    PdfDocument.pdf_size(by_90.as_slice(), &width, &height)
+    let quarter doc.add_pdf(by_90.as_slice())
+    var by_180 Array[u8]()
+    one_page(&by_180, "/Rotate 180")
+    let half doc.add_pdf(by_180.as_slice())
+    var by_270 Array[u8]()
+    one_page(&by_270, "/Rotate -90")
+    let three doc.add_pdf(by_270.as_slice())
+
+    doc.begin_page(300000, 300000)
+    doc.image(in_array, 10000, 10000, 40000, 28000)
+    doc.image(crop, 60000, 10000, 50000, 30000)
+    doc.image(quarter, 10000, 50000, 50000, 100000)
+    doc.image(half, 70000, 50000, 100000, 50000)
+    doc.image(three, 180000, 50000, 50000, 100000)
+    doc.end_page()
+    let bytes doc.finish()
+    var sum 0
+    var i: size_t 0
+    while i < bytes.length
+    {
+        sum := (sum + (bytes[i] as int)) % 65521
+        i := i + 1
+    }
+    let crop_form word(count(bytes, "/BBox [50 20 150 80] /Matrix [0.01 0 0 0.016666 -0.5 -0.333333]") = 1)
+    let form_90 word(count(bytes, "/BBox [0 0 200 100] /Matrix [0 -0.005 0.01 0 0 1]") = 1)
+    let form_180 word(count(bytes, "/BBox [0 0 200 100] /Matrix [-0.005 0 0 -0.01 1 1]") = 1)
+    let form_270 word(count(bytes, "/BBox [0 0 200 100] /Matrix [0 0.005 -0.01 0 1 0]") = 1)
+
+    ; a file that ends anywhere, its trailer before its page
+    var first Array[u8]()
+    first.add("%PDF-1.4\ntrailer\n<< /Root 1 0 R >>\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 1 /Kids [3 0 R] >>\nendobj\n")
+    first.add("3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents [4 0 R] >>\nendobj\n4 0 obj\n<< /Length 17 >>\nstream\n0 0 m 200 100 l S\nendstream\nendobj\n")
+    var taken 0
+    var n: size_t 0
+    while n <= first.get_length()
+    {
+        let part first.as_slice().subslice(0, n)
+        var w 0
+        var h 0
+        PdfDocument.probe(part, &w, &h)
+        PdfDocument.pdf_size(part, &w, &h)
+        var cut PdfDocument()
+        let number cut.add_pdf(part)
+        if number >= 0
+        {
+            taken := taken + 1
+            cut.begin_page(100000, 60000)
+            cut.image(number, 10000, 10000, 40000, 20000)
+            cut.end_page()
+            cut.finish()
+        }
+        n := n + 1
+    }
+
+    ; a copy from before the beginning of the stream
+    var reaching Array[u8]()
+    reaching.add("%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 1 /Kids [3 0 R] >>\nendobj\n")
+    reaching.add("3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents 4 0 R >>\nendobj\n4 0 obj\n<< /Length 5 /Filter /FlateDecode >>\nstream\n")
+    ; behind the two bytes of its head, one block of the fixed codes: a
+    ; length of three at a distance of one, and the end
+    reaching.add(0x78)
+    reaching.add(0x9C)
+    reaching.add(0x03)
+    reaching.add(0x02)
+    reaching.add(0x00)
+    reaching.add("\nendstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n")
+    var holding PdfDocument()
+    holding.add_png(read(String("rgb.png")).as_slice())
+    let window holding.add_pdf(reaching.as_slice())
+
+    ; arrays in arrays, in the page's dictionary before its MediaBox
+    var shallow Array[u8]()
+    nested(&shallow, 256)
+    let passed holding.add_pdf(shallow.as_slice())
+    var one_more Array[u8]()
+    nested(&one_more, 257)
+    let not_passed holding.add_pdf(one_more.as_slice())
+    var deep Array[u8]()
+    nested(&deep, 1000000)
+    PdfDocument.probe(deep.as_slice(), &width, &height)
+    let too_deep holding.add_pdf(deep.as_slice())
+
+    ; resources that name an object ten times, which names the next ten
+    ; times, and so on through the twelve objects 10 to 21: written out, a
+    ; million million values
+    var swelling Array[u8]()
+    swelling.add("%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 1 /Kids [3 0 R] >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /Many 10 0 R >> >>\nendobj\n")
+    var object: u8 10
+    while object < 22
+    {
+        swelling.add(0x30 + object / 10)
+        swelling.add(0x30 + object % 10)
+        swelling.add(" 0 obj\n[")
+        var times 0
+        while times < 10
+        {
+            swelling.add(0x20)
+            swelling.add(0x30 + (object + 1) / 10)
+            swelling.add(0x30 + (object + 1) % 10)
+            swelling.add(" 0 R")
+            times := times + 1
+        }
+        swelling.add(" ]\nendobj\n")
+        object := object + 1
+    }
+    swelling.add("22 0 obj\n(the last)\nendobj\ntrailer\n<< /Root 1 0 R >>\n")
+    let swollen holding.add_pdf(swelling.as_slice())
+    ; a page turned by what is no quarter turn
+    var askew Array[u8]()
+    one_page(&askew, "/Rotate 90.5")
+    let askew_turn holding.form_turn(holding.add_pdf(askew.as_slice()))
+
+    ; the corners of a MediaBox in the other order
+    var corners Array[u8]()
+    corners.add("%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 1 /Kids [3 0 R] >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [200 100 50 20] >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n")
+    var corner_width 0
+    var corner_height 0
+    PdfDocument.pdf_size(corners.as_slice(), &corner_width, &corner_height)
+    ; a number of the MediaBox in an object that is not there
+    var lacking Array[u8]()
+    lacking.add("%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 1 /Kids [3 0 R] >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 99 0 R] >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n")
+    let missing word(PdfDocument.pdf_size(lacking.as_slice(), &width, &height))
+
+    print "updated `updated_width` `updated_height` corners `corner_width` `corner_height` missing `missing` nested `passed` `not_passed` `too_deep` `swollen` askew `askew_turn` filter `in_array` `predicted` crop `crop_width` `crop_height` `crop_form` turned `width` `height` `doc.form_turn(quarter)` `doc.image_width(quarter)` `doc.image_height(quarter)` `form_90` `form_180` `form_270` cut `first.get_length() + 1` `taken` window `window` bytes `bytes.length` `sum`\n"
+    ; given a name, the file is kept to be looked at
+    if argc > 1
+        doc.write(String(*(argv + 1)))
+    0
+}

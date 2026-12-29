@@ -57,12 +57,12 @@ written</screen>
       are so far, and <function>clear</function> forgets them, so that
       the second round begins with an empty document.</para>
     <para><function>clear</function> forgets the pages with all their
-      marks, the images taken, the destinations, the links and the
-      page labels. It keeps the fonts given: a font is read once, and
-      its number stays good. It keeps the title too -- and the entries
-      of the outline. A program that sets its pages twice therefore
-      adds the outline once, after the last round, or the reader shows
-      every entry twice.</para>
+      marks, the images taken, the destinations, the links, the page
+      labels and the entries of the outline. All of these are said
+      again in the second round, by the same calls. What was said of
+      the document as a whole stays: the fonts given -- a font is read
+      once, and its number stays good --, the title, and how much of
+      the outline is unfolded.</para>
   </section>
 
   <section xml:id="twice-finish">
@@ -71,7 +71,10 @@ written</screen>
       bytes, for a program that sends them somewhere itself.
       <function>write</function> is <function>finish</function> and
       the bytes written to a path; it answers false where the file
-      cannot be made.</para>
+      cannot be made. A document without a page is no file a reader
+      opens: <function>finish</function> answers no bytes for it, and
+      <function>write</function> answers false and makes no
+      file.</para>
     <para>The file is built once. A second
       <function>finish</function> answers the same bytes again, as the
       program shows, and so does a <function>write</function> after a

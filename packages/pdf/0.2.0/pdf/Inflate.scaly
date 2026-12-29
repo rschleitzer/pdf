@@ -1,11 +1,17 @@
 ; Inflate -- decoding a DEFLATE stream (RFC 1951), and the run-length coding
 ; a PDF reader undoes with its RunLengthDecode filter.
 ;
-; The document needs the first for one case only: a PNG with an alpha channel
+; The package needs the first in two places. A PNG with an alpha channel
 ; cannot go into a PDF as it is, because there the transparency is an image
-; of its own. So its rows are decoded here, taken apart, and written again
+; of its own: so its rows are decoded here, taken apart, and written again
 ; run-length coded -- which is all the compression this package brings, and
-; serves the drawings such images usually are.
+; serves the drawings such images usually are. And the content of a PDF's
+; first page, taken as a form, is decoded where its stream is compressed
+; (PdfObjects.stream_data).
+;
+; What is decoded is appended to an array of the caller, and a stream sees
+; only what it wrote itself: a distance that reaches back before the place
+; where it began is a damaged stream, whatever the array held before.
 ;
 ; The decoder reads its codes bit by bit against the counts of codes per
 ; length (the canonical Huffman code as the RFC describes it), with no
@@ -26,6 +32,8 @@ define PdfInflate
     var bit_buffer: int
     var bit_count: int
     var failed: bool
+    ; where in the caller's array the stream being decoded began
+    var base: size_t
     ; the two codes of a block, each as the number of codes per length and
     ; the symbols in the order of their codes: literals/lengths, distances
     var length_counts: Array[int]
@@ -45,6 +53,7 @@ define PdfInflate
         bit_buffer := 0
         bit_count := 0
         failed := false
+        base := 0
         length_counts := Array[int]^this()
         length_symbols := Array[int]^this()
         distance_counts := Array[int]^this()
@@ -78,6 +87,7 @@ define PdfInflate
         bit_buffer := 0
         bit_count := 0
         failed := false
+        base := out.get_length()
         repeat
         {
             let last this.bits(data, 1)
@@ -376,7 +386,7 @@ define PdfInflate
                     return
                 }
                 let distance (PDF_DISTANCE_BASE[d] + this.bits(data, PDF_DISTANCE_EXTRA[d])) as size_t
-                if failed or distance > out.get_length()
+                if failed or distance > out.get_length() - base
                 {
                     failed := true
                     return

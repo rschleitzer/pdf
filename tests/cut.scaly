@@ -1,0 +1,265 @@
+; Files that end early, and files that say more than they hold: a file is
+; taken whole or refused, and none stops the program. Every beginning of a
+; file of tests/data -- its first byte, its first two, and so on to all of
+; it -- is handed over; what is taken is put on a page, measured or set
+; with, and the document written.
+;   images   how many beginnings of photo.jpg, of rgb.png, of palette.png and
+;            of alpha.png are taken as an image: of each one, the whole file,
+;            which alone goes on to its end
+;   fonts    how many beginnings of tiny.ttf and of tiny-ps.otf are taken as
+;            a font: of tiny.ttf the 157 from the end of its `maxp` table
+;            on, which have every table that is read at a fixed place or
+;            copied into the subset and lack, at most, a part of the tables
+;            `name` and `post`; of tiny-ps.otf the whole file alone, which
+;            is embedded as it is
+;   pdf      how many beginnings of box.pdf are taken as a form: the 25 from
+;            the end of the trailer's /Root on
+;   lying    what add_png answers for alpha.png with a head that says 6000
+;            by 6000 pixels: -1, since its 69 bytes of rows cannot hold them
+;   frames   what add_jpeg answers for photo.jpg said to be extended
+;            sequential (taken: 0) and progressive (1), lossless (-1), and
+;            of twelve bits a component (-1); and for a file with a frame
+;            and its end mark and no scan between them (-1: it holds no
+;            picture)
+;   cmyk     of two JPEGs of four components, one with the segment of
+;            Adobe's programs and one without: how often the file has
+;            /DeviceCMYK, and how often with the /Decode that inverts
+;   bytes    the length of that file and the sum of its bytes
+; Expected: images 1 1 1 1 fonts 157 1 pdf 25 lying -1 frames 0 1 -1 -1 -1 cmyk 2 1 bytes 3175 3048
+
+package scaly 0.2.0
+package pdf 0.2.0
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+; How often `what` stands in `bytes`.
+function count(bytes: Slice[u8], what: Slice[u8]) returns int
+{
+    var n 0
+    var i: size_t 0
+    while i + what.length <= bytes.length
+    {
+        var j: size_t 0
+        while j < what.length and bytes[i + j] = what[j]
+            j := j + 1
+        if j = what.length
+            n := n + 1
+        i := i + 1
+    }
+    n
+}
+
+function word(yes: bool) returns String
+{
+    if yes
+        return String("yes")
+    String("no")
+}
+
+procedure read(name: String) returns String
+    File.read_to_string("tests/data/`name`")
+
+; How many beginnings of a file are taken as an image, each drawn and
+; written.
+procedure images_of(name: String) returns int
+{
+    let whole read(name)
+    var taken 0
+    var n: size_t 0
+    while n <= whole.get_length()
+    {
+        let part whole.as_slice().subslice(0, n)
+        var width 0
+        var height 0
+        PdfDocument.probe(part, &width, &height)
+        PdfDocument.resolution(part, &width, &height)
+        var doc PdfDocument()
+        var number doc.add_png(part)
+        if number < 0
+            number := doc.add_jpeg(part)
+        if number < 0
+            number := doc.add_pdf(part)
+        if number >= 0
+        {
+            taken := taken + 1
+            doc.begin_page(100000, 60000)
+            doc.image(number, 10000, 10000, 40000, 28000)
+            doc.end_page()
+            doc.finish()
+        }
+        n := n + 1
+    }
+    taken
+}
+
+; How many beginnings of a file are taken as a font, each measured, set
+; with and written.
+procedure fonts_of(name: String) returns int
+{
+    let whole read(name)
+    var taken 0
+    var n: size_t 0
+    while n <= whole.get_length()
+    {
+        var doc PdfDocument()
+        let font doc.add_font(whole.as_slice().subslice(0, n))
+        if font >= 0
+        {
+            taken := taken + 1
+            doc.text_width(font, 10000, "AVA To é 😀")
+            doc.line_height(font, 10000)
+            doc.underline(font, 10000)
+            doc.math_value(font, 3)
+            doc.begin_page(100000, 60000)
+            doc.text(font, 10000, 10000, 20000, "AVA To é 😀")
+            doc.end_page()
+            doc.finish()
+        }
+        n := n + 1
+    }
+    taken
+}
+
+; `from` with the byte at `at` changed.
+procedure changed(from: Slice[u8], at: size_t, value: u8, mutable to: ref[Array[u8]])
+{
+    to.add(from)
+    to.put(at, value)
+}
+
+; A JPEG of one pixel and four components, as far as its segments go: with
+; the segment of Adobe's programs or without, a frame, a scan of one byte.
+procedure four_components(adobe: bool, mutable to: ref[Array[u8]])
+{
+    to.add(0xFF)
+    to.add(0xD8)
+    if adobe
+    {
+        to.add(0xFF)
+        to.add(0xEE)
+        to.add(0)
+        to.add(14)
+        to.add("Adobe")
+        to.add(0)
+        to.add(100)
+        to.add(0)
+        to.add(0)
+        to.add(0)
+        to.add(0)
+        to.add(2)
+    }
+    ; the frame: eight bits, one by one pixel, four components
+    to.add(0xFF)
+    to.add(0xC0)
+    to.add(0)
+    to.add(20)
+    to.add(8)
+    to.add(0)
+    to.add(1)
+    to.add(0)
+    to.add(1)
+    to.add(4)
+    var c: u8 1
+    while c <= 4
+    {
+        to.add(c)
+        to.add(0x11)
+        to.add(0)
+        c := c + 1
+    }
+    ; the scan
+    to.add(0xFF)
+    to.add(0xDA)
+    to.add(0)
+    to.add(14)
+    to.add(4)
+    c := 1
+    while c <= 4
+    {
+        to.add(c)
+        to.add(0)
+        c := c + 1
+    }
+    to.add(0)
+    to.add(63)
+    to.add(0)
+    to.add(0x55)
+    to.add(0xFF)
+    to.add(0xD9)
+}
+
+procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
+{
+    let photo images_of(String("photo.jpg"))
+    let rgb images_of(String("rgb.png"))
+    let palette images_of(String("palette.png"))
+    let alpha images_of(String("alpha.png"))
+    let tiny fonts_of(String("tiny.ttf"))
+    let tiny_ps fonts_of(String("tiny-ps.otf"))
+    let box images_of(String("box.pdf"))
+
+    var doc PdfDocument()
+    ; a head that says more than the file holds: the width and the height
+    ; are four bytes each at 16 and 20
+    var lying Array[u8]()
+    lying.add(read(String("alpha.png")).as_slice())
+    lying.put(18, 0x17)
+    lying.put(19, 0x70)
+    lying.put(22, 0x17)
+    lying.put(23, 0x70)
+    let huge doc.add_png(lying.as_slice())
+
+    ; the kind of a frame is the second byte of its mark, the bits of a
+    ; component the fifth
+    let jpeg read(String("photo.jpg"))
+    var frame: size_t 2
+    while jpeg.as_slice()[frame] <> 0xFF or jpeg.as_slice()[frame + 1] <> 0xC0
+        frame := frame + 1
+    var extended Array[u8]()
+    changed(jpeg.as_slice(), frame + 1, 0xC1, &extended)
+    let sequential doc.add_jpeg(extended.as_slice())
+    var in_steps Array[u8]()
+    changed(jpeg.as_slice(), frame + 1, 0xC2, &in_steps)
+    let progressive doc.add_jpeg(in_steps.as_slice())
+    var exact Array[u8]()
+    changed(jpeg.as_slice(), frame + 1, 0xC3, &exact)
+    let lossless doc.add_jpeg(exact.as_slice())
+    var deep Array[u8]()
+    changed(jpeg.as_slice(), frame + 4, 12, &deep)
+    let twelve doc.add_jpeg(deep.as_slice())
+
+    ; four components
+    var inverted Array[u8]()
+    four_components(true, &inverted)
+    let first doc.add_jpeg(inverted.as_slice())
+    var plain Array[u8]()
+    four_components(false, &plain)
+    let second doc.add_jpeg(plain.as_slice())
+    ; the frame of that one, and the end: the first 24 bytes are the start
+    ; of the image and the frame
+    var bare Array[u8]()
+    bare.add(plain.as_slice().subslice(0, 24))
+    bare.add(0xFF)
+    bare.add(0xD9)
+    let unscanned doc.add_jpeg(bare.as_slice())
+    doc.begin_page(200000, 100000)
+    doc.image(sequential, 10000, 10000, 40000, 20000)
+    doc.image(progressive, 60000, 10000, 40000, 20000)
+    doc.image(first, 10000, 40000, 40000, 20000)
+    doc.image(second, 60000, 40000, 40000, 20000)
+    doc.end_page()
+    let bytes doc.finish()
+    var sum 0
+    var i: size_t 0
+    while i < bytes.length
+    {
+        sum := (sum + (bytes[i] as int)) % 65521
+        i := i + 1
+    }
+    print "images `photo` `rgb` `palette` `alpha` fonts `tiny` `tiny_ps` pdf `box` lying `huge` frames `sequential` `progressive` `lossless` `twelve` `unscanned` cmyk `count(bytes, \"/DeviceCMYK\")` `count(bytes, \"/DeviceCMYK /Decode [1 0 1 0 1 0 1 0]\")` bytes `bytes.length` `sum`\n"
+    ; given a name, the file is kept to be looked at
+    if argc > 1
+        doc.write(String(*(argv + 1)))
+    0
+}

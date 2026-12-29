@@ -13,11 +13,14 @@
     numbers mean -- lengths, positions, colours, the numbers of fonts
     and images -- is said in <xref linkend="ref-units"/> and not
     repeated at every procedure.</para>
-  <para>The package checks little. A procedure that is handed a number
-    it cannot use does nothing or, in a few cases named below, stops
-    the program or writes something without meaning; none reports an
-    error. What a program must look
-    at is what the procedures that take a file answer.</para>
+  <para><indexterm significance="preferred"><primary>errors</primary></indexterm><indexterm><primary>refused calls</primary></indexterm>No call stops the program for a number, a name or a text it is
+    handed. What cannot be taken is refused, and the refusal is an
+    answer: -1 for the bytes of a file, no bytes and false for a
+    document without a page. A call that names a font, an image or a
+    page there is not does nothing, and a question about one answers
+    0, false or nothing, or the value named at the question. None of
+    this is reported in another way, so what a program must look at is
+    what the procedures that take a file answer.</para>
 
   <section xml:id="ref-document-pages">
     <title>A Document and Its Pages</title>
@@ -42,9 +45,9 @@
       <para><indexterm significance="preferred"><primary><function>end_page</function></primary></indexterm>Notes that no page is open. It changes nothing in the file:
         a mark placed after it still goes onto the page that was open
         last, and a page ends where the next begins or the file is
-        built. A mark placed before the first
-        <function>begin_page</function> is on no page and not in the
-        file.</para>
+        built. The same holds for a destination and a link. A mark
+        placed before the first <function>begin_page</function> is on
+        no page and not in the file.</para>
     </section>
 
     <section xml:id="ref-document-page-count">
@@ -58,16 +61,17 @@
       <title><function>clear</function></title>
       <programlisting language="scaly" role="source">procedure clear(mutable this)</programlisting>
       <para><indexterm significance="preferred"><primary><function>clear</function></primary></indexterm>Forgets the pages with all that is on them, the images
-        taken, the destinations, the links, the page labels, which
-        glyphs of the fonts given were used, and the file if it was
-        built already. It keeps the fonts given, whose numbers stay
-        good; the title; the entries of the outline; and what
+        taken, the destinations, the links, the page labels, the
+        entries of the outline, which glyphs of the fonts given were
+        used, and the file if it was built already. It keeps what was
+        said of the document and not of its pages: the fonts given,
+        whose numbers stay good; the title; and what
         <function>set_outline_open</function> said. It is for a
         program that sets its pages twice
-        (<xref linkend="twice"/>). Since the outline stays, pages set
-        a second time with the same calls of
-        <function>add_outline</function> have every entry twice: such
-        a program adds the outline once.</para>
+        (<xref linkend="twice"/>): the second round makes the same
+        calls as the first, those of
+        <function>add_outline</function> among them, and the numbers
+        of images and of entries begin at 0 again.</para>
     </section>
 
     <section xml:id="ref-document-set-title">
@@ -95,13 +99,10 @@
       <programlisting language="scaly" role="source">procedure text(mutable this, font: int, size: int, x: int, y: int, text: Slice[u8])</programlisting>
       <para><indexterm significance="preferred"><primary><function>text</function></primary></indexterm>Sets a run of text with its baseline at y, beginning at x.
         In a font given the pairs of characters kern as the font says
-        (<xref linkend="ref-fonts"/>). An empty text sets nothing. A
-        font number from 12 on that no font given has sets nothing. A
-        negative font number -- the -1 that a refused
-        <function>add_font</function> answered -- is not caught: the
-        page then names a font the file does not have, and a reader
-        shows nothing for the run and may complain about the
-        file.</para>
+        (<xref linkend="ref-fonts"/>). An empty text sets nothing, and
+        neither does a number that is no font: one from 12 on that no
+        font given has, or one below 0, such as the -1 of a refused
+        <function>add_font</function>.</para>
       <para>In a standard font a character it does not have is set as
         a question mark, a tab and a line end among them. In a font
         given such a character is set as the glyph the font has for
@@ -140,7 +141,8 @@
       <title><function>set_color</function></title>
       <programlisting language="scaly" role="source">procedure set_color(mutable this, red: int, green: int, blue: int)</programlisting>
       <para><indexterm significance="preferred"><primary><function>set_color</function></primary></indexterm>Sets the current colour: red, green and blue, each from 0
-        to 255. It is the colour of the text set after it and of what
+        to 255; a number below counts as 0 and one above as 255. It is
+        the colour of the text set after it and of what
         <function>line</function>, <function>dashed_line</function> and
         <function>circle</function> draw after it, on the open page;
         every page begins in black. The shapes that are filled and the
@@ -148,7 +150,9 @@
         call with the colour that is current writes nothing into the
         file. After a <function>restore</function> the colour of the
         page is the one of before the <function>save</function>,
-        whatever was set in between.</para>
+        whatever was set in between, and after an
+        <function>end_path</function> it is the one of before the
+        <function>begin_path</function>.</para>
     </section>
   </section>
 
@@ -156,8 +160,9 @@
     <title>Fonts Given, and Measuring</title>
     <para>The functions of this section take a font number. Unless
       something else is said, they take the number of a standard font
-      or of a font given, and for a number from 12 on that no font
-      given has they answer as noted at each. Only
+      or of a font given. A number below 0, and one from 12 on that no
+      font given has, is no font; what they answer for it is noted at
+      each. Only
       <function>add_font</function> changes the document.</para>
 
     <section xml:id="ref-document-add-font">
@@ -171,10 +176,9 @@
       <para>It answers -1 for bytes that are no font the package can
         use (<xref linkend="ref-fonts-refused"/>). Such a file gets
         no number, and the next font given gets the next number as if
-        it had not been tried. The -1 must not be used as a font:
-        <function>text</function> writes a page that is wrong with it,
-        and <function>text_width</function> answers a number without
-        meaning.</para>
+        it had not been tried. The -1 is no font: a program that goes
+        on with it sets no text, and every width it measures is
+        0.</para>
     </section>
 
     <section xml:id="ref-document-text-width">
@@ -185,7 +189,7 @@
         it, the kerning of a font given included. In a standard font a
         character it lacks counts as the question mark that is set for
         it; in a font given as the glyph for what the font lacks. 0
-        for a font number from 12 on that no font given has.</para>
+        for a number that is no font.</para>
     </section>
 
     <section xml:id="ref-document-unkerned-width">
@@ -194,7 +198,8 @@
       <para><indexterm significance="preferred"><primary><function>unkerned_width</function></primary></indexterm>The width of a run without kerning: the sum of its
         characters' advances, as <function>unkerned_text</function>
         sets it. For a standard font it is
-        <function>text_width</function>.</para>
+        <function>text_width</function>. 0 for a number that is no
+        font.</para>
     </section>
 
     <section xml:id="ref-document-kern">
@@ -214,7 +219,7 @@
         units: what a text moves on by after it. For a character a
         standard font lacks it is the advance of the question mark;
         for one a font given lacks, that of its glyph for what it
-        lacks. 0 for a number from 12 on that is no font.</para>
+        lacks. 0 for a number that is no font.</para>
     </section>
 
     <section xml:id="ref-document-units">
@@ -244,16 +249,17 @@
         baseline at a size, as a positive length in the unit of the
         size. For a standard font it comes from the font's metrics:
         0.207 of the size for Helvetica, 0.217 for Times, 0.157 for
-        Courier. A fifth of the size for a number from 12 on that is
-        no font.</para>
+        Courier. A fifth of the size for a number that is no
+        font.</para>
     </section>
 
     <section xml:id="ref-document-underline">
       <title><function>underline</function></title>
       <programlisting language="scaly" role="source">function underline(this, font: int, size: int) returns int</programlisting>
       <para><indexterm significance="preferred"><primary><function>underline</function></primary></indexterm>Answers how far below the baseline an underline lies,
-        at a size and in its unit, as the font states it. A tenth of the size where the font does not say, and for a
-        standard font.</para>
+        at a size and in its unit, as the font states it. A tenth of
+        the size where the font does not say, for a standard font and
+        for a number that is no font.</para>
     </section>
 
     <section xml:id="ref-document-score-thickness">
@@ -261,7 +267,8 @@
       <programlisting language="scaly" role="source">function score_thickness(this, font: int, size: int) returns int</programlisting>
       <para><indexterm significance="preferred"><primary><function>score_thickness</function></primary></indexterm>Answers how thick an underline or a line through the text
         is, as the font states it; a twentieth of the size where it
-        does not, and for a standard font.</para>
+        does not, for a standard font and for a number that is no
+        font.</para>
     </section>
 
     <section xml:id="ref-document-strike">
@@ -269,15 +276,16 @@
       <programlisting language="scaly" role="source">function strike(this, font: int, size: int) returns int</programlisting>
       <para><indexterm significance="preferred"><primary><function>strike</function></primary></indexterm>Answers how far above the baseline a line through the text
         lies, as the font states it; three tenths of the size where it
-        does not, and for a standard font.</para>
+        does not, for a standard font and for a number that is no
+        font.</para>
     </section>
 
     <section xml:id="ref-document-cap-height">
       <title><function>cap_height</function></title>
       <programlisting language="scaly" role="source">function cap_height(this, font: int, size: int) returns int</programlisting>
       <para><indexterm significance="preferred"><primary><function>cap_height</function></primary></indexterm>Answers the height of the capital letters, as the font
-        states it; seven tenths of the size where it does not, and for
-        a standard font.</para>
+        states it; seven tenths of the size where it does not, for a
+        standard font and for a number that is no font.</para>
     </section>
 
     <section xml:id="ref-document-has-character">
@@ -286,18 +294,16 @@
       <para><indexterm significance="preferred"><primary><function>has_character</function></primary></indexterm>Answers whether a font has a character: for a standard font
         whether the character is one of those it can set
         (<xref linkend="ref-font-characters"/>), for a font given
-        whether its character map leads to a glyph. False for a number
-        from 12 on that is no font.</para>
+        whether its character map leads to a glyph that is in the
+        font. False for a number that is no font.</para>
     </section>
 
     <section xml:id="ref-document-has-math">
       <title><function>has_math</function></title>
       <programlisting language="scaly" role="source">function has_math(this, font: int) returns bool</programlisting>
       <para><indexterm significance="preferred"><primary><function>has_math</function></primary></indexterm>Answers whether a font given is made for formulas: whether
-        it has a table named MATH. False for a standard font. Unlike
-        the functions above it does not look whether the number is a
-        font given: called with a number from 12 on that no font has,
-        it stops the program.</para>
+        it has a table named MATH. False for a standard font and for a
+        number that is no font.</para>
     </section>
 
     <section xml:id="ref-document-math-value">
@@ -306,9 +312,8 @@
       <para><indexterm significance="preferred"><primary><function>math_value</function></primary></indexterm>Answers one of the constants of a font's MATH table, in the
         font's own units; which one <literal>k</literal> names is said
         in <xref linkend="ref-fonts-math"/>. 0 for a font without the
-        table and for a standard font. It stops the program for a
-        number from 12 on that is no font, as
-        <function>has_math</function> does.</para>
+        table, for a standard font, for a number that is no font and
+        for a <literal>k</literal> that names no constant.</para>
     </section>
   </section>
 
@@ -340,7 +345,8 @@
       <title><function>fill_rectangle</function></title>
       <programlisting language="scaly" role="source">procedure fill_rectangle(mutable this, x: int, y: int, width: int, height: int, red: int, green: int, blue: int)</programlisting>
       <para><indexterm significance="preferred"><primary><function>fill_rectangle</function></primary></indexterm>Fills the rectangle whose top left corner is (x, y), in the
-        colour given with it: red, green and blue from 0 to 255. The
+        colour given with it: red, green and blue, as
+        <function>set_color</function> takes them. The
         current colour stays what it was. A rectangle has no line
         around it; one is drawn with four calls of
         <function>line</function> or as a path.</para>
@@ -367,10 +373,20 @@
     <title>Paths</title>
     <para><indexterm><primary>path</primary></indexterm>A path is begun, given its points and painted, in that
       order, and nothing else is placed in between: no text, no other
-      shape. What <function>begin_path</function> opens,
-      <function>end_path</function> must close; an
-      <function>end_path</function> without a path begun leaves the
-      page in a state a reader complains about.</para>
+      shape. A path is open from <function>begin_path</function> to
+      <function>end_path</function>. Where none is open, the points
+      and <function>end_path</function> do nothing. A path must be
+      ended on its page: one that is open when the next page is begun
+      or the file is built is not painted, and leaves the content of
+      its page unfinished.</para>
+    <para>What a path is painted in is said by
+      <function>begin_path</function>. A
+      <function>set_color</function> while the path is open takes the
+      place of both its colours, that of the filling and that of the
+      line, and ends with the path: the colour is afterwards what it
+      was before. It belongs before the first
+      <function>move_to</function>, since a PDF allows no change of
+      colour between the points of a path.</para>
 
     <section xml:id="ref-document-begin-path">
       <title><function>begin_path</function></title>
@@ -378,7 +394,8 @@
       <para><indexterm significance="preferred"><primary><function>begin_path</function></primary></indexterm>Begins a path and says how it is painted.
         <literal>fill</literal> and <literal>stroke</literal> are the
         colour it is filled with and the colour of its line, each as
-        <literal>0xRRGGBB</literal> or -1 for none.
+        <literal>0xRRGGBB</literal> or -1 for none. While a path is
+        open the call does nothing, and the open path goes on.
         <literal>thickness</literal> is that of the line.
         <literal>cap</literal> says how the ends of the line are made:
         0 cut off straight at the last point, 1 round, 2 square and
@@ -436,7 +453,9 @@
         line colour, also has no thickness, ends and corners of its
         own: it is as thick as the last line or circle of the page
         was, one point if there was none. The current colour is
-        afterwards what it was before the path.</para>
+        afterwards what it was before the path, whatever was set while
+        it was open. Without an open path the call does
+        nothing.</para>
     </section>
   </section>
 
@@ -462,7 +481,10 @@
         <function>save</function> before: the clipping, the turning,
         and the colour and the spacing of characters as well. The
         package therefore writes the colour and the spacing again when
-        they are next set, whatever they are.</para>
+        they are next set, whatever they are. It does not count the
+        saves: a <function>restore</function> without a
+        <function>save</function> before it goes into the page, and a
+        reader may complain about the file.</para>
     </section>
 
     <section xml:id="ref-document-clip">
@@ -506,8 +528,14 @@
       <title><function>add_jpeg</function></title>
       <programlisting language="scaly" role="source">procedure add_jpeg(mutable this, data: Slice[u8]) returns int</programlisting>
       <para><indexterm significance="preferred"><primary><function>add_jpeg</function></primary></indexterm>Takes a JPEG file and answers the number of the image, or
-        -1 for bytes that are no JPEG with one, three or four colour
-        components. The bytes are copied.</para>
+        -1 for what is no JPEG a PDF reader decodes: it has one, three
+        or four colour components of eight bits each and is of the
+        baseline, the extended sequential or the progressive kind. A
+        file that is cut off before its end mark is refused too, and
+        one that has no scan, the coded picture itself. The
+        picture is not decoded, so damage within its data is not
+        noticed (<xref linkend="ref-images-refused"/>). The bytes are
+        copied.</para>
     </section>
 
     <section xml:id="ref-document-add-png">
@@ -515,9 +543,11 @@
       <programlisting language="scaly" role="source">procedure add_png(mutable this, data: Slice[u8]) returns int</programlisting>
       <para><indexterm significance="preferred"><primary><function>add_png</function></primary></indexterm>Takes a PNG file and answers the number of the image, or
         -1 for what is no PNG, an interlaced one, one of sixteen bits
-        with an alpha channel, and a file that is cut off inside a
-        chunk. A file that ends between two chunks, or whose rows are
-        damaged, is taken (<xref linkend="ref-images-kinds"/>).</para>
+        with an alpha channel, and a file that does not go on to its
+        end chunk. With an alpha channel it also refuses a file whose
+        head states more pixels than its compressed bytes can hold. A
+        file whose rows are damaged is taken
+        (<xref linkend="ref-images-refused"/>).</para>
     </section>
 
     <section xml:id="ref-document-add-pdf">
@@ -525,7 +555,18 @@
       <programlisting language="scaly" role="source">procedure add_pdf(mutable this, data: Slice[u8]) returns int</programlisting>
       <para><indexterm significance="preferred"><primary><function>add_pdf</function></primary></indexterm>Takes the first page of a PDF file as an image and answers
         its number, or -1 for what is no PDF or one the package does
-        not read (<xref linkend="ref-images-pdf"/>).</para>
+        not read (<xref linkend="ref-images-pdf"/>). A file whose page
+        has arrays and dictionaries more than 256 deep in one another
+        is refused too, by <function>pdf_size</function> and
+        <function>probe</function> as well. For what the page needs
+        beside its instructions, its resources,
+        <function>add_pdf</function> alone draws the line at 32, each
+        reference it follows counted as one more, and refuses a page
+        whose resources, written out with all they refer to, would be
+        more than 256 times as long as the file.</para>
+      <para><indexterm><primary>CropBox</primary></indexterm><indexterm><primary>MediaBox</primary></indexterm>What is taken is what a reader shows of the page: its
+        MediaBox, cut down to its CropBox where it has one, and turned
+        as the page says.</para>
     </section>
 
     <section xml:id="ref-document-image">
@@ -533,8 +574,9 @@
       <programlisting language="scaly" role="source">procedure image(mutable this, number: int, x: int, y: int, width: int, height: int)</programlisting>
       <para><indexterm significance="preferred"><primary><function>image</function></primary></indexterm>Places image <literal>number</literal> on the open page,
         stretched into the rectangle whose top left corner is (x, y).
-        A number that is no image of the document places
-        nothing.</para>
+        The page of a PDF stands in it turned as
+        <function>form_turn</function> answers. A number that is no
+        image of the document places nothing.</para>
     </section>
 
     <section xml:id="ref-document-image-count">
@@ -548,18 +590,17 @@
       <title><function>image_width</function></title>
       <programlisting language="scaly" role="source">function image_width(this, number: int) returns int</programlisting>
       <para><indexterm significance="preferred"><primary><function>image_width</function></primary></indexterm>Answers the width of an image in its own pixels. For an
-        image that is the page of a PDF it is the width of that page
-        in thousandths of a point. The number must be one an
-        <literal>add_</literal> procedure answered: for any other,
-        the -1 of a refused file too, the program stops with a
-        message that an index is out of bounds.</para>
+        image that is the page of a PDF it is the width of that page's
+        box in thousandths of a point, before any turning: where
+        <function>form_turn</function> answers 90 or 270, this is the
+        height of the page as it is shown. 0 for a number that is no
+        image, the -1 of a refused file among them.</para>
     </section>
 
     <section xml:id="ref-document-image-height">
       <title><function>image_height</function></title>
       <programlisting language="scaly" role="source">function image_height(this, number: int) returns int</programlisting>
-      <para><indexterm significance="preferred"><primary><function>image_height</function></primary></indexterm>The height, in the same way and under the same
-        condition.</para>
+      <para><indexterm significance="preferred"><primary><function>image_height</function></primary></indexterm>The height, in the same way.</para>
     </section>
 
     <section xml:id="ref-document-is-form">
@@ -577,16 +618,37 @@
         <function>form_x</function> and <function>form_y</function>
         answer the lower left corner of the page's box in thousandths
         of a point, and <function>form_content</function> the drawing
-        instructions of the page, decoded. They are for a program that
-        draws such a page itself where no PDF reader is. They are
-        asked only of a number for which <function>is_form</function>
-        is true: for another image they answer something else, and for
-        a number that is no image the program stops. The slice
+        instructions of the page, decoded. The box is the part of the
+        page that is taken, in the page's own coordinates, as the
+        instructions are; its size is what
+        <function>image_width</function> and
+        <function>image_height</function> answer. They are for a
+        program that draws such a page itself where no PDF reader is.
+        For a number for which <function>is_form</function> is false
+        the corner is 0 and the instructions are empty. The slice
         <function>form_content</function> answers lies in the
         document's own buffer of images: it is good until the next
-        image is taken or the document is cleared.</para>
+        image is handed over, the file is built or the document is
+        cleared.</para>
       <programlisting language="scaly" role="source">function form_y(this, number: int) returns int
 function form_content(this, number: int) returns Slice[u8]</programlisting>
+    </section>
+
+    <section xml:id="ref-document-form-turn">
+      <title><function>form_turn</function></title>
+      <programlisting language="scaly" role="source">function form_turn(this, number: int) returns int</programlisting>
+      <para><indexterm significance="preferred"><primary><function>form_turn</function></primary></indexterm><indexterm><primary>Rotate (of a page of a PDF)</primary></indexterm>For an image that is the page of a PDF: by how many degrees
+        clockwise the page is shown turned, 0, 90, 180 or 270, as its
+        file says under the name Rotate. A file that says something
+        else than a multiple of 90 is shown unturned, and the answer
+        is 0; so it is for a number for which
+        <function>is_form</function> is false.
+        <function>image</function> turns the page by itself. A program
+        needs the answer when it draws the page from
+        <function>form_content</function>, and when it chooses a
+        rectangle that keeps the proportions: with 90 and 270 the page
+        is as wide as <function>image_height</function> answers and as
+        high as <function>image_width</function>.</para>
     </section>
 
     <section xml:id="ref-document-probe">
@@ -598,10 +660,12 @@ function form_content(this, number: int) returns Slice[u8]</programlisting>
         <literal>width</literal> and <literal>height</literal>, which
         are handed over with <literal>&amp;</literal>, and answers
         whether it could: the pixels of a JPEG or a PNG, and for a PDF
-        the size of its first page in whole points, rounded. Nothing
-        is taken; an interlaced PNG, which
-        <function>add_png</function> refuses, is probed all the
-        same.</para>
+        the size of its first page as <function>pdf_size</function>
+        answers it, in whole points, rounded. Nothing is taken, and of
+        a JPEG or a PNG nothing behind its size is looked at: a file
+        that <function>add_jpeg</function> or
+        <function>add_png</function> refuses, an interlaced or a cut
+        off one, may be probed all the same.</para>
     </section>
 
     <section xml:id="ref-document-pdf-size">
@@ -609,7 +673,13 @@ function form_content(this, number: int) returns Slice[u8]</programlisting>
       <programlisting language="scaly" role="source">procedure pdf_size(data: Slice[u8], mutable width: ref[int], mutable height: ref[int]) returns bool</programlisting>
       <para><indexterm significance="preferred"><primary><function>pdf_size</function></primary></indexterm>Called on the type. Reads the size of the first page of a
         PDF in thousandths of a point and answers whether it could;
-        false for what is no PDF the package reads.</para>
+        false for what is no PDF the package reads. It is the size of
+        the page as a reader shows it: of its MediaBox, cut down to
+        its CropBox, and with width and height exchanged where the
+        page is turned by 90 or 270 degrees. The instructions of the
+        page and what they need are not looked at, so a page that
+        <function>add_pdf</function> refuses for them has a size all
+        the same.</para>
     </section>
 
     <section xml:id="ref-document-resolution">
@@ -634,10 +704,9 @@ function form_content(this, number: int) returns Slice[u8]</programlisting>
       <para><indexterm significance="preferred"><primary><function>add_destination</function></primary></indexterm>Gives the height <literal>y</literal> of the open page a
         name, for links, for entries of the outline and for a reader's
         own <quote>go to</quote>. A name that is taken keeps its first
-        place, and the call does nothing. A page must have been begun:
-        a destination added before the first
-        <function>begin_page</function> stops the program when the
-        file is built.</para>
+        place, and the call does nothing. Before the first
+        <function>begin_page</function> there is no page to be on, and
+        nothing is added.</para>
     </section>
 
     <section xml:id="ref-document-destination-page">
@@ -653,8 +722,8 @@ function form_content(this, number: int) returns Slice[u8]</programlisting>
       <para><indexterm significance="preferred"><primary><function>add_link</function></primary></indexterm>Makes the rectangle whose top left corner is (x, y) on the
         open page a link that opens <literal>uri</literal>, an address
         such as <literal>https://scaly.io/</literal>. A link draws
-        nothing and has no border. A page must have been begun, as for
-        a destination.</para>
+        nothing and has no border. Before the first
+        <function>begin_page</function> nothing is added.</para>
     </section>
 
     <section xml:id="ref-document-add-goto">
@@ -663,7 +732,8 @@ function form_content(this, number: int) returns Slice[u8]</programlisting>
       <para><indexterm significance="preferred"><primary><function>add_goto</function></primary></indexterm>Makes such a rectangle a link that goes to the named
         destination <literal>name</literal>, on whatever page it is,
         set before or after. A name nobody sets leaves a link that
-        does nothing.</para>
+        does nothing. Before the first
+        <function>begin_page</function> nothing is added.</para>
     </section>
 
     <section xml:id="ref-document-add-outline">
@@ -697,11 +767,16 @@ function form_content(this, number: int) returns Slice[u8]</programlisting>
         letter: D (<literal>0x44</literal>) decimal, r
         (<literal>0x72</literal>) and R (<literal>0x52</literal>)
         roman numbers small and capital, a (<literal>0x61</literal>)
-        and A (<literal>0x41</literal>) letters. The labels are added
-        in the order of their pages, the first for page 0, which is
-        what a PDF wants: the package writes them as they come, looks
-        neither at their order nor at the style, and adds none for
-        page 0 by itself. It needs no open page.</para>
+        and A (<literal>0x41</literal>) letters. Any other style, and
+        a page below 0, adds nothing. A page given twice keeps its
+        first label.</para>
+      <para>The labels may be added in any order: the file has them in
+        the order of their pages, as a PDF wants. Where there are
+        labels and none for page 0, the file gets one for it, decimal
+        from 1, which is how a reader numbers pages without labels.
+        <literal>first</literal> is written as it is given, and a PDF
+        wants 1 or more there; a page the document does not have is
+        not looked at either. The call needs no open page.</para>
     </section>
   </section>
 
@@ -717,9 +792,11 @@ function form_content(this, number: int) returns Slice[u8]</programlisting>
         same bytes, and pages begun after the first are counted by
         <function>page_count</function> and are in no file. Only
         <function>clear</function> lets a document be built
-        again. A document on which no page was begun is built all the
-        same, as a file with a page count of 0, which readers
-        refuse.</para>
+        again.</para>
+      <para><indexterm><primary>document</primary><secondary>without a page</secondary></indexterm>A document on which no page was begun is no file a reader
+        takes: the answer is no bytes, a slice of the length 0.
+        Nothing is built then, and pages can still be begun and the
+        file asked for again.</para>
     </section>
 
     <section xml:id="ref-document-write">
@@ -728,7 +805,10 @@ function form_content(this, number: int) returns Slice[u8]</programlisting>
       <para><indexterm significance="preferred"><primary><function>write</function></primary></indexterm>Builds the file as <function>finish</function> does and
         writes it to <literal>path</literal>. It answers true when all
         of it was written, false where the file cannot be made. A
-        file that is there is written over.</para>
+        file that is there is written over. For a document without a
+        page it answers false and makes no file;
+        <function>page_count</function> tells the one from the
+        other.</para>
     </section>
   </section>
 
@@ -738,8 +818,8 @@ function form_content(this, number: int) returns Slice[u8]</programlisting>
       itself. Scaly does not hide them, and a program leaves them
       alone. They are the spellers of values (the procedures whose
       names begin with <literal>put</literal>, and
-      <function>hex_digit</function> and
-      <function>color_operands</function>), the writers of objects
+      <function>hex_digit</function>, <function>component</function>
+      and <function>color_operands</function>), the writers of objects
       (<function>begin_object</function>,
       <function>write_font</function>,
       <function>write_image</function>,

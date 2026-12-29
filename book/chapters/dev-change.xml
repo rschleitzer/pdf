@@ -223,7 +223,11 @@
           unless another is named, what is published there and says whether a published
           directory or a line of the record is not what it was, and
           whether the number of the new version understates what its
-          declarations changed.</para>
+          declarations changed. Either finding fails the tests
+          (<xref linkend="dev-testing-skip"/>); where the tests print
+          a line that begins with <literal>SKIP publish
+          --check</literal>, the check did not run, and is run before
+          publishing where it can ask.</para>
       </listitem>
       <listitem>
         <para>The <filename>README.md</filename> and the books say

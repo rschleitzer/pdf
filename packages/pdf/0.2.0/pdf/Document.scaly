@@ -6,12 +6,22 @@
 ; a position is measured from the TOP LEFT corner of the page, y downwards --
 ; the writer turns it into the PDF's own bottom-left coordinates. Text is
 ; UTF-8, placed at its baseline, in one of the standard fonts (pdf/Font.scaly)
-; or in a TrueType font the document was given (`add_font`). A standard font
-; has the characters of Windows code page 1252 and prints `?` for any other;
-; a font that was given is embedded, with the glyphs the document uses.
+; or in a TrueType or OpenType font the document was given (`add_font`). A
+; standard font has the characters of Windows code page 1252 and prints `?`
+; for any other; a font that was given is embedded, one with TrueType
+; outlines with the glyphs the document uses, one with PostScript outlines
+; whole.
 ;
-; The file is PDF 1.4 with uncompressed content streams and nothing that
-; depends on the day or the machine: the same calls write the same bytes.
+; The file is PDF 1.4 -- 1.6 as soon as a font with PostScript outlines was
+; given -- with uncompressed content streams and nothing that depends on the
+; day or the machine: the same calls write the same bytes.
+;
+; No call stops the program for what it is handed. What cannot be taken is
+; refused with an answer the caller can ask for (-1 for a file, an empty
+; file for a document without a page); a call that names a font, an image
+; or a page there is not does nothing, and a question about one answers 0,
+; false, nothing, or the value its comment names (the line of a font that
+; is none is that of a standard font, the page of a name nobody gave -1).
 ;
 ; Everything a page holds is appended to ONE content buffer, a page being a
 ; range of it; images, destinations, links, page labels and the entries of
@@ -39,12 +49,17 @@ define PDF_FONT_REC: size_t 3
 ; rows decoded and run-length coded again (a PNG with an alpha channel)
 define PDF_IMAGE_RUNS: int 2
 ; the first page of a PDF, as a form: its content decoded; the record's width
-; and height are the page's in thousandths of a point, its components and
-; bits the lower left corner, its palette the resources (PdfObjects)
+; and height are those of the page's box in thousandths of a point (what a
+; reader shows of it, before any turning), its components and bits the box's
+; lower left corner, its palette the resources (PdfObjects), its soft mask
+; offset the degrees the page is shown turned by (its soft mask length is
+; 0: a form has none)
 define PDF_IMAGE_FORM: int 3
 ; the rows of a PNG with an alpha channel as its file has them, compressed:
 ; decoded when the document is written, and PDF_IMAGE_RUNS from then on
 define PDF_IMAGE_ROWS: int 4
+; what DEFLATE makes of one byte at most: a length of 258 costs two bits
+define PDF_DEFLATE_MOST: size_t 1032
 
 define PdfDocument
 (
@@ -58,16 +73,21 @@ define PdfDocument
     var fonts_used: int
     ; images: kind, data offset, data length, width, height, components,
     ; bits per component, palette offset, palette length, soft mask offset,
-    ; soft mask length
+    ; soft mask length. What a kind has no use for holds something else: a
+    ; JPEG has no palette, and its palette offset says whether its four
+    ; components are inverted; a form's fields are said at PDF_IMAGE_FORM
     var images: Array[int]
     var image_data: Array[u8]
     ; destinations: name offset, name length, page, y
     var dests: Array[int]
     var dest_names: Array[u8]
-    ; links: page, x, y (from the top), width, height, URI offset, URI length
+    ; links: page, x, y (from the top), width, height, where the target is in
+    ; `link_uris` and its length, the kind (0: the target is a URI, 1: the
+    ; name of a destination)
     var links: Array[int]
     var link_uris: Array[u8]
-    ; page labels: first page, style (a character of D r R a A), first number
+    ; page labels: first page, style (a character of D r R a A), first number;
+    ; in the order of their pages, a page once
     var labels: Array[int]
     ; the outline: the entry each is under (-1: the top), where its title is
     ; in `outline_texts` and its length, where the name of its destination is
@@ -100,6 +120,10 @@ define PdfDocument
     ; the file, once finished
     var out: Array[u8]
     var offsets: Array[size_t]
+    ; a path is open (begin_path), and the colour the document knew when it
+    ; began: the file is back at that colour when the path ends
+    var in_path: bool
+    var path_color: int
 )
 {
     init()
@@ -133,6 +157,8 @@ define PdfDocument
         cur_spacing := 0
         out := Array[u8]^this()
         offsets := Array[size_t]^this()
+        in_path := false
+        path_color := 0 - 1
     }
 
     ; ---- pages --------------------------------------------------------------
@@ -146,6 +172,7 @@ define PdfDocument
         cur_height := height
         cur_color := 0 - 1
         cur_spacing := 0
+        in_path := false
     }
 
     procedure end_page(mutable this)
@@ -156,9 +183,12 @@ define PdfDocument
     function page_count(this) returns int
         page_start.get_length() as int
 
-    ; Forget the pages, images, destinations and labels, and which glyphs
-    ; were used; the fonts given stay. For a caller that sets its pages
-    ; twice, the first time to see where things come to stand.
+    ; Forget the pages and all that was said with them: the images, the
+    ; destinations, the links, the page labels and the entries of the outline,
+    ; which glyphs were used, and a file that was finished. What was said of
+    ; the document stays: the fonts given with their numbers, the title, and
+    ; how many levels of the outline show opened. For a caller that sets its
+    ; pages twice, the first time to see where things come to stand.
     procedure clear(mutable this)
     {
         content.clear()
@@ -173,6 +203,8 @@ define PdfDocument
         links.clear()
         link_uris.clear()
         labels.clear()
+        outlines.clear()
+        outline_texts.clear()
         glyph_characters.clear()
         var i: size_t 0
         while i < glyphs_used.get_length()
@@ -187,6 +219,7 @@ define PdfDocument
             i := i + PDF_FONT_REC
         }
         open := false
+        in_path := false
         out.clear()
         offsets.clear()
     }
@@ -200,10 +233,12 @@ define PdfDocument
 
     ; ---- marks on the open page ---------------------------------------------
 
-    ; The color of the text and rules that follow on this page.
+    ; The color of the text and rules that follow on this page; a component
+    ; below 0 counts as 0 and one above 255 as 255, here and wherever a
+    ; colour is given.
     procedure set_color(mutable this, red: int, green: int, blue: int)
     {
-        let color (red << 16) | (green << 8) | blue
+        let color (this.component(red) << 16) | (this.component(green) << 8) | this.component(blue)
         if color = cur_color
             return
         cur_color := color
@@ -211,6 +246,16 @@ define PdfDocument
         this.put(content, " rg ")
         this.color_operands(content, red, green, blue)
         this.put(content, " RG\n")
+    }
+
+    ; A component of a colour, within 0..255.
+    function component(this, value: int) returns int
+    {
+        if value < 0
+            return 0
+        if value > 255
+            return 255
+        value
     }
 
     ; ---- fonts ----------------------------------------------------------------
@@ -242,6 +287,8 @@ define PdfDocument
     ; (`unkerned_width`: as `unkerned_text` does, without).
     function text_width(this, font: int, size: int, text: Slice[u8]) returns int
     {
+        if font < 0
+            return 0
         if font < PDF_FONT_COUNT
             return PdfFont.text_width(font, size, text)
         let r ((font - PDF_FONT_COUNT) as size_t) * PTT_SIZE
@@ -268,6 +315,8 @@ define PdfDocument
     ; advances, as `unkerned_text` sets them.
     function unkerned_width(this, font: int, size: int, text: Slice[u8]) returns int
     {
+        if font < 0
+            return 0
         if font < PDF_FONT_COUNT
             return PdfFont.text_width(font, size, text)
         let r ((font - PDF_FONT_COUNT) as size_t) * PTT_SIZE
@@ -306,6 +355,8 @@ define PdfDocument
     ; that of `?` for a character it lacks, as `text` sets it.
     function advance(this, font: int, ch: u32) returns int
     {
+        if font < 0
+            return 0
         if font < PDF_FONT_COUNT
         {
             var code PdfFont.encode(ch)
@@ -325,6 +376,8 @@ define PdfDocument
     ; font's of its metrics.
     function descent(this, font: int, size: int) returns int
     {
+        if font < 0
+            return size / 5
         if font < PDF_FONT_COUNT
             return PdfFont.descender(font) * size / 1000
         let r ((font - PDF_FONT_COUNT) as size_t) * PTT_SIZE
@@ -410,28 +463,37 @@ define PdfDocument
         font_records[r + PTT_UNITS]
     }
 
-    ; True when the font has a glyph for the character.
-    ; Whether a font given has a MATH table: it is made for formulas.
+    ; Whether a font given has a MATH table: it is made for formulas. False
+    ; for a standard font and for a number that is no font.
     function has_math(this, font: int) returns bool
     {
         if font < PDF_FONT_COUNT
             return false
         let r ((font - PDF_FONT_COUNT) as size_t) * PTT_SIZE
+        if r >= font_records.get_length()
+            return false
         font_records[r + PTT_MATH] <> 0
     }
 
     ; A constant of a font's MATH table in the font's units
-    ; (PdfTrueType.math_value); 0 for a font without one.
+    ; (PdfTrueType.math_value); 0 for a font without one, for a number that
+    ; is no font and for a k that names no constant.
     function math_value(this, font: int, k: int) returns int
     {
         if font < PDF_FONT_COUNT
             return 0
         let r ((font - PDF_FONT_COUNT) as size_t) * PTT_SIZE
+        if r >= font_records.get_length()
+            return 0
         PdfTrueType.math_value(font_data.as_slice(), &font_records, r, k)
     }
 
+    ; True when the font has a glyph for the character; false for a number
+    ; that is no font.
     function has_character(this, font: int, ch: u32) returns bool
     {
+        if font < 0
+            return false
         if font < PDF_FONT_COUNT
             return PdfFont.encode(ch) <> 0
         let r ((font - PDF_FONT_COUNT) as size_t) * PTT_SIZE
@@ -455,10 +517,12 @@ define PdfDocument
     procedure unkerned_text(mutable this, font: int, size: int, x: int, y: int, text: Slice[u8], spacing: int)
         this.show_text(font, size, x, y, text, spacing, false)
 
-    ; A run of text, its pairs kerned as the font says or not at all.
+    ; A run of text, its pairs kerned as the font says or not at all. A
+    ; number that is no font -- below 0, or beyond the fonts given -- sets
+    ; nothing.
     procedure show_text(mutable this, font: int, size: int, x: int, y: int, text: Slice[u8], spacing: int, pairs: bool)
     {
-        if text.length = 0
+        if text.length = 0 or font < 0
             return
         let r ((font - PDF_FONT_COUNT) as size_t) * PTT_SIZE
         if font >= PDF_FONT_COUNT and r >= font_records.get_length()
@@ -748,9 +812,19 @@ define PdfDocument
     ; line, how its ends are (0 butt, 1 round, 2 square) and its corners (0
     ; mitre, 1 round, 2 bevel). Its points follow -- move_to, line_to,
     ; curve_to, close_path -- and end_path paints it; the colour of the text
-    ; and rules after it is what it was.
+    ; and rules after it is what it was before the path began, whatever was
+    ; set in between (a colour set while the path is open is always
+    ; written: it stands in for both of the path's own). While a path is
+    ; open a second begin_path does nothing: the open one goes on.
     procedure begin_path(mutable this, fill: int, stroke: int, thickness: int, cap: int, join: int)
     {
+        if in_path
+            return
+        in_path := true
+        ; the path has colours of its own from here on, one to fill with
+        ; and one to draw with: the document knows none until it ends
+        path_color := cur_color
+        cur_color := 0 - 1
         this.put(content, "q ")
         if fill >= 0
         {
@@ -774,9 +848,12 @@ define PdfDocument
         }
     }
 
-    ; The path goes on at (x, y), without a line to there.
+    ; The path goes on at (x, y), without a line to there. This and the
+    ; three that follow do nothing where no path is open.
     procedure move_to(mutable this, x: int, y: int)
     {
+        if in_path = false
+            return
         this.put_point(x, cur_height - y)
         this.put(content, "m ")
     }
@@ -784,6 +861,8 @@ define PdfDocument
     ; A straight line to (x, y).
     procedure line_to(mutable this, x: int, y: int)
     {
+        if in_path = false
+            return
         this.put_point(x, cur_height - y)
         this.put(content, "l ")
     }
@@ -791,6 +870,8 @@ define PdfDocument
     ; A cubic curve to (x, y), its control points (x1, y1) and (x2, y2).
     procedure curve_to(mutable this, x1: int, y1: int, x2: int, y2: int, x: int, y: int)
     {
+        if in_path = false
+            return
         this.put_point(x1, cur_height - y1)
         this.put_point(x2, cur_height - y2)
         this.put_point(x, cur_height - y)
@@ -800,14 +881,22 @@ define PdfDocument
     ; A straight line back to where the path last went on without one.
     procedure close_path(mutable this)
     {
+        if in_path = false
+            return
         this.put(content, "h ")
     }
 
     ; The path is painted: filled -- what is inside by the nonzero winding
     ; number, or `even_odd` by the even-odd rule --, its line drawn, both
-    ; (the line over the filling) or neither.
+    ; (the line over the filling) or neither. The graphics state is what it
+    ; was when the path began, and the document knows the colour of then.
+    ; Without an open path it does nothing.
     procedure end_path(mutable this, fill: bool, stroke: bool, even_odd: bool)
     {
+        if in_path = false
+            return
+        in_path := false
+        cur_color := path_color
         if fill and stroke
             this.put(content, "B")
         else if fill
@@ -821,8 +910,9 @@ define PdfDocument
         this.put(content, " Q\n")
     }
 
-    ; An image (the number add_jpeg or add_png answered) scaled into a
-    ; rectangle; (x, y) is its top left corner.
+    ; An image (the number add_jpeg, add_png or add_pdf answered) scaled
+    ; into a rectangle; (x, y) is its top left corner. A number that is no
+    ; image places nothing.
     procedure image(mutable this, number: int, x: int, y: int, width: int, height: int)
     {
         if number < 0 or number >= this.image_count()
@@ -842,9 +932,10 @@ define PdfDocument
 
     ; A named destination at height y of the open page -- what a link or a
     ; reader's "go to" aims at. A name given twice keeps its first place.
+    ; Before the first page there is no page to be on: nothing is added.
     procedure add_destination(mutable this, name: Slice[u8], y: int)
     {
-        if this.destination_page(name) >= 0
+        if this.page_count() = 0 or this.destination_page(name) >= 0
             return
         dests.add(dest_names.get_length() as int)
         dests.add(name.length as int)
@@ -865,9 +956,12 @@ define PdfDocument
     procedure add_goto(mutable this, x: int, y: int, width: int, height: int, name: Slice[u8])
         this.add_link_of(1, x, y, width, height, name)
 
-    ; kind 0: the URI; 1: the destination
+    ; kind 0: the URI; 1: the destination. Before the first page there is
+    ; no page to be on: nothing is added.
     procedure add_link_of(mutable this, kind: int, x: int, y: int, width: int, height: int, target: Slice[u8])
     {
+        if this.page_count() = 0
+            return
         links.add(this.page_count() - 1)
         links.add(x)
         links.add(y)
@@ -930,30 +1024,72 @@ define PdfDocument
 
     ; From this page (counted from 0) on a reader shows page numbers in a
     ; style -- "D" decimal, "r"/"R" roman, "a"/"A" letters -- beginning at a
-    ; number.
+    ; number. A page below 0 and a style that is none of the five add
+    ; nothing, and a page given twice keeps its first label. The labels are
+    ; kept in the order of their pages, as the file must have them.
     procedure add_page_label(mutable this, page: int, style: u8, first: int)
     {
-        labels.add(page)
-        labels.add(style as int)
-        labels.add(first)
+        if page < 0
+            return
+        if style <> 0x44 and style <> 0x72 and style <> 0x52 and style <> 0x61 and style <> 0x41
+            return
+        ; where it goes: before the first label of a later page
+        var at: size_t 0
+        while at < labels.get_length() and labels[at] < page
+            at := at + PDF_LABEL_REC
+        if at < labels.get_length() and labels[at] = page
+            return
+        labels.add(0)
+        labels.add(0)
+        labels.add(0)
+        var k labels.get_length() - PDF_LABEL_REC
+        while k > at
+        {
+            k := k - 1
+            labels.put(k + PDF_LABEL_REC, labels[k])
+        }
+        labels.put(at, page)
+        labels.put(at + 1, style as int)
+        labels.put(at + 2, first)
     }
 
     ; ---- images ---------------------------------------------------------------
 
     ; Whether image `number` is the first page of a PDF, and its box and
-    ; decoded content (in thousandths of a point, origin at the lower left):
-    ; what draws it where no PDF reader is.
+    ; decoded content (in thousandths of a point, origin at the lower left),
+    ; with the degrees clockwise the page is shown turned by (0, 90, 180 or
+    ; 270): what draws it where no PDF reader is. The box is in the page's
+    ; own coordinates, as the content is, not turned: image_width and
+    ; image_height answer its size.
     function is_form(this, number: int) returns bool
         number >= 0 and number < this.image_count() and images[(number as size_t) * PDF_IMAGE_REC] = PDF_IMAGE_FORM
 
+    ; (0, and no content, for a number that is no form)
     function form_x(this, number: int) returns int
+    {
+        if this.is_form(number) = false
+            return 0
         images[(number as size_t) * PDF_IMAGE_REC + 5]
+    }
 
     function form_y(this, number: int) returns int
+    {
+        if this.is_form(number) = false
+            return 0
         images[(number as size_t) * PDF_IMAGE_REC + 6]
+    }
+
+    function form_turn(this, number: int) returns int
+    {
+        if this.is_form(number) = false
+            return 0
+        images[(number as size_t) * PDF_IMAGE_REC + 9]
+    }
 
     function form_content(this, number: int) returns Slice[u8]
     {
+        if this.is_form(number) = false
+            return image_data.as_slice().subslice(0, 0)
         let rec (number as size_t) * PDF_IMAGE_REC
         let at images[rec + 1] as size_t
         image_data.as_slice().subslice(at, at + (images[rec + 2] as size_t))
@@ -962,15 +1098,26 @@ define PdfDocument
     function image_count(this) returns int
         (images.get_length() / PDF_IMAGE_REC) as int
 
-    ; The size of an image in its own pixels.
+    ; The size of an image in its own pixels; 0 for a number that is no
+    ; image, the -1 of a refused file among them.
     function image_width(this, number: int) returns int
+    {
+        if number < 0 or number >= this.image_count()
+            return 0
         images[(number as size_t) * PDF_IMAGE_REC + 3]
+    }
 
     function image_height(this, number: int) returns int
+    {
+        if number < 0 or number >= this.image_count()
+            return 0
         images[(number as size_t) * PDF_IMAGE_REC + 4]
+    }
 
-    ; Take the first page of a PDF file as a form. Answers the image's
-    ; number, -1 for what PdfObjects does not read.
+    ; Take the first page of a PDF file as a form: what a reader shows of
+    ; it -- its MediaBox, cut down to its CropBox --, turned as the page says
+    ; it is shown (Rotate). Answers the image's number, -1 for what
+    ; PdfObjects does not read.
     procedure add_pdf(mutable this, data: Slice[u8]) returns int
     {
         if data.length < 5 or data[0] <> 0x25 or data[1] <> 0x50 or data[2] <> 0x44 or data[3] <> 0x46
@@ -979,7 +1126,8 @@ define PdfDocument
         var y 0
         var w 0
         var h 0
-        if PdfObjects.media_box(data, &x, &y, &w, &h) = false
+        var turn 0
+        if PdfObjects.page_box(data, &x, &y, &w, &h, &turn) = false
             return 0 - 1
         let page PdfObjects.first_page(data)
         ; the content: one stream or an array of them, one after the other
@@ -988,7 +1136,7 @@ define PdfDocument
         if contents_at <> 0
         {
             let contents PdfObjects.resolve(data, contents_at)
-            if contents = 0
+            if contents = 0 or contents >= data.length
                 return 0 - 1
             if data[contents] = 0x5B
             {
@@ -1027,19 +1175,30 @@ define PdfDocument
         images.add(y)
         images.add(resources_at as int)
         images.add(resources_length as int)
-        images.add(0)
+        images.add(turn)
         images.add(0)
         this.image_count() - 1
     }
 
     ; Take a JPEG file as it is. Answers the image's number, -1 when the
-    ; bytes are no baseline or progressive JPEG.
+    ; bytes are no JPEG a PDF reader decodes -- one frame of eight bits a
+    ; component, baseline, extended sequential or progressive, of one, three
+    ; or four components -- or when the file does not go on to its end mark:
+    ; the segments are followed through its scans, none of them decoded.
     procedure add_jpeg(mutable this, data: Slice[u8]) returns int
     {
         if data.length < 4 or data[0] <> 0xFF or data[1] <> 0xD8
             return 0 - 1
+        var width 0
+        var height 0
+        var components 0
+        var bits 0
+        var frame false
+        var adobe false
+        var scanned false
+        var ended false
         var at: size_t 2
-        while at + 9 < data.length
+        while at + 2 <= data.length
         {
             if data[at] <> 0xFF
                 return 0 - 1
@@ -1049,42 +1208,87 @@ define PdfDocument
                 at := at + 1
                 continue
             }
+            if marker = 0xD9
+            {
+                ended := true
+                break
+            }
+            ; a mark by itself: a restart, or the one for the coder's own use
+            if marker = 0x01 or (marker >= 0xD0 and marker <= 0xD7)
+            {
+                at := at + 2
+                continue
+            }
+            if at + 4 > data.length
+                return 0 - 1
             let length ((data[at + 2] as size_t) << 8) | (data[at + 3] as size_t)
+            if length < 2 or at + 2 + length > data.length
+                return 0 - 1
             ; a start of frame, but not the tables that share its range
             if marker >= 0xC0 and marker <= 0xCF and marker <> 0xC4 and marker <> 0xC8 and marker <> 0xCC
             {
-                let height ((data[at + 5] as int) << 8) | (data[at + 6] as int)
-                let width ((data[at + 7] as int) << 8) | (data[at + 8] as int)
-                let components data[at + 9] as int
-                if width = 0 or height = 0
+                ; one frame, and of the three kinds a PDF reader decodes
+                if frame or marker > 0xC2 or length < 8
+                    return 0 - 1
+                bits := data[at + 4] as int
+                height := ((data[at + 5] as int) << 8) | (data[at + 6] as int)
+                width := ((data[at + 7] as int) << 8) | (data[at + 8] as int)
+                components := data[at + 9] as int
+                if width = 0 or height = 0 or bits <> 8
                     return 0 - 1
                 if components <> 1 and components <> 3 and components <> 4
                     return 0 - 1
-                images.add(PDF_IMAGE_JPEG)
-                images.add(image_data.get_length() as int)
-                images.add(data.length as int)
-                images.add(width)
-                images.add(height)
-                images.add(components)
-                images.add(data[at + 4] as int)
-                images.add(0)
-                images.add(0)
-                images.add(0)
-                images.add(0)
-                image_data.add(data)
-                return this.image_count() - 1
+                frame := true
             }
+            ; the segment of Adobe's programs, which write four components
+            ; inverted
+            if marker = 0xEE and length >= 7 and data[at + 4] = 0x41 and data[at + 5] = 0x64 and data[at + 6] = 0x6F and data[at + 7] = 0x62 and data[at + 8] = 0x65
+                adobe := true
             at := at + 2 + length
+            if marker = 0xDA
+            {
+                ; a scan: its coded bytes, up to the next mark that is no
+                ; restart (a 0xFF of the data is followed by a zero)
+                if frame = false
+                    return 0 - 1
+                scanned := true
+                while at + 1 < data.length
+                {
+                    if data[at] = 0xFF and data[at + 1] <> 0 and data[at + 1] <> 0xFF and (data[at + 1] < 0xD0 or data[at + 1] > 0xD7)
+                        break
+                    at := at + 1
+                }
+            }
         }
-        0 - 1
+        ; a frame, a scan of it at the least, and the end
+        if frame = false or scanned = false or ended = false
+            return 0 - 1
+        images.add(PDF_IMAGE_JPEG)
+        images.add(image_data.get_length() as int)
+        images.add(data.length as int)
+        images.add(width)
+        images.add(height)
+        images.add(components)
+        images.add(bits)
+        ; (a JPEG has no palette: whether its four components are inverted)
+        if adobe and components = 4
+            images.add(1)
+        else
+            images.add(0)
+        images.add(0)
+        images.add(0)
+        images.add(0)
+        image_data.add(data)
+        this.image_count() - 1
     }
 
     ; Take a PNG file. Without an alpha channel its compressed rows go into
     ; the PDF as they are and nothing is decoded; with one they are decoded
     ; and the transparency becomes the image's soft mask -- when the document
     ; is written, not here (add_png_alpha).
-    ; Answers the image's number, -1 for what is not covered: an interlaced
-    ; image, and one of sixteen bits with an alpha channel.
+    ; Answers the image's number, -1 for what is not covered -- an interlaced
+    ; image, and one of sixteen bits with an alpha channel -- and for a file
+    ; that does not go on to its end chunk.
     procedure add_png(mutable this, data: Slice[u8]) returns int
     {
         if data.length < 33 or data[0] <> 0x89 or data[1] <> 0x50 or data[2] <> 0x4E or data[3] <> 0x47
@@ -1109,9 +1313,11 @@ define PdfDocument
         let data_at image_data.get_length()
         var palette_at: size_t 0
         var palette_length: size_t 0
-        ; the chunks: the palette (kept behind the rows) and the rows
+        ; the chunks: the palette (kept behind the rows) and the rows, up to
+        ; the chunk that ends the file
+        var ended false
         var at: size_t 8
-        while at + 12 <= data.length
+        while at + 12 <= data.length and ended = false
         {
             let length this.be32(data, at) as size_t
             if at + 12 + length > data.length
@@ -1123,10 +1329,12 @@ define PdfDocument
                 palette_at := at + 8
                 palette_length := length
             }
+            else if data[at + 4] = 0x49 and data[at + 5] = 0x45 and data[at + 6] = 0x4E and data[at + 7] = 0x44
+                ended := true
             at := at + 12 + length
         }
         let data_length image_data.get_length() - data_at
-        if data_length = 0
+        if data_length = 0 or ended = false
             return 0 - 1
         if color_type = 3 and palette_length = 0
             return 0 - 1
@@ -1159,22 +1367,33 @@ define PdfDocument
     ; before it. Its rows are kept as the file has them and decoded when the
     ; document is written (decode_images): a document that is measured with
     ; and never written, or cleared before it is, decodes none -- and that
-    ; is most of what an image with an alpha channel costs.
+    ; is most of what an image with an alpha channel costs. What it costs
+    ; then goes by the bytes of the file, not by what its head says: DEFLATE
+    ; makes of a byte at most 1032, so a file whose rows as its head counts
+    ; them are more than 1032 times its compressed bytes cannot hold them,
+    ; and is refused here.
     procedure add_png_alpha(mutable this, data: Slice[u8], width: int, height: int, colors: int) returns int
     {
         let data_at image_data.get_length()
+        var ended false
         var at: size_t 8
-        while at + 12 <= data.length
+        while at + 12 <= data.length and ended = false
         {
             let length this.be32(data, at) as size_t
             if at + 12 + length > data.length
                 return 0 - 1
             if data[at + 4] = 0x49 and data[at + 5] = 0x44 and data[at + 6] = 0x41 and data[at + 7] = 0x54
                 image_data.add(data.subslice(at + 8, at + 8 + length))
+            else if data[at + 4] = 0x49 and data[at + 5] = 0x45 and data[at + 6] = 0x4E and data[at + 7] = 0x44
+                ended := true
             at := at + 12 + length
         }
         let data_length image_data.get_length() - data_at
-        if data_length < 6
+        if data_length < 6 or ended = false
+            return 0 - 1
+        ; a row is its filter and its pixels
+        let row (width as size_t) * ((colors + 1) as size_t) + 1
+        if row > data_length * PDF_DEFLATE_MOST / (height as size_t)
             return 0 - 1
         images.add(PDF_IMAGE_ROWS)
         images.add(data_at as int)
@@ -1316,29 +1535,44 @@ define PdfDocument
         images.put(rec + 10, (image_data.get_length() - mask_at) as int)
     }
 
-    ; The size in pixels of an image file, without taking it: true for a
-    ; JPEG or PNG whose head can be read.
-    ; The size of a PDF's first page in thousandths of a point; false for
-    ; what is no PDF PdfObjects reads.
+    ; The size of a PDF's first page in thousandths of a point, as a reader
+    ; shows it: of its box (PdfObjects.page_box), across and down after the
+    ; turning the page asks for. False for what is no PDF PdfObjects reads.
     procedure pdf_size(data: Slice[u8], mutable width: ref[int], mutable height: ref[int]) returns bool
     {
         if data.length < 5 or data[0] <> 0x25 or data[1] <> 0x50 or data[2] <> 0x44 or data[3] <> 0x46
             return false
         var x 0
         var y 0
-        PdfObjects.media_box(data, &x, &y, &width, &height)
+        var w 0
+        var h 0
+        var turn 0
+        if PdfObjects.page_box(data, &x, &y, &w, &h, &turn) = false
+            return false
+        if turn = 90 or turn = 270
+        {
+            width := h
+            height := w
+        }
+        else
+        {
+            width := w
+            height := h
+        }
+        true
     }
 
+    ; The size in pixels of an image file, without taking it: true for a
+    ; JPEG or PNG whose head can be read, and for a PDF PdfObjects reads,
+    ; whose first page's size it answers in whole points.
     procedure probe(data: Slice[u8], mutable width: ref[int], mutable height: ref[int]) returns bool
     {
         ; a PDF: the size of its first page, in points
         if data.length >= 5 and data[0] = 0x25 and data[1] = 0x50 and data[2] = 0x44 and data[3] = 0x46
         {
-            var x 0
-            var y 0
             var w 0
             var h 0
-            if PdfObjects.media_box(data, &x, &y, &w, &h) = false
+            if PdfDocument.pdf_size(data, &w, &h) = false
                 return false
             width := (w + 500) / 1000
             height := (h + 500) / 1000
@@ -1433,10 +1667,11 @@ define PdfDocument
     ; ---- the file -------------------------------------------------------------
 
     ; Write the objects and answer the bytes of the file. The document takes
-    ; no more pages afterwards.
+    ; no more pages afterwards. A document without a page is no file a
+    ; reader takes: it answers no bytes, and nothing is finished.
     procedure finish(mutable this) returns Slice[u8]
     {
-        if out.get_length() > 0
+        if out.get_length() > 0 or page_start.get_length() = 0
             return out.as_slice()
         open := false
         ; (which of them has a soft mask, an object of its own, shows now)
@@ -1536,6 +1771,10 @@ define PdfDocument
         if labels.get_length() > 0
         {
             this.put(out, " /PageLabels << /Nums [")
+            ; the first page has a label in every file with labels: where
+            ; the caller gave none, the numbers a reader shows without
+            if labels[0] > 0
+                this.put(out, " 0 << /S /D /St 1 >>")
             var l: size_t 0
             while l < labels.get_length()
             {
@@ -1895,10 +2134,13 @@ define PdfDocument
         }
     }
 
-    ; Finish and write the file. False when it cannot be written.
+    ; Finish and write the file. False when it cannot be written, and for a
+    ; document without a page, of which no file is made.
     procedure write(mutable this, path: String) returns bool
     {
         let bytes this.finish()
+        if bytes.length = 0
+            return false
         let file fopen(path.to_c_string(), "wb")
         if file = null
             return false
@@ -1912,9 +2154,15 @@ define PdfDocument
     ; the glyphs used, the descriptor, the font file, and the map from the
     ; codes back to characters, which is what lets a reader search and copy
     ; the text. A font with TrueType outlines is embedded with only the
-    ; glyphs used; one with PostScript outlines whole, as an OpenType file,
+    ; glyphs used; one with PostScript outlines whole, as an OpenType file
+    ; (its own, or of a collection the one its tables make),
     ; whose glyph numbers a reader takes for the codes as they are (a
-    ; CIDFontType0 of a CFF table without CIDs).
+    ; CIDFontType0 of a CFF table without CIDs). A CFF table that is keyed
+    ; by CIDs is written the same way, and there a reader takes the code
+    ; for the CID: right where the font's CIDs are its glyph numbers, as
+    ; they are in many such fonts, and another glyph or none where they
+    ; are not.
+    ; Reading the table's charset to write CIDs is not done.
     procedure write_font(mutable this, index: size_t)
     {
         let r index * PTT_SIZE
@@ -1925,10 +2173,7 @@ define PdfDocument
         let postscript PdfTrueType.is_postscript(&font_records, r)
         scratch.clear()
         if postscript
-        {
-            let from font_records[r + PTT_FILE] as size_t
-            scratch.add(font_data.as_slice().subslice(from, from + (font_records[r + PTT_FILE_LENGTH] as size_t)))
-        }
+            PdfTrueType.single(font_data.as_slice(), &font_records, r, &scratch)
         else
             PdfTrueType.subset(font_data.as_slice(), &font_records, r, &glyphs_used, font_state[state] as size_t, &scratch)
 
@@ -2156,10 +2401,13 @@ define PdfDocument
         this.begin_object(number)
         if kind = PDF_IMAGE_FORM
         {
-            ; a form whose matrix maps its page onto the unit square, where
-            ; an image is drawn
+            ; a form whose matrix maps its page's box onto the unit square,
+            ; where an image is drawn -- turned clockwise as the page is
+            ; shown: by 90 degrees its left edge is the square's top, by 180
+            ; its top the square's bottom, by 270 its left edge the bottom
             let w images[rec + 3]
             let h images[rec + 4]
+            let turn images[rec + 9]
             this.put(out, "<< /Type /XObject /Subtype /Form /BBox [")
             this.put_length(out, components)
             out.add(0x20)
@@ -2169,13 +2417,48 @@ define PdfDocument
             out.add(0x20)
             this.put_length(out, bits + h)
             this.put(out, "] /Matrix [")
-            this.put_fraction(out, 1000, w)
-            this.put(out, " 0 0 ")
-            this.put_fraction(out, 1000, h)
-            out.add(0x20)
-            this.put_fraction(out, 0 - components, w)
-            out.add(0x20)
-            this.put_fraction(out, 0 - bits, h)
+            if turn = 90
+            {
+                this.put(out, "0 ")
+                this.put_fraction(out, 0 - 1000, w)
+                out.add(0x20)
+                this.put_fraction(out, 1000, h)
+                this.put(out, " 0 ")
+                this.put_fraction(out, 0 - bits, h)
+                out.add(0x20)
+                this.put_fraction(out, w + components, w)
+            }
+            else if turn = 180
+            {
+                this.put_fraction(out, 0 - 1000, w)
+                this.put(out, " 0 0 ")
+                this.put_fraction(out, 0 - 1000, h)
+                out.add(0x20)
+                this.put_fraction(out, w + components, w)
+                out.add(0x20)
+                this.put_fraction(out, h + bits, h)
+            }
+            else if turn = 270
+            {
+                this.put(out, "0 ")
+                this.put_fraction(out, 1000, w)
+                out.add(0x20)
+                this.put_fraction(out, 0 - 1000, h)
+                this.put(out, " 0 ")
+                this.put_fraction(out, h + bits, h)
+                out.add(0x20)
+                this.put_fraction(out, 0 - components, w)
+            }
+            else
+            {
+                this.put_fraction(out, 1000, w)
+                this.put(out, " 0 0 ")
+                this.put_fraction(out, 1000, h)
+                out.add(0x20)
+                this.put_fraction(out, 0 - components, w)
+                out.add(0x20)
+                this.put_fraction(out, 0 - bits, h)
+            }
             this.put(out, "] /Resources ")
             let resources_at images[rec + 7] as size_t
             out.add(image_data.as_slice().subslice(resources_at, resources_at + (images[rec + 8] as size_t)))
@@ -2213,8 +2496,13 @@ define PdfDocument
         else if components = 3
             this.put(out, "/DeviceRGB")
         else
-            ; the four components of a JPEG are written inverted
-            this.put(out, "/DeviceCMYK /Decode [1 0 1 0 1 0 1 0]")
+        {
+            ; the four components of a JPEG, which Adobe's programs write
+            ; inverted
+            this.put(out, "/DeviceCMYK")
+            if images[rec + 7] <> 0
+                this.put(out, " /Decode [1 0 1 0 1 0 1 0]")
+        }
         let mask_length images[rec + 10] as size_t
         if mask_length > 0
         {
@@ -2331,7 +2619,6 @@ define PdfDocument
         }
     }
 
-    ; A length in thousandths of a point, written in points.
     ; num / den with six places: what a form's matrix needs of 1 / 13.8.
     procedure put_fraction(this, mutable to: ref[Array[u8]], num: int, den: int)
     {
@@ -2355,6 +2642,7 @@ define PdfDocument
         }
     }
 
+    ; A length in thousandths of a point, written in points.
     procedure put_length(this, mutable to: ref[Array[u8]], value: int)
     {
         var v value
@@ -2380,11 +2668,11 @@ define PdfDocument
     ; The three operands of a color operator, each 0..1.
     procedure color_operands(this, mutable to: ref[Array[u8]], red: int, green: int, blue: int)
     {
-        this.put_length(to, red * 1000 / 255)
+        this.put_length(to, this.component(red) * 1000 / 255)
         to.add(0x20)
-        this.put_length(to, green * 1000 / 255)
+        this.put_length(to, this.component(green) * 1000 / 255)
         to.add(0x20)
-        this.put_length(to, blue * 1000 / 255)
+        this.put_length(to, this.component(blue) * 1000 / 255)
     }
 
     ; A literal string: the parentheses and the backslash escaped, what is

@@ -71,7 +71,8 @@ doc.write(String("drawing.pdf"))</programlisting>
         <listitem>
           <para><indexterm><primary><function>fill_rectangle</function></primary></indexterm>fills a rectangle given by its top left corner, its width
             and its height, in a colour of its own: red, green and blue
-            follow as the last three numbers. The colour set with
+            follow as the last three numbers, each from 0 to 255; one
+            beyond counts as the nearer end. The colour set with
             <function>set_color</function> is not touched by it.</para>
         </listitem>
       </varlistentry>
@@ -210,7 +211,13 @@ doc.write(String("drawing-paths.pdf"))</programlisting>
       </varlistentry>
     </variablelist>
     <para>A path is painted in colours of its own and leaves the
-      current colour as it was, as the filled shapes do.</para>
+      current colour as it was, as the filled shapes do. A colour set
+      with <function>set_color</function> between
+      <function>begin_path</function> and the first point takes the
+      place of both colours of the path, and ends with it as well: the
+      program sets it again for what comes after. The points and
+      <function>end_path</function> belong to a path that was begun;
+      without one they do nothing.</para>
   </section>
 
   <section xml:id="drawing-clip">

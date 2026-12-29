@@ -127,8 +127,8 @@ define PDF_FONT_COUNT: int 12</programlisting>
       <title><function>base_name</function></title>
       <programlisting language="scaly" role="source">function base_name(font: int) returns Slice[u8]</programlisting>
       <para><indexterm significance="preferred"><primary><function>base_name</function></primary></indexterm>Answers the name a font goes by in a PDF file, as the table
-        above has it. A number from 11 on answers the name of font
-        11.</para>
+        above has it. A number that is none of the twelve answers the
+        name of font 11.</para>
     </section>
   </section>
 
@@ -189,8 +189,9 @@ define PDF_FONT_COUNT: int 12</programlisting>
       <programlisting language="scaly" role="source">function text_width(font: int, size: int, text: Slice[u8]) returns int</programlisting>
       <para><indexterm><primary><function>text_width</function></primary><secondary>of <classname>PdfFont</classname></secondary></indexterm>Answers the width of a run of text in a standard font at a
         size, in the unit of the size. A character the fonts do not
-        have is as wide as the question mark set for it. The font must
-        be a number from 0 to 11.</para>
+        have is as wide as the question mark set for it. The font
+        is a number from 0 to 11: for a negative number the answer is
+        0, and a number above 11 is measured as Courier.</para>
     </section>
 
     <section xml:id="ref-font-width">
@@ -200,7 +201,9 @@ define PDF_FONT_COUNT: int 12</programlisting>
         <function>encode</function> answered, not a character -- in
         thousandths of the font size. Every code of the four Courier
         fonts is 600. In the other fonts a code below 32 and a code
-        the encoding leaves undefined are 0.</para>
+        the encoding leaves undefined are 0. For a negative font number
+        every code is 0; a number above 11 answers as Courier
+        does.</para>
     </section>
 
     <section xml:id="ref-font-ascender">

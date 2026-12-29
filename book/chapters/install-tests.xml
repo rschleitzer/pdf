@@ -16,7 +16,7 @@ cd pdf</programlisting>
       <filename>tests/</filename>, two tools in
       <filename>tools/</filename> and these books in
       <filename>book/</filename>. The package itself is some
-      five thousand lines.</para>
+      five and a half thousand lines.</para>
   </section>
 
   <section xml:id="install-tests-run">
@@ -26,20 +26,22 @@ cd pdf</programlisting>
     <para>It needs the tool <command>scaly</command> on the
       <envar role="system">PATH</envar> -- or named as its argument, or
       in the variable <envar>SCALY</envar> --, a shell, and python3 for
-      one of its checks. It builds the twelve test programs, runs each
+      one of its checks. It builds the twenty test programs, runs each
       and compares the one line it prints with the line the program
       expects, then checks that the width table of the standard fonts
-      is what its generator writes, and that no published version of
-      the package was changed. That takes a few seconds. One line
+      is what its generator writes, that no published version of
+      the package was changed, and that this last check says what is
+      so, which it tries in scratch repositories of its own. That takes a few seconds. One line
       counts what passed and what failed:
       <literal>pdf:</literal>, a number and <literal>PASS</literal>, a
       number and <literal>FAIL</literal>; with no failure it is the
       last line and the status is 0.</para>
-    <para><indexterm><primary>SKIP</primary></indexterm>The last of the checks asks the repository on the network
+    <para><indexterm><primary>SKIP</primary></indexterm>The check of the published versions asks the repository on the network
       what is published. Where it cannot -- no network, or a copy of
       the files that is no git repository -- the script prints a line
       that begins with <literal>SKIP publish --check</literal> and
-      says why, and counts one check less. That is no failure.</para>
+      says why, and counts one check less: 22 where it is skipped, 23
+      where it asked. That is no failure.</para>
     <para>A test that fails is named under the count with what it
       printed in place of what was expected. Most of the tests print,
       among other things, the length of the PDF they built and the

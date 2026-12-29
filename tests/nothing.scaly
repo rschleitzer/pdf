@@ -1,0 +1,102 @@
+; What is asked of nothing: no call stops the program for a page, an image or
+; a font that is not there. A destination and two links before the first
+; page add nothing; a document without a page answers no bytes and writes no
+; file; a number that is no image has no size and no form; a number that is
+; no font -- below 0, or beyond the fonts given -- has no table for formulas,
+; measures 0 and sets nothing.
+;   before   the page of the destination named before the first page (-1:
+;            there is none), and the bytes and the file of the document
+;            without a page (0, and "no": none written)
+;   images   image_width of -1 (a refused file's number), image_height of 5,
+;            form_x of 0, form_y of -1 and the length of form_content of 3,
+;            none of them an image
+;   fonts    has_math of 12 and of -1, math_value of 40, both widths and the
+;            advance of -1, has_character of -1 (no), the standard fonts'
+;            own text_width of -1, and descent of -1 at 10 points: a fifth,
+;            as of a font beyond the fonts given
+;   text     how many runs of text the page holds: the one in Helvetica, none
+;            for the fonts -1 and 40; and how often the file names a font /F0
+;   marks    the destinations and the links in the file: one each, set on
+;            the page
+;   bytes    the length of the file and the sum of its bytes
+; Expected: before -1 0 no images 0 0 0 0 0 fonts no no 0 0 0 0 no 0 2000 text 1 0 marks 1 1 bytes 951 65074
+
+package scaly 0.2.0
+package pdf 0.2.0
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+; How often `what` stands in `bytes`.
+function count(bytes: Slice[u8], what: Slice[u8]) returns int
+{
+    var n 0
+    var i: size_t 0
+    while i + what.length <= bytes.length
+    {
+        var j: size_t 0
+        while j < what.length and bytes[i + j] = what[j]
+            j := j + 1
+        if j = what.length
+            n := n + 1
+        i := i + 1
+    }
+    n
+}
+
+function word(yes: bool) returns String
+{
+    if yes
+        return String("yes")
+    String("no")
+}
+
+procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
+{
+    var doc PdfDocument()
+    ; before the first page
+    doc.add_destination("early", 1000)
+    doc.add_link(0, 0, 1000, 1000, "https://example.org/")
+    doc.add_goto(0, 0, 1000, 1000, "early")
+    let early doc.destination_page("early")
+    let empty doc.finish().length
+    let written word(doc.write(String("/dev/null")))
+    ; numbers that are no image
+    let refused doc.add_png("not an image, though long enough to have a header")
+    let width doc.image_width(refused)
+    let height doc.image_height(5)
+    let x doc.form_x(0)
+    let y doc.form_y(0 - 1)
+    let content doc.form_content(3).length
+    ; numbers that are no font
+    let math word(doc.has_math(PDF_FONT_COUNT))
+    let math_below word(doc.has_math(0 - 1))
+    let value doc.math_value(40, 0)
+    let kerned doc.text_width(0 - 1, 10000, "wide")
+    let unkerned doc.unkerned_width(0 - 1, 10000, "wide")
+    let advance doc.advance(0 - 1, 0x41)
+    let has word(doc.has_character(0 - 1, 0x41))
+    let standard PdfFont.text_width(0 - 1, 10000, "wide")
+    let descent doc.descent(0 - 1, 10000)
+    ; the page
+    doc.begin_page(200000, 100000)
+    doc.text(PDF_HELVETICA, 12000, 10000, 20000, "set")
+    doc.text(0 - 1, 12000, 10000, 40000, "below")
+    doc.text(40, 12000, 10000, 60000, "beyond")
+    doc.add_destination("here", 10000)
+    doc.add_goto(10000, 10000, 50000, 12000, "here")
+    doc.end_page()
+    let bytes doc.finish()
+    var sum 0
+    var i: size_t 0
+    while i < bytes.length
+    {
+        sum := (sum + (bytes[i] as int)) % 65521
+        i := i + 1
+    }
+    print "before `early` `empty` `written` images `width` `height` `x` `y` `content` fonts `math` `math_below` `value` `kerned` `unkerned` `advance` `has` `standard` `descent` text `count(bytes, \" Tj ET\")` `count(bytes, \"/F0\")` marks `count(bytes, \"/XYZ\")` `count(bytes, \"/Subtype /Link\")` bytes `bytes.length` `sum`\n"
+    ; given a name, the file is kept to be looked at
+    if argc > 1
+        doc.write(String(*(argv + 1)))
+    0
+}

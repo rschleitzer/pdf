@@ -1,0 +1,113 @@
+; Colours and the state of a path: what the document remembers of the colour
+; is what the file has. A colour set while a path is open is gone when the
+; path ends, as the file takes it back, so the same colour set again
+; afterwards is written again, and the colour of before the path is not; a
+; component of a colour below 0 is 0 and one above 255 is 255; the points of
+; a path and end_path do nothing where no path is open, and a second
+; begin_path while one is open does nothing.
+;   blue      how often the colour blue is set in the content: in the path
+;             and after it again
+;   red       how often red is set: once on the first page; on the second
+;             before a path, again while that path is open -- the file has
+;             the path's own colours by then --, and not after it, where
+;             the file has red still
+;   states    the graphics states kept and given back: the three paths and
+;             the two filled shapes, as many of the one as of the other
+;   paths     the operators of paths in the content: a move for each of the
+;             three paths and for the circle, six lines, and four shapes
+;             closed and filled; none for the calls without an open path
+;   clamped   how often "1 0 1" is set as a colour (once: 300, -5, 255 is
+;             255, 0, 255, and that again is not written), "1 0.501 0" of
+;             999, 128, -1, and "1 1 1" of three times 256
+;   bytes     the length of the file and the sum of its bytes
+; Expected: blue 2 red 3 states 5 5 paths 4 6 4 clamped 1 1 1 bytes 1465 27488
+
+package scaly 0.2.0
+package pdf 0.2.0
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+; How often `what` stands in `bytes`.
+function count(bytes: Slice[u8], what: Slice[u8]) returns int
+{
+    var n 0
+    var i: size_t 0
+    while i + what.length <= bytes.length
+    {
+        var j: size_t 0
+        while j < what.length and bytes[i + j] = what[j]
+            j := j + 1
+        if j = what.length
+            n := n + 1
+        i := i + 1
+    }
+    n
+}
+
+procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
+{
+    var doc PdfDocument()
+    doc.begin_page(200000, 100000)
+    doc.set_color(200, 0, 0)
+    ; a colour set while a path is open
+    doc.begin_path(0x00C800, 0 - 1, 0, 0, 0)
+    doc.set_color(0, 0, 200)
+    doc.move_to(10000, 10000)
+    doc.line_to(40000, 10000)
+    doc.line_to(40000, 30000)
+    doc.close_path()
+    doc.end_path(true, false, false)
+    ; the file is back at red: blue is written, red is not
+    doc.set_color(0, 0, 200)
+    doc.set_color(0, 0, 200)
+    doc.text(PDF_HELVETICA, 12000, 10000, 50000, "blue")
+    doc.end_page()
+    doc.begin_page(200000, 100000)
+    doc.set_color(200, 0, 0)
+    doc.begin_path(0x00C800, 0 - 1, 0, 0, 0)
+    ; the colour of before the path, set while it is open: written, since
+    ; the file has the path's own by now
+    doc.set_color(200, 0, 0)
+    doc.move_to(110000, 10000)
+    doc.line_to(140000, 10000)
+    doc.line_to(140000, 30000)
+    doc.close_path()
+    doc.end_path(true, false, false)
+    doc.set_color(200, 0, 0)
+    ; no path is open
+    doc.end_path(true, true, false)
+    doc.move_to(10000, 10000)
+    doc.line_to(20000, 20000)
+    doc.curve_to(1000, 1000, 2000, 2000, 3000, 3000)
+    doc.close_path()
+    doc.end_path(false, false, false)
+    ; a path is open already
+    doc.begin_path(0x00C8C8, 0 - 1, 0, 0, 0)
+    doc.begin_path(0xC80000, 0x00C800, 2000, 1, 1)
+    doc.move_to(60000, 10000)
+    doc.line_to(90000, 10000)
+    doc.line_to(90000, 30000)
+    doc.close_path()
+    doc.end_path(true, false, false)
+    doc.end_path(true, false, false)
+    ; components beyond 0..255
+    doc.set_color(300, 0 - 5, 255)
+    doc.set_color(255, 0, 255)
+    doc.fill_rectangle(10000, 40000, 20000, 20000, 999, 128, 0 - 1)
+    doc.fill_circle(60000, 50000, 10000, 256, 256, 256)
+    doc.end_page()
+    let bytes doc.finish()
+    var sum 0
+    var i: size_t 0
+    while i < bytes.length
+    {
+        sum := (sum + (bytes[i] as int)) % 65521
+        i := i + 1
+    }
+    print "blue `count(bytes, \"0 0 0.784 rg\")` red `count(bytes, \"0.784 0 0 rg 0.784 0 0 RG\")` states `count(bytes, \"q \")` `count(bytes, \" Q\\n\")` paths `count(bytes, \" m \")` `count(bytes, \" l \")` `count(bytes, \"h f Q\")` clamped `count(bytes, \"1 0 1 rg\")` `count(bytes, \"1 0.501 0 rg\")` `count(bytes, \"1 1 1 rg\")` bytes `bytes.length` `sum`\n"
+    ; given a name, the file is kept to be looked at
+    if argc > 1
+        doc.write(String(*(argv + 1)))
+    0
+}

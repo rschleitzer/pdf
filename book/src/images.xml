@@ -32,7 +32,8 @@
             <literal>File.read_to_string</literal> of the standard
             library reads any file, text or not. Each of the two
             procedures takes its own kind of file only, and answers -1
-            for anything else.</para>
+            for anything else and for a file that was cut
+            off.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -81,7 +82,9 @@
           <para><indexterm><primary><function>probe</function></primary></indexterm>reads the pixels of a JPEG or a PNG from the head of the
             file into the two variables handed to it, and answers
             whether it could. A program can so plan a page before it
-            takes any image.</para>
+            takes any image; whether the image is taken only
+            <function>add_jpeg</function> or
+            <function>add_png</function> says.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -97,7 +100,7 @@
         <term><function>PdfDocument.pdf_size</function></term>
         <listitem>
           <para><indexterm><primary><function>pdf_size</function></primary></indexterm>reads the size of the first page of a PDF, in thousandths
-            of a point.</para>
+            of a point, as a reader shows the page.</para>
         </listitem>
       </varlistentry>
     </variablelist>
@@ -116,8 +119,7 @@
       <function>add_jpeg</function> is no JPEG. Each answers -1. A
       program looks at the number before it goes on:
       <function>image</function> places nothing for a number that is no
-      image, but <function>image_width</function> and
-      <function>image_height</function> must not be asked about
-      one.</para>
+      image, and <function>image_width</function> and
+      <function>image_height</function> answer 0 for it.</para>
   </section>
 </chapter>

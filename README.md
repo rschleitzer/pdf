@@ -1,8 +1,8 @@
 # pdf
 
 A package for [Scaly](https://scaly.io) that writes PDF files: a document of
-pages carrying text, rules, filled rectangles and images, with named
-destinations, links and page labels.
+pages carrying text, rules, shapes, paths and images, with named
+destinations, links, an outline and page labels.
 
 It is small on purpose. Text is UTF-8, set in one of two kinds of font:
 
@@ -21,8 +21,13 @@ kerns its pairs, as its GPOS table's feature `kern` says, or else its
 measures every character by its own advance where a program asks for that
 (`unkerned_text`, `unkerned_width`). A line of a font given is as high as
 applications on Windows make it: by its OS/2 table where it has one, else
-by its `hhea` table (`line_height`, `descent`). Images are JPEG and PNG.
-The package needs no library.
+by its `hhea` table (`line_height`, `descent`). Images are JPEG and PNG,
+and the first page of a PDF. The package needs no library.
+
+No call stops a program for what it is handed. A file that cannot be taken
+is refused with -1; a call that names a font, an image or a page there is
+not does nothing, and a question about one answers 0, false, nothing or a
+default (`line_height`: 1.15 times the size).
 
 It places marks where it is told to; it does not break lines or pages. The
 PDF backend of [dazzle](https://github.com/rschleitzer/dazzle) is built on
@@ -65,36 +70,77 @@ doc.text(serif, 12000, 72000, 140000, "Ελληνικά, Кириллица, 中
 | | |
 |---|---|
 | `PdfFont.select` | a standard font by family name, weight and posture |
-| `PdfFontFiles.scan`, `find` | the font files of a directory; the file of a family and style |
-| `add_font`, `text_width`, `has_character` | take a TrueType or OpenType file's bytes; measure text in a font; ask whether it has a character |
-| `begin_page`, `end_page` | a page of a width and height |
-| `set_color`, `text`, `line`, `fill_rectangle`, `circle`, `fill_circle` | marks on the open page |
-| `add_jpeg`, `add_png`, `image` | take an image file's bytes, place the image |
+| `PdfFont.text_width`, `width`, `ascender`, `descender`, `encode`, `names`, `base_name` | measure in a standard font without a document; its code for a character; whether a family's name has a word in it; its name in the file |
+| `PdfFont.decode`, `decoded`, `append` | read a character of UTF-8 and the bytes it takes; write one |
+| `PdfFontFiles.scan`, `add_file`, `count`, `find` | the font files of a directory; one file more; how many there are; the file of a family and style |
+| `add_font` | take a TrueType or OpenType file's bytes |
+| `text_width`, `unkerned_width`, `kern`, `advance`, `units` | measure text in a font, with its kerning or without; the kerning of a pair and the advance of a character in the font's own units |
+| `line_height`, `descent`, `underline`, `score_thickness`, `strike`, `cap_height` | the line of a font and where its scores go, at a size |
+| `has_character`, `has_math`, `math_value` | ask whether a font has a character; whether it is made for formulas, and a constant of its MATH table |
+| `begin_page`, `end_page`, `page_count` | a page of a width and height; how many there are |
+| `set_title` | the title in the document's information |
+| `set_color`, `text`, `spaced_text`, `unkerned_text` | the colour of what follows; a run of text, with space after every character, with none of its pairs kerned |
+| `line`, `dashed_line`, `fill_rectangle`, `circle`, `fill_circle` | rules and shapes on the open page |
 | `begin_path`, `move_to`, `line_to`, `curve_to`, `close_path`, `end_path` | a path of straight lines and cubic curves, filled by the nonzero or the even-odd rule, its line drawn with ends and corners of a kind, or both |
 | `save`, `restore`, `clip`, `turn` | keep the graphics state and bring it back; in between, draw inside a rectangle only, and scaled and turned by quarter turns about a point |
-| `add_destination`, `add_page_label` | a named place; how a reader numbers the pages |
+| `add_jpeg`, `add_png`, `add_pdf`, `image` | take an image file's bytes, or the first page of a PDF; place the image |
+| `image_count`, `image_width`, `image_height` | the images taken; the size of one in its pixels |
+| `probe`, `pdf_size`, `resolution` | the size and the resolution a file states, without taking it |
+| `is_form`, `form_x`, `form_y`, `form_turn`, `form_content` | of an image that is a PDF's page: its box, the degrees it is shown turned by, its content |
+| `add_destination`, `destination_page` | a named place; the page it lies on |
 | `add_link`, `add_goto` | a rectangle of the open page that opens a URI; that goes to a named place |
-| `clear` | forget the pages and keep the fonts, to set the pages again |
+| `add_outline`, `set_outline_open` | an entry of the outline a reader shows beside the pages, under one added before; how many of its levels show opened |
+| `add_page_label` | how a reader numbers the pages from a page on |
+| `clear` | forget the pages and what was said with them -- images, destinations, links, labels, the outline -- and keep the fonts, the title and how the outline opens, to set the pages again |
 | `finish`, `write` | the bytes of the file; the file |
 
-The file is PDF 1.4, or 1.6 when it embeds an OpenType font with PostScript
-outlines, and carries no date and no identifier: the same calls write the
-same bytes.
+The file is PDF 1.4, or 1.6 as soon as an OpenType font with PostScript
+outlines was given to the document, and carries no date and no identifier:
+the same calls write the same bytes. A document without a page is no file:
+`finish` answers no bytes for it, and `write` false.
+
+The outline is a tree of entries, each with a title and the named
+destination it goes to; the destination may be added before the entry or
+after it. Page labels are written in the order of their pages, whatever
+order they were given in, and where there are any the first page has one.
 
 A font with TrueType outlines is embedded with the outlines of the glyphs
 used only, keeping every glyph's number; of a collection (`.ttc`) the first
 font is taken. A font with PostScript outlines (`OTTO`, a CFF table) is
-embedded whole, as the OpenType file it is. There is no shaping: a character is its glyph, placed left to right.
+embedded whole, as the OpenType file it is -- of a collection, as the file
+the first font's tables make. A font is taken only if every table it cannot
+do without lies whole in its file -- with PostScript outlines every table
+the file lists that is not empty --, and the outlines written of a font are
+together no longer than the outlines it has, though it may say of many
+glyphs that they are the same long one. A glyph its character map names
+beyond the glyphs it counts is the glyph for what a font does not have. A
+font with PostScript outlines that is keyed by CIDs is written with the
+numbers of its glyphs, which a reader takes for the CIDs: right where the
+two are the same, as in many such fonts, and other glyphs where not. There
+is no shaping: a character is its glyph, placed left to right.
+`PdfFontFiles` reads `.ttf` and `.otf` files, keeps a family's name as UTF-8
+and finds it by that name, its letters from A to Z in any case.
 
-A JPEG and a PNG without alpha channel go into the file as they are. A PNG
-with an alpha channel is decoded, and its transparency becomes a soft mask;
-it is written run-length coded, which is the only compression here. It is
-decoded when the document is written, not when it is taken: a document
-that is laid out with and never written decodes none. One whose rows
-cannot be decoded is set as nothing. An interlaced PNG is refused. A PDF goes in as a form XObject of its first
-page: its content decoded (none or FlateDecode), its resources copied as
-direct objects. A PDF whose objects lie in object streams, or whose page's
-resources hold a stream of their own (a font, an image), is refused.
+A JPEG and a PNG without alpha channel go into the file as they are. A
+JPEG is one a PDF reader decodes -- baseline, extended sequential or
+progressive, eight bits a component, of one, three or four components --
+with a scan, and is followed, undecoded, to its end mark; four components
+are written as inverted where the file has the segment of Adobe's programs,
+which write them so. A PNG is read to its end chunk. A file that ends before
+that is refused. A PNG with an alpha channel is decoded, and its transparency
+becomes a soft mask; it is written run-length coded, which is the only
+compression here. It is decoded when the document is written, not when it
+is taken: a document that is laid out with and never written decodes none.
+One whose rows cannot be decoded is set as nothing, and one whose head
+counts more rows than its compressed bytes can hold is refused when it is
+taken, so what an image costs goes by its bytes. An interlaced PNG is
+refused, and one of sixteen bits with an alpha channel. A PDF goes in as a
+form XObject of its first page, as a reader shows it: its MediaBox cut down
+to its CropBox, turned as its Rotate says; its content decoded (none or
+FlateDecode, without a predictor), its resources copied as direct objects.
+Of an object the file has twice, the later counts, as in a file that was
+changed by appending. A PDF whose objects lie in object streams, or whose
+page's resources hold a stream of their own (a font, an image), is refused.
 
 ## Build and test
 
@@ -104,26 +150,34 @@ Install Scaly and declare the package with where it comes from:
 package pdf 0.2.0 "github.com/rschleitzer/pdf"
 ```
 
-`scaly build`, `run` and `test` fetch it with git the first time. (Without
-the address the compiler looks for `packages/pdf` in the `packages` directory
-of the program that uses it, or of the installation.)
+`scaly build`, `run` and `test` fetch it with git the first time. (The tool
+looks first among the packages of the installation and in the directory
+`packages` of the directory it is started in: a copy or a link
+`packages/pdf` there is taken before anything is fetched, and a declaration
+without the address is satisfied by those two alone.)
 
 **A published version does not change.** `packages/pdf/published` names
 the published versions, each with the commit and the git tree of its
 directory; `scaly publish` writes the lines. Whoever fetched such a version
-has exactly those files. `scaly publish --check`, which the tests run, says
-so when a published directory or a line is not what it was, and when a new
-version's number understates what it changed. A change to the package goes
-into a new version directory.
+has exactly those files. `scaly publish --check`, which the tests run
+(`tests/published.sh`), says so when a published directory or a line is not
+what it was, and when a new version's number understates what it changed;
+either fails the tests. Where it cannot ask -- no network, a copy of the
+tree that is no git repository -- a line that begins with `SKIP` says so. A
+change to a published version goes into a new version directory.
 
 ```sh
 tests/run.sh
 ```
 
+It builds and runs the twenty programs of `tests/`, each of which prints
+one line that is held against the line in its head, and three checks.
+
 `packages/pdf/0.2.0/pdf/Metrics.scaly` is generated by `tools/metrics.py`
-from the Adobe Font Metrics files of the standard fonts in `tools/afm`. The
-two fonts the tests embed, `tests/data/tiny*.ttf`, are written by
-`tools/tinyfont.py`; their glyphs are rectangles.
+from the Adobe Font Metrics files of the eight proportional standard fonts
+in `tools/afm`. The nine fonts of the tests -- `tests/data/tiny*.ttf`,
+`tests/data/tiny-ps.otf` and `tests/data/names/tiny-name.ttf` -- are written
+by `tools/tinyfont.py`; their glyphs are rectangles.
 
 ## The books
 

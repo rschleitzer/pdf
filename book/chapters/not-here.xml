@@ -53,6 +53,12 @@
           embedded whole.</para>
       </listitem>
       <listitem>
+        <para>No CIDs read from a font with PostScript outlines that
+          is keyed by them: the numbers of its glyphs are written,
+          which shows the right glyphs only where the font's CIDs are
+          those numbers (<xref linkend="ref-fonts-text"/>).</para>
+      </listitem>
+      <listitem>
         <para>No fallback from one font to another for a character a
           font lacks: <function>has_character</function> answers, and
           the program chooses.</para>
@@ -94,7 +100,9 @@
       <listitem>
         <para>No GIF, TIFF, WebP, BMP or SVG. No interlaced PNG, no
           PNG of sixteen bits with an alpha channel, no transparency
-          of a palette's colours.</para>
+          of a palette's colours. No lossless, hierarchical or
+          arithmetically coded JPEG, and none of twelve bits
+          (<xref linkend="ref-images-refused"/>).</para>
       </listitem>
       <listitem>
         <para>No change to an image: it is not scaled down, not
@@ -113,7 +121,8 @@
     <itemizedlist>
       <listitem>
         <para><indexterm><primary>compression</primary></indexterm>No compression: the pages and the fonts are in the file as
-          they are, and an image as its own file compressed it; only
+          they are, the page of a PDF taken as an image is decoded, and
+          any other image is as its own file compressed it; only
           the two images made of a PNG with an alpha channel are
           packed by the package, by run lengths. A file
           with much text is several times larger than a program that
@@ -158,18 +167,26 @@
     <itemizedlist>
       <listitem>
         <para><indexterm><primary>errors</primary></indexterm>No error reports. A procedure that takes a file answers -1
-          for one it cannot use; nearly everything else is taken as
-          given. Colours outside their range, a page label in a style
-          that is none, a path ended that was not begun are written
-          into the file as they come, and it is a reader that
+          for one it cannot use, and does not say why. A call that
+          names a font, an image or a page there is not does nothing,
+          and a question about one answers 0, false or nothing; so does
+          a destination or a link before the first page, or a step of a
+          path that was not begun. None of it stops the program, and
+          none of it is reported (<xref linkend="ref-document"/> names
+          each case).</para>
+      </listitem>
+      <listitem>
+        <para>No watch over what a page is left with: a
+          <function>save</function> without its
+          <function>restore</function>, a path that is not ended before
+          its page, a page label for a page the document does not have
+          are written as they come, and it is a reader that
           complains.</para>
       </listitem>
       <listitem>
-        <para>No watch over the order of calls: a destination or a
-          link before the first page, and a question about an image or
-          about a font's formula table with a number that is none,
-          stop the program (<xref linkend="ref-document"/> names each
-          case).</para>
+        <para>No look inside what is embedded: the pixels of a JPEG, the
+          rows of a PNG without an alpha channel and the outlines of a
+          font go into the file undecoded, damaged or not.</para>
       </listitem>
     </itemizedlist>
   </section>

@@ -1,9 +1,10 @@
 <chapter xml:id="dev-testing">
   <title>Tests and Tools</title>
   <para>The package is held by one script that takes a few seconds:
-    twelve programs that each build something and print one line, and
-    two checks that files of the repository are what they are said to
-    be. Two tools generate what nobody should write by hand. And the
+    twenty programs that each build something and print one line, two
+    checks that files of the repository are what they are said to
+    be, and a test of the second of those checks. Two tools generate
+    what nobody should write by hand. And the
     programs of these books are a second suite beside the first. This
     chapter says how each works and what a change owes them.</para>
 
@@ -17,7 +18,7 @@ SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
     <para><indexterm><primary><envar>SCALY</envar></primary></indexterm>It takes the tool from its argument, else from the variable
       <envar>SCALY</envar>, else the <command>scaly</command> on the
       <envar role="system">PATH</envar>, and says so and ends with
-      status 2 if there is none. Then it does three things:</para>
+      status 2 if there is none. Then it does four things:</para>
     <orderedlist>
       <listitem>
         <para>Every <filename>tests/*.scaly</filename> is built with
@@ -32,21 +33,40 @@ SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
           writes.</para>
       </listitem>
       <listitem>
-        <para><command>scaly publish --check</command>: no published
-          version of the package was changed
-          (<xref linkend="dev-change"/>). The same command also says
-          when the number of the version being written understates
-          what it changed; the script counts only the first as a
-          failure and prints the second in a line that begins with
-          <literal>SKIP</literal>, so before a version is published
-          the command is run by itself.</para>
+        <para><indexterm significance="preferred"><primary><filename>tests/published.sh</filename></primary></indexterm><filename>tests/published.sh</filename>, which runs
+          <command>scaly publish --check</command> and says what its
+          answer means: no published version of the package was
+          changed, and the number of the version being written does
+          not understate what it changed
+          (<xref linkend="dev-change"/>). The script prints one line
+          and ends with a status: <literal>PASS</literal> and 0;
+          <literal>FAIL</literal> and 1 for either finding of the
+          command, in the command's own words; <literal>SKIP</literal>
+          and 3 where the command could not ask
+          (<xref linkend="dev-testing-skip"/>).</para>
+      </listitem>
+      <listitem>
+        <para><indexterm significance="preferred"><primary><filename>tests/published-test.sh</filename></primary></indexterm><filename>tests/published-test.sh</filename>, which holds
+          that script in scratch repositories of its own: a copy of
+          the tree in which the version being written is published,
+          and a clone of the copy that asks it as its remote. It
+          looks at five answers, the first four in the clone -- nothing changed; a body
+          changed in the published version; a next version, made with
+          <command>scaly next</command>, whose number understates a
+          declaration that reads differently; a next version with a
+          body changed only; and a copy that is no repository -- by
+          the first word of the line and the status. Nothing outside
+          its scratch directory is asked or written.</para>
       </listitem>
     </orderedlist>
     <para>The line <literal>pdf:</literal> with the two numbers counts
       what passed and what failed, and each
       failure has a line of its own under it: the test, how it ended,
       what it printed in place of what was expected. The status is 0
-      when nothing failed.</para>
+      when nothing failed. In a copy of the tree that is no git
+      repository the count is 22: the twenty programs, the width
+      table, and the test of the check; the check itself is skipped
+      by name there, and is the twenty-third where it can ask.</para>
     <para><indexterm><primary>working directory of a build</primary></indexterm>The script must stand in the root when it builds, and does:
       the tool finds a package that a program declares without an
       address in the directory <filename>packages/</filename> of the
@@ -142,10 +162,77 @@ SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
             <entry>the outline: levels, counts, a title in
               UTF-16</entry>
           </row>
+          <row>
+            <entry><filename>tests/nothing.scaly</filename></entry>
+            <entry>what is asked of nothing: a destination and links
+              before the first page, a document without a page,
+              numbers that are no image and no font</entry>
+          </row>
+          <row>
+            <entry><filename>tests/colours.scaly</filename></entry>
+            <entry>a colour set while a path is open -- another, and
+              the one of before the path --, and the same colours
+              after it; components beyond 0 to 255; the points
+              of a path and its end without a path, a path begun
+              twice</entry>
+          </row>
+          <row>
+            <entry><filename>tests/labels.scaly</filename></entry>
+            <entry>page labels given out of order, twice for a page,
+              with a style that is none; the label of the first
+              page</entry>
+          </row>
+          <row>
+            <entry><filename>tests/twice.scaly</filename></entry>
+            <entry>pages set, cleared and set again with an outline:
+              what clearing forgets and what it keeps; a cleared
+              document without pages</entry>
+          </row>
+          <row>
+            <entry><filename>tests/boxes.scaly</filename></entry>
+            <entry>the first page of a PDF as a reader shows it: an
+              object appended again, a MediaBox with its corners in
+              the other order or with a number in an object that is
+              not there, a filter in an array, a predictor, a
+              CropBox, a page turned, by a quarter and by what is
+              none; every beginning of a file whose
+              trailer stands first; arrays nested 256, 257 and a
+              million deep;
+              resources that would swell when they are copied; a
+              compressed stream that reaches back before its
+              beginning</entry>
+          </row>
+          <row>
+            <entry><filename>tests/damaged.scaly</filename></entry>
+            <entry>fonts with a table that is not in the file, with no
+              glyph, with fewer glyphs than their character map
+              names; collections with the two kinds of
+              outlines, and one whose directory is cut off, counts
+              too much or names a table many times; a font whose
+              glyphs share their outlines; PostScript
+              outlines beside a table named
+              <literal>glyf</literal>; a font read at the end of its
+              own file, with another font behind it</entry>
+          </row>
+          <row>
+            <entry><filename>tests/families.scaly</filename></entry>
+            <entry>a family whose name has letters beyond ASCII, found
+              by its name</entry>
+          </row>
+          <row>
+            <entry><filename>tests/cut.scaly</filename></entry>
+            <entry>every beginning of a JPEG, three PNGs, two fonts
+              and a PDF handed over, and a document written with each
+              that is taken; a PNG whose head says more than it
+              holds; the kinds of a JPEG's frame, and a frame without
+              a scan; four components
+              with and without Adobe's segment</entry>
+          </row>
         </tbody>
       </tgroup>
     </informaltable>
-    <para><indexterm><primary>tests</primary><secondary>looking at the file one wrote</secondary></indexterm>All but <filename>tests/lines.scaly</filename>, which builds
+    <para><indexterm><primary>tests</primary><secondary>looking at the file one wrote</secondary></indexterm>All but <filename>tests/lines.scaly</filename> and
+      <filename>tests/families.scaly</filename>, which build
       no file, write their file when they are given a name, so that it
       can be looked at in a reader:</para>
     <programlisting language="sh">scaly build tests/paths.scaly -o <replaceable>scratch</replaceable>/paths
@@ -184,7 +271,7 @@ SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
       <varlistentry>
         <term><filename>tools/tinyfont.py</filename></term>
         <listitem>
-          <para><indexterm significance="preferred"><primary><filename>tools/tinyfont.py</filename></primary></indexterm><indexterm significance="preferred"><primary>fonts of the tests</primary></indexterm>writes the eight fonts of
+          <para><indexterm significance="preferred"><primary><filename>tools/tinyfont.py</filename></primary></indexterm><indexterm significance="preferred"><primary>fonts of the tests</primary></indexterm>writes the nine fonts of
             <filename>tests/data/</filename>. They are fonts only in
             form: every glyph is a rectangle as wide and as high as
             its code makes it, and one glyph, the e with an acute
@@ -194,8 +281,13 @@ SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
             one with the map of the basic plane alone; one with
             PostScript outlines and a MATH table; one whose GPOS table
             kerns, with entries that must not count; one with the
-            old kerning table alone; and three whose OS/2 table states
-            the line in the three ways there are. The script takes no
+            old kerning table alone; three whose OS/2 table states
+            the line in the three ways there are; and, in a directory
+            of its own, <filename>tests/data/names/</filename>, so
+            that the eight others stay the fonts a test counts in
+            <filename>tests/data/</filename>, a bold one whose family
+            name has letters beyond ASCII and a character beyond the
+            basic plane. The script takes no
             arguments and writes the files anew.</para>
         </listitem>
       </varlistentry>
@@ -203,7 +295,12 @@ SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
     <para>Both need python3 and nothing beside its standard library.
       The images and the two PDF files of
       <filename>tests/data/</filename> are kept as files; no script
-      writes them.</para>
+      writes them. What a test needs beyond them is made in the test:
+      <filename>tests/boxes.scaly</filename> writes its PDFs as text,
+      <filename>tests/cut.scaly</filename> the segments of a JPEG of
+      four components, and <filename>tests/damaged.scaly</filename>
+      changes bytes of two of the fonts and wraps them as
+      collections.</para>
   </section>
 
   <section xml:id="dev-testing-examples">
@@ -237,12 +334,13 @@ SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
         on (<xref linkend="dev-file-same-bytes"/>), and this is where
         that is held. A test adds up the bytes of the finished file
         modulo 65521 and prints the length and that sum in its line,
-        behind the word <literal>bytes</literal>: nine of the twelve
-        do,
+        behind the word <literal>bytes</literal>: sixteen of the
+        twenty do,
         <filename>tests/opentype.scaly</filename> prints the length
-        alone, and <filename>tests/kerning.scaly</filename> and
+        alone, <filename>tests/kerning.scaly</filename> and
         <filename>tests/lines.scaly</filename> hold numbers that are
-        measured. Whatever a change does to a file these tests build
+        measured, and <filename>tests/families.scaly</filename> asks
+        for files. Whatever a change does to a file these tests build
         -- one digit of a coordinate, the order of two keys of a
         dictionary -- shows as another sum.</para>
       <para>So a failing sum is never mended by itself. First the
@@ -271,9 +369,15 @@ SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
       <title>The Fonts of the Tests Are Written by a Script and Belong to Nobody Else</title>
       <para>No font file of a foundry lies in the repository, and none
         comes in. A font that a test needs -- one with a table in a
-        form not covered yet, one that is damaged in a certain way --
+        form not covered yet, one with a name of a certain kind --
         is a new font written by
-        <filename>tools/tinyfont.py</filename>, as the eight are. That
+        <filename>tools/tinyfont.py</filename>, as the nine are. A
+        font that is damaged in a certain way is one of them with
+        bytes changed by the test that needs it, in the program, so
+        that the damage stands beside the answer it is held against
+        (<filename>tests/damaged.scaly</filename>,
+        <filename>tests/cut.scaly</filename>); no damaged file lies
+        in the tree. That
         keeps the repository free of anybody's licence, keeps the
         fonts a few kilobytes small, and makes every number a test
         expects one that can be read off the script. The script is run
@@ -301,15 +405,33 @@ SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
         remote, <literal>origin</literal>, what is published there,
         and cannot always: there may be
         no network, no git repository around the tree, or a tool too
-        old to know the command. The script then prints a line that
+        old to know the command. <filename>tests/published.sh</filename> then prints a line that
         begins with <literal>SKIP publish --check</literal> and gives
-        the reason, and counts neither a pass nor a failure. A check
+        the reason, and <filename>tests/run.sh</filename> prints that line and counts neither a pass nor a failure. A check
         that could not run is said; it is not counted among those that
-        held. (The branch that prints the line is wider than it
-        should be: it also takes an answer of the command that is no
-        inability, the understated number named above.) <filename>book/examples/run.sh</filename> does the same
+        held. A copy of the tree that is no repository asks nobody,
+        and is skipped so. <filename>tests/published-test.sh</filename> skips by
+        name where there is no git or the tool has no
+        <command>scaly next</command> -- unless an answer it could
+        ask for without that was wrong, which is a failure --, and
+        <filename>book/examples/run.sh</filename> does the same
         for a command that needs something the machine does not have.
         Whoever reads a result reads the lines above the count.</para>
+      <para><indexterm><primary>status of the publish check</primary></indexterm>The other half of the rule is as strict: an answer is
+        not an inability. The command ends with status 1 when it
+        found something -- a published directory or a line of the
+        record that is not what it was, or a number that understates
+        what the declarations of the version being written changed --
+        and with another status when it could not ask. (A tool that
+        does not know the command ends with 1 as well; its words tell
+        it from a finding.) Only what could not be asked is
+        skipped; every finding fails the suite, with the
+        command's first two lines as the failure. A script that took
+        a finding for an inability would print it among the lines
+        nobody reads as failures and end with status 0.
+        <filename>tests/published-test.sh</filename> holds both
+        halves: two findings that must fail, two states that must
+        pass, and one copy that must be skipped.</para>
     </section>
 
     <section xml:id="dev-testing-new">
@@ -322,7 +444,9 @@ SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
         writes, found in the bytes; what it answers at its edges; and
         the length and the sum. Where it reads a file, the file is one
         that a script of the repository writes or that is small and
-        nobody else's.</para>
+        nobody else's, and the test hands over every beginning of it
+        as well, as <filename>tests/cut.scaly</filename> does: a file
+        that ends early is refused or taken, and stops nothing.</para>
     </section>
   </section>
 </chapter>

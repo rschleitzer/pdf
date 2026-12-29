@@ -1,13 +1,15 @@
-; pdf -- writing PDF files: a document of pages carrying text, rules, filled
-; rectangles and images, with named destinations and page labels. Text is
-; UTF-8, in the standard fonts every reader has or in TrueType fonts the
-; document embeds with the glyphs it uses. No library is needed: an image
-; goes in as its file holds it, and the one that cannot -- a PNG with an
-; alpha channel -- is decoded here; an image given as a PDF goes in as a
-; form of its first page. What is written is PDF 1.4.
+; pdf -- writing PDF files: a document of pages carrying text, rules, shapes,
+; paths and images, with named destinations, links, an outline and page
+; labels. Text is UTF-8, in the standard fonts every reader has or in
+; TrueType and OpenType fonts the document embeds: one with TrueType outlines
+; with the glyphs it uses, one with PostScript outlines whole. No library is
+; needed: an image goes in as its file holds it, and the one that cannot -- a
+; PNG with an alpha channel -- is decoded here; an image given as a PDF goes
+; in as a form of its first page. What is written is PDF 1.4, or 1.6 as soon
+; as a font with PostScript outlines was given.
 ;
 ; The modules, in dependency order: the width table of the standard fonts
-; (generated), the standard fonts, the decoder, the TrueType reader, the
+; (generated), the standard fonts, the decoder, the reader of font files, the
 ; index of font files, the reader of PDF objects, the document.
 
 package scaly 0.2.0

@@ -64,7 +64,7 @@ define PdfFont (id: int)
     {
         if font >= PDF_COURIER
             return 600
-        if code < 32
+        if code < 32 or font < 0
             return 0
         PDF_METRICS[(font as size_t) * PDF_METRICS_ROW + ((code as size_t) - 32)]
     }

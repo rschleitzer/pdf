@@ -14,6 +14,10 @@ is (see `os2`): tests/data/tiny-typo.ttf (family Tiny Typo), which asks for
 its typographic values; tests/data/tiny-win.ttf (family Tiny Win), whose
 Windows ascent and descent are more than its `hhea` table gives the line;
 and tests/data/tiny-low.ttf (family Tiny Low), where they are less.
+And, in a directory of its own so that the other tests' count of the fonts
+of tests/data stays, tests/data/names/tiny-name.ttf: the bold font again
+under a family name with letters beyond ASCII and one beyond the basic
+plane, to be found by that name.
 
 They are fonts only in form: every character is a rectangle, as wide and as
 high as its code makes it, and e-acute is composed of the e and the full
@@ -386,6 +390,9 @@ def main():
         f.write(build("Tiny Win", "Regular", 0, 0, False, line=(0, (700, -150, 250), (900, 300))))
     with open(os.path.join(DATA, "tiny-low.ttf"), "wb") as f:
         f.write(build("Tiny Low", "Regular", 0, 0, False, line=(0, (700, -150, 250), (650, 250))))
+    os.makedirs(os.path.join(DATA, "names"), exist_ok=True)
+    with open(os.path.join(DATA, "names", "tiny-name.ttf"), "wb") as f:
+        f.write(build("Tiny Gr\u00f6\u00dfe \u4e2d \U0001f600", "Bold", 1, 120, False))
 
 
 if __name__ == "__main__":

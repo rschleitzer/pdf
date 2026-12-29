@@ -179,10 +179,11 @@
     <para>The file has a colour as three numbers from 0 to 1 with three
       decimals; a part of 200 is written as
       <literal>0.784</literal>. Each of the 256 values comes out as a
-      number of its own. The package does not look at the numbers it
-      is given: one outside 0 to 255 is written as it computes, and a
-      reader makes of it what it will. Marks are in the colour space
-      of screens, DeviceRGB; there is no other.</para>
+      number of its own. A part below 0 counts as 0 and one above 255
+      as 255. Of the one number <function>begin_path</function> takes,
+      the three lowest bytes count, and any negative number is no
+      colour. Marks are in the colour space of screens, DeviceRGB;
+      there is no other.</para>
   </section>
 
   <section xml:id="ref-units-numbers">
@@ -210,7 +211,8 @@
       <varlistentry>
         <term>An entry of the outline</term>
         <listitem>
-          <para>0, 1 and so on, in the order they were added.</para>
+          <para>0, 1 and so on, in the order they were added.
+            <function>clear</function> forgets them as well.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -225,10 +227,13 @@
     </variablelist>
     <para><indexterm><primary>-1 (the answer for what is refused)</primary></indexterm>-1 is the answer for what could not be taken or is not
       there: a file that is no font or no image, a name no destination
-      has. It is an answer to look at, never a number to hand on: see
-      <xref linkend="ref-document-add-font"/> and
-      <xref linkend="ref-document-image-width"/> for what happens
-      otherwise.</para>
+      has. It is an answer to look at. Handed on, it stops nothing and
+      is reported by nothing: a call that names a font, an image or a
+      page there is not does nothing, and a question about one answers
+      0, false or nothing, or the value its section in
+      <xref linkend="ref-document"/> names. So a program that does not
+      look has pages without their text or their images and no word
+      about it.</para>
   </section>
 
   <section xml:id="ref-units-text">

@@ -27,7 +27,11 @@ procedure run_lengths(data: Slice[u8], mutable out: ref[Array[u8]])</programlist
       zlib head, if it has one -- and appends what it holds to
       <literal>out</literal>. It answers false for a stream that is
       damaged or ends early; what was decoded up to there stays in
-      <literal>out</literal>. <function>run_lengths</function>, called
+      <literal>out</literal>. The compression refers back to what was
+      decoded before, and a stream sees only what it wrote itself:
+      where <literal>out</literal> held bytes already, a reference that
+      reaches back to them makes the stream a damaged one.
+      <function>run_lengths</function>, called
       on the type, appends <literal>data</literal> coded as a PDF
       reader's RunLengthDecode filter reads it. There is no procedure
       that compresses with DEFLATE.</para>
@@ -48,17 +52,30 @@ procedure run_lengths(data: Slice[u8], mutable out: ref[Array[u8]])</programlist
 function glyph(data: Slice[u8], records: ref[Array[int]], r: size_t, ch: u32) returns int
 function advance(data: Slice[u8], records: ref[Array[int]], r: size_t, glyph: int) returns int
 function kern(data: Slice[u8], records: ref[Array[int]], r: size_t, first: int, second: int) returns int
+procedure name_as(data: Slice[u8], table: size_t, which: int, all: bool, mutable to: ref[Array[u8]])
 procedure subset(data: Slice[u8], records: ref[Array[int]], r: size_t, mutable used: ref[Array[u8]], used_at: size_t, mutable out: ref[Array[u8]])</programlisting>
     <para><function>parse</function> reads the font file that begins
       at <literal>file</literal> in <literal>data</literal> and appends
       its record to <literal>records</literal> and its PostScript name
-      to <literal>names</literal>; false for what is no font the
-      package uses. <function>glyph</function> answers the number of
-      the glyph of a character, 0 for none;
+      to <literal>names</literal>; it answers false, and appends
+      nothing, for what is no font the package uses
+      (<xref linkend="ref-fonts-refused"/>).
+      <function>glyph</function> answers the number of
+      the glyph of a character, 0 for none and for one beyond the
+      glyphs the font counts;
       <function>advance</function> the width of a glyph and
       <function>kern</function> the kerning of two glyphs, in the
-      font's units; <function>subset</function> writes the font again
-      with the outlines of only the glyphs marked as used. The fields
+      font's units; <function>name_as</function> appends one of a
+      font's names -- <literal>which</literal> is 1 for the family, 6
+      for the PostScript name -- from the table of names that begins at
+      <literal>table</literal>, as UTF-8 where <literal>all</literal> is
+      true, and otherwise in ASCII with a question mark for any other
+      character; <function>subset</function> writes the font again
+      with the outlines of only the glyphs marked as used, and
+      <function>single</function> the font file of one with PostScript
+      outlines: the bytes it was given as, or of a collection the
+      first font's tables as a file of their own. All of them read a
+      font only as far as its own file goes. The fields
       of a record are named by constants that begin with
       <literal>PTT_</literal>; <constant>PTT_SIZE</constant> is how
       many numbers a record has.</para>
@@ -73,6 +90,7 @@ procedure subset(data: Slice[u8], records: ref[Array[int]], r: size_t, mutable u
       everything it refers to. It is no general reader of PDF.</para>
     <programlisting language="scaly" role="source">procedure first_page(data: Slice[u8]) returns size_t
 procedure media_box(data: Slice[u8], mutable x: ref[int], mutable y: ref[int], mutable width: ref[int], mutable height: ref[int]) returns bool
+procedure page_box(data: Slice[u8], mutable x: ref[int], mutable y: ref[int], mutable width: ref[int], mutable height: ref[int], mutable turn: ref[int]) returns bool
 procedure lookup(data: Slice[u8], dict: size_t, key: Slice[u8]) returns size_t
 procedure resolve(data: Slice[u8], from: size_t) returns size_t
 procedure stream_data(data: Slice[u8], dict: size_t, mutable out: ref[Array[u8]]) returns bool
@@ -83,8 +101,24 @@ procedure copy_direct(data: Slice[u8], from: size_t, mutable out: ref[Array[u8]]
       the first page begins, <function>lookup</function> where the
       value of a key begins in the dictionary at a place, and
       <function>resolve</function> the place of a value with any
-      reference followed; 0 is <quote>not found</quote> throughout.
-      <function>media_box</function> answers the box of the first page
-      in thousandths of a point.</para>
+      reference followed; 0 is <quote>not found</quote> throughout. A
+      page whose dictionary does not end in the file is not found.
+      Of a number the file has several objects of, the last is the one
+      that is found. A value is passed over only as deep as
+      <constant>PDF_NESTED_MOST</constant>, 256 arrays and dictionaries
+      one inside the other: one that goes deeper counts as reaching to
+      the end of the file, so that nothing behind it is found. A value
+      is copied with what it refers to only 32 levels deep and up to
+      <constant>PDF_COPIED_MOST</constant>, 256, times the length of
+      the file.
+      <function>media_box</function> answers the MediaBox of the first
+      page in thousandths of a point, and
+      <function>page_box</function> what a reader shows of the page:
+      that box cut down to the CropBox, its lower left corner and its
+      size before any turning, and in <literal>turn</literal> the
+      degrees clockwise by which the page is shown turned.
+      <function>stream_data</function> decodes a stream without a filter
+      or with FlateDecode alone and no predictor, and answers false for
+      any other.</para>
   </section>
 </chapter>

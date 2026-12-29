@@ -31,7 +31,7 @@
       of the file of a family in a style, or an empty path:</para>
     <programlisting language="scaly">@@flines 04-fonts/fonts.scaly 1 15@@</programlisting>
     <para>The name of the family must be the whole name the font gives
-      itself, in any case of its letters; the style is bold or not,
+      itself, with the letters A to Z in any case; the style is bold or not,
       italic or not, exactly. The family Tiny has a regular and a bold
       font and no italic one, so the third question is answered with
       an empty path. A program looks at that before it reads the
@@ -43,9 +43,10 @@
     <para><indexterm><primary><function>add_font</function></primary><secondary>giving a font file</secondary></indexterm><function>add_font</function> takes the bytes of a font file
       and answers the number of the font, to be used wherever the
       number of a standard font is. The first font given is 12, the
-      next 13. What is no font the package can use answers -1 -- and
-      that number must not be used as a font. The rest of the
-      program:</para>
+      next 13. What is no font the package can use answers -1, and so
+      does a file cut off within the tables it needs. That number is no font, and text in
+      it sets nothing: a program looks at the answer before it goes on.
+      The rest of the program:</para>
     <programlisting language="scaly">@@flines 04-fonts/fonts.scaly 17 32@@</programlisting>
     <screen>@@exp 04-fonts/fonts.out@@</screen>
     <para>The page has a line in the bold font and under it a line of

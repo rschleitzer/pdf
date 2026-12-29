@@ -1,0 +1,352 @@
+; Fonts that are damaged, and collections: a font is taken only with every
+; table it is read from in its file, and no glyph is set that it does not
+; count. The fonts are tiny.ttf and tiny-ps.otf with bytes changed here.
+;   refused     what add_font answers for the font whose `head` entry says
+;               a length beyond the file, for the one whose `hmtx` entry
+;               begins beyond it, for the one whose `glyf` entry reaches
+;               beyond it, and for the one that counts no glyph: -1 each
+;   few         the font that counts three glyphs though its character map
+;               names seventy-five: its number; how often the page has "AZ"
+;               in it as the glyphs 2 and 0 (the Z is beyond the count);
+;               whether it has a Z (no); the width of a Z at 10 points, the
+;               500 units of the glyph 0; and how often the file lists the
+;               widths of exactly those two glyphs for a font
+;   collection  the font with TrueType outlines as the one font of a
+;               collection: its number, and how many subsets of TrueType
+;               fonts the file embeds (the three with such outlines that
+;               the page is set with)
+;   glyf        the font with PostScript outlines whose directory names a
+;               `glyf` table as well (its MATH table, renamed): its number,
+;               and how often the file embeds a font as the OpenType file
+;               it is -- it is one with PostScript outlines all the same
+;   own         the font whose `hmtx` entry names the end of the file and no
+;               length: its number, and the width of "AVA" in it before
+;               and after another font was given -- 0 both times, since a
+;               font is read from its own file and never from the next
+;   bytes       the length of the file and the sum of its bytes
+;   postscript  the font with PostScript outlines as the one font of a
+;               collection, in a document of its own: its number, and
+;               whether that document's file is, byte for byte, the file of
+;               a document given tiny-ps.otf itself -- the font is embedded
+;               as the file its tables make, which is that file, and never
+;               as the collection
+;   behind      the same font in a collection that has its directory behind
+;               its tables, at the end of the file: whether its document is
+;               that file again (yes); how many of the file's beginnings
+;               are taken (1: the whole of it); and what add_font answers
+;               where the directory counts one table more than the file
+;               has (-1), and where it names the table `CFF ` two hundred
+;               times more, the same bytes each time (-1: the tables of a
+;               font of a collection are together no longer than the file)
+;   shared      the font with TrueType outlines whose `loca` says of every
+;               second glyph that it is all of `glyf`: its number, and the
+;               length of the file of a document set with three such glyphs
+;               -- the outlines of a subset are together no longer than the
+;               font's `glyf`, so the table is in the file once and not
+;               four times, for the three and the glyph 0
+; Expected: refused -1 -1 -1 -1 few 12 1 no 5000 1 collection 14 3 glyf 15 1 own 16 0 0 bytes 11395 53176 postscript 12 yes behind yes 1 -1 -1 shared 12 5183
+
+package scaly 0.2.0
+package pdf 0.2.0
+
+use pdf.Font.PdfFont
+use pdf.Document.PdfDocument
+
+; How often `what` stands in `bytes`.
+function count(bytes: Slice[u8], what: Slice[u8]) returns int
+{
+    var n 0
+    var i: size_t 0
+    while i + what.length <= bytes.length
+    {
+        var j: size_t 0
+        while j < what.length and bytes[i + j] = what[j]
+            j := j + 1
+        if j = what.length
+            n := n + 1
+        i := i + 1
+    }
+    n
+}
+
+function word(yes: bool) returns String
+{
+    if yes
+        return String("yes")
+    String("no")
+}
+
+procedure read(name: String) returns String
+    File.read_to_string("tests/data/`name`")
+
+function be16(data: ref[Array[u8]], at: size_t) returns size_t
+    ((data[at] as size_t) << 8) | (data[at + 1] as size_t)
+
+function be32(data: ref[Array[u8]], at: size_t) returns size_t
+    (be16(data, at) << 16) | be16(data, at + 2)
+
+procedure put32(mutable data: ref[Array[u8]], at: size_t, value: size_t)
+{
+    data.put(at, ((value >> 24) & 255) as u8)
+    data.put(at + 1, ((value >> 16) & 255) as u8)
+    data.put(at + 2, ((value >> 8) & 255) as u8)
+    data.put(at + 3, (value & 255) as u8)
+}
+
+; Where the entry of a table is in the directory of a font that begins at
+; `font`.
+function entry(data: ref[Array[u8]], font: size_t, tag: Slice[u8]) returns size_t
+{
+    let tables be16(data, font + 4)
+    var i: size_t 0
+    while i < tables
+    {
+        let at font + 12 + i * 16
+        if data[at] = tag[0] and data[at + 1] = tag[1] and data[at + 2] = tag[2] and data[at + 3] = tag[3]
+            return at
+        i := i + 1
+    }
+    0
+}
+
+; A collection whose one font is `font`: the file's head, then the font with
+; the places of its tables counted from the head on.
+procedure collected(font: Slice[u8], mutable to: ref[Array[u8]])
+{
+    to.add("ttcf")
+    to.add(0)
+    to.add(1)
+    to.add(0)
+    to.add(0)
+    to.add(0)
+    to.add(0)
+    to.add(0)
+    to.add(1)
+    to.add(0)
+    to.add(0)
+    to.add(0)
+    to.add(16)
+    to.add(font)
+    let tables be16(to, 16 + 4)
+    var i: size_t 0
+    while i < tables
+    {
+        let at 16 + 12 + i * 16 + 8
+        put32(to, at, be32(to, at) + 16)
+        i := i + 1
+    }
+}
+
+; The same with the font's directory behind its tables, at the end of the
+; file, and `more` entries added to it that each name the font's first table
+; again.
+procedure collected_behind(font: Slice[u8], more: size_t, mutable to: ref[Array[u8]])
+{
+    var whole Array[u8]()
+    whole.add(font)
+    let tables be16(&whole, 4)
+    let body 12 + tables * 16
+    to.add("ttcf")
+    to.add(0)
+    to.add(1)
+    to.add(0)
+    to.add(0)
+    to.add(0)
+    to.add(0)
+    to.add(0)
+    to.add(1)
+    to.add(0)
+    to.add(0)
+    to.add(0)
+    to.add(0)
+    to.add(font.subslice(body, font.length))
+    let directory to.get_length()
+    put32(to, 12, directory)
+    to.add(font.subslice(0, body))
+    var i: size_t 0
+    while i < tables
+    {
+        let at directory + 12 + i * 16 + 8
+        put32(to, at, be32(to, at) - body + 16)
+        i := i + 1
+    }
+    i := 0
+    while i < more
+    {
+        to.add(to.as_slice().subslice(directory + 12, directory + 28))
+        i := i + 1
+    }
+    let count tables + more
+    to.put(directory + 4, ((count >> 8) & 255) as u8)
+    to.put(directory + 5, (count & 255) as u8)
+}
+
+; The file of a document given a font and set with three letters of it,
+; into `to`; nothing where the font is not taken.
+procedure set_with(font: Slice[u8], mutable to: ref[Array[u8]])
+{
+    var doc PdfDocument()
+    let number doc.add_font(font)
+    doc.begin_page(200000, 100000)
+    doc.text(number, 12000, 10000, 20000, "Abc")
+    doc.end_page()
+    to.add(doc.finish())
+}
+
+procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
+{
+    let tiny read(String("tiny.ttf"))
+    var doc PdfDocument()
+
+    ; a table that is not in the file, or not all of it
+    var long_head Array[u8]()
+    long_head.add(tiny.as_slice())
+    put32(&long_head, entry(&long_head, 0, "head") + 12, 1000000)
+    let a doc.add_font(long_head.as_slice())
+    var far_hmtx Array[u8]()
+    far_hmtx.add(tiny.as_slice())
+    put32(&far_hmtx, entry(&far_hmtx, 0, "hmtx") + 8, 1000000)
+    let b doc.add_font(far_hmtx.as_slice())
+    var long_glyf Array[u8]()
+    long_glyf.add(tiny.as_slice())
+    put32(&long_glyf, entry(&long_glyf, 0, "glyf") + 12, 1000000)
+    let c doc.add_font(long_glyf.as_slice())
+    ; no glyph
+    var none Array[u8]()
+    none.add(tiny.as_slice())
+    let none_maxp be32(&none, entry(&none, 0, "maxp") + 8)
+    none.put(none_maxp + 4, 0)
+    none.put(none_maxp + 5, 0)
+    let d doc.add_font(none.as_slice())
+
+    ; three glyphs counted
+    var three Array[u8]()
+    three.add(tiny.as_slice())
+    let three_maxp be32(&three, entry(&three, 0, "maxp") + 8)
+    three.put(three_maxp + 4, 0)
+    three.put(three_maxp + 5, 3)
+    let few doc.add_font(three.as_slice())
+    let bold doc.add_font(read(String("tiny-bold.ttf")).as_slice())
+    ; TrueType outlines in a collection
+    var collection Array[u8]()
+    collected(tiny.as_slice(), &collection)
+    let third doc.add_font(collection.as_slice())
+
+    ; PostScript outlines, and a table named glyf
+    var named_glyf Array[u8]()
+    named_glyf.add(read(String("tiny-ps.otf")).as_slice())
+    let math entry(&named_glyf, 0, "MATH")
+    named_glyf.put(math, 0x67)
+    named_glyf.put(math + 1, 0x6C)
+    named_glyf.put(math + 2, 0x79)
+    named_glyf.put(math + 3, 0x66)
+    let fourth doc.add_font(named_glyf.as_slice())
+    ; the widths at the end of the file, none of them
+    var no_widths Array[u8]()
+    no_widths.add(tiny.as_slice())
+    put32(&no_widths, entry(&no_widths, 0, "hmtx") + 8, no_widths.get_length())
+    put32(&no_widths, entry(&no_widths, 0, "hmtx") + 12, 0)
+    let fifth doc.add_font(no_widths.as_slice())
+    let alone doc.text_width(fifth, 10000, "AVA")
+    doc.add_font(tiny.as_slice())
+    let followed doc.text_width(fifth, 10000, "AVA")
+
+    doc.begin_page(200000, 100000)
+    doc.text(fourth, 12000, 10000, 80000, "Abc")
+    doc.text(few, 12000, 10000, 20000, "AZ")
+    doc.text(bold, 12000, 10000, 40000, "A")
+    doc.text(third, 12000, 10000, 60000, "Abc")
+    doc.end_page()
+    let bytes doc.finish()
+    var sum 0
+    var i: size_t 0
+    while i < bytes.length
+    {
+        sum := (sum + (bytes[i] as int)) % 65521
+        i := i + 1
+    }
+    ; PostScript outlines in a collection, and by themselves
+    let tiny_ps read(String("tiny-ps.otf"))
+    var ps_collection Array[u8]()
+    collected(tiny_ps.as_slice(), &ps_collection)
+    var from_collection PdfDocument()
+    let ps from_collection.add_font(ps_collection.as_slice())
+    from_collection.begin_page(200000, 100000)
+    from_collection.text(ps, 12000, 10000, 20000, "Abc")
+    from_collection.end_page()
+    let one from_collection.finish()
+    var from_file PdfDocument()
+    let ps_alone from_file.add_font(tiny_ps.as_slice())
+    from_file.begin_page(200000, 100000)
+    from_file.text(ps_alone, 12000, 10000, 20000, "Abc")
+    from_file.end_page()
+    let other from_file.finish()
+    var same one.length = other.length and count(one, "/FontFile3") = 1 and count(one, "ttcf") = 0
+    var k: size_t 0
+    while same and k < one.length
+    {
+        if one[k] <> other[k]
+            same := false
+        k := k + 1
+    }
+    ; the directory behind the tables
+    var behind Array[u8]()
+    collected_behind(tiny_ps.as_slice(), 0, &behind)
+    var third_file Array[u8]()
+    set_with(behind.as_slice(), &third_file)
+    var again third_file.get_length() = other.length
+    k := 0
+    while again and k < other.length
+    {
+        if third_file[k] <> other[k]
+            again := false
+        k := k + 1
+    }
+    var beginnings 0
+    var n: size_t 0
+    while n <= behind.get_length()
+    {
+        var part Array[u8]()
+        set_with(behind.as_slice().subslice(0, n), &part)
+        if count(part.as_slice(), "/FontFile3") = 1
+            beginnings := beginnings + 1
+        n := n + 1
+    }
+    var counted Array[u8]()
+    collected_behind(tiny_ps.as_slice(), 0, &counted)
+    let directory be32(&counted, 12)
+    counted.put(directory + 5, counted[directory + 5] + 1)
+    var probe PdfDocument()
+    let one_more probe.add_font(counted.as_slice())
+    var swelling Array[u8]()
+    collected_behind(tiny_ps.as_slice(), 200, &swelling)
+    let swollen probe.add_font(swelling.as_slice())
+
+    ; every second glyph is the whole table
+    var twice Array[u8]()
+    twice.add(tiny.as_slice())
+    let places be32(&twice, entry(&twice, 0, "loca") + 8)
+    let outlines be32(&twice, entry(&twice, 0, "glyf") + 12)
+    var place: size_t 0
+    while place < 77
+    {
+        var half: size_t 0
+        if (place & 1) = 1
+            half := outlines / 2
+        twice.put(places + place * 2, ((half >> 8) & 255) as u8)
+        twice.put(places + place * 2 + 1, (half & 255) as u8)
+        place := place + 1
+    }
+    var sharing PdfDocument()
+    let sharer sharing.add_font(twice.as_slice())
+    sharing.begin_page(200000, 100000)
+    sharing.text(sharer, 12000, 10000, 20000, "ACE")
+    sharing.end_page()
+    let twice_length sharing.finish().length
+
+    print "refused `a` `b` `c` `d` few `few` `count(bytes, \"<00020000> Tj\")` `word(doc.has_character(few, 0x5A))` `doc.text_width(few, 10000, \"Z\")` `count(bytes, \"/DW 1000 /W [ 2 [305] 0 [500] ] >>\")` collection `third` `count(bytes, \"/FontFile2\")` glyf `fourth` `count(bytes, \"/FontFile3\")` own `fifth` `alone` `followed` bytes `bytes.length` `sum` postscript `ps` `word(same)` behind `word(again)` `beginnings` `one_more` `swollen` shared `sharer` `twice_length`\n"
+    ; given a name, the file is kept to be looked at
+    if argc > 1
+        doc.write(String(*(argv + 1)))
+    0
+}

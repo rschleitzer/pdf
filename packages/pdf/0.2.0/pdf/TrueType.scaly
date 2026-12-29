@@ -10,11 +10,34 @@
 ; `CFF ` table). A font of the first kind is embedded with only the glyphs a
 ; document uses; one of the second is embedded whole, as the OpenType file it
 ; is, because cutting a CFF table down is a program of its own. Of a
-; collection (`ttcf`) the first font is taken.
+; collection (`ttcf`) the first font is taken; where its outlines are
+; PostScript's it is embedded as a font file of its own, written from its
+; tables (`single`), since the collection is no font file a reader takes.
+;
+; A font is taken only if every table it cannot do without lies in its
+; file, whole and as long as what is read of it at fixed places -- and of a
+; font with PostScript outlines every table its directory names --: no table
+; is kept as "none" that is read later. A table a font may lack is read or
+; copied where it is there: one for hinting or mathematics that is not all
+; in the file counts as lacking, and the others are asked where they are
+; read (a name that reaches beyond the file is not taken, an `OS/2` too
+; short for a value gives none). For past that the tables are read through
+; `u16`, `i16` and `u32`, which answer 0 beyond the bytes they are handed --
+; and those end where the font's own file does (`own`), so no font is read
+; from the bytes of the font given after it --, and a glyph a character map
+; names beyond the font's count is the glyph 0.
 ;
 ; The subset keeps every glyph's NUMBER, so a text written with the font's
 ; glyph numbers needs no translation: the glyphs not used are simply empty.
 ; It holds the tables a PDF reader needs of an embedded font and no others.
+;
+; What is copied once for each of many entries is bounded by the font's
+; bytes, since a file may name the same bytes many times: the outlines of a
+; subset are together no longer than the font's `glyf` table (`subset`), and
+; the tables of a font of a collection no longer than the collection
+; (`parse`, for `single`).
+
+use pdf.Font.PdfFont
 
 ; the record of a font: the offsets are into the caller's buffer
 define PTT_SIZE: size_t 47
@@ -116,9 +139,21 @@ define PdfTrueType (unused: int)
         0
     }
 
+    ; Whether the table a directory entry names lies in the file that begins
+    ; at `file`, behind its head, all of it within `data`, and is `least`
+    ; bytes long or longer. False for no entry.
+    function whole(data: Slice[u8], file: size_t, entry: size_t, least: size_t) returns bool
+    {
+        if entry = 0
+            return false
+        let offset PdfTrueType.u32(data, entry + 8) as size_t
+        let length PdfTrueType.u32(data, entry + 12) as size_t
+        offset >= 12 and length >= least and file + offset + length <= data.length
+    }
+
     ; Read the font file that lies at `file` in `data` and append its record
     ; to `records`, its PostScript name to `names`. False when it is no
-    ; TrueType font this package can use.
+    ; font this package can use: nothing is appended then.
     procedure parse(data: Slice[u8], file: size_t, mutable records: ref[Array[int]], mutable names: ref[Array[u8]]) returns bool
     {
         if file + 12 > data.length
@@ -145,6 +180,39 @@ define PdfTrueType (unused: int)
             return false
         if postscript and PdfTrueType.entry(data, font, "CFF ") = 0
             return false
+        ; the tables that are read at fixed places or copied: each whole
+        if PdfTrueType.whole(data, file, head, 54) = false or PdfTrueType.whole(data, file, hhea, 36) = false or PdfTrueType.whole(data, file, maxp, 6) = false
+            return false
+        if PdfTrueType.whole(data, file, hmtx, 0) = false or PdfTrueType.whole(data, file, cmap, 4) = false
+            return false
+        if postscript = false and (PdfTrueType.whole(data, file, loca, 0) = false or PdfTrueType.whole(data, file, glyf, 0) = false)
+            return false
+        if postscript and PdfTrueType.whole(data, file, PdfTrueType.entry(data, font, "CFF "), 4) = false
+            return false
+        ; a font with PostScript outlines is embedded as its file, or as
+        ; the file its tables make (`single`): one that lacks a part of
+        ; its directory, or of a table the directory names, is no font
+        ; file. And the tables of one font of a collection are parts of
+        ; the collection, each its own: together they are no longer than
+        ; the file, or `single` would write the same bytes again and again
+        if postscript
+        {
+            let named PdfTrueType.u16(data, font + 4) as size_t
+            if font + 12 + named * 16 > data.length
+                return false
+            var together: size_t 0
+            var t: size_t 0
+            while t < named
+            {
+                let named_at font + 12 + t * 16
+                if PdfTrueType.u32(data, named_at + 12) <> 0 and PdfTrueType.whole(data, file, named_at, 0) = false
+                    return false
+                together := together + (PdfTrueType.u32(data, named_at + 12) as size_t)
+                t := t + 1
+            }
+            if font <> file and together > data.length - file
+                return false
+        }
         let head_at file + (PdfTrueType.u32(data, head + 8) as size_t)
         let hhea_at file + (PdfTrueType.u32(data, hhea + 8) as size_t)
         let maxp_at file + (PdfTrueType.u32(data, maxp + 8) as size_t)
@@ -187,6 +255,9 @@ define PdfTrueType (unused: int)
         let units PdfTrueType.u16(data, head_at + 18)
         if units = 0
             return false
+        ; a font without a glyph has not even the one for what it lacks
+        if PdfTrueType.u16(data, maxp_at + 4) = 0
+            return false
         records.add(units)
         records.add(PdfTrueType.u16(data, maxp_at + 4))
         records.add(PdfTrueType.u16(data, hhea_at + 34))
@@ -209,8 +280,18 @@ define PdfTrueType (unused: int)
         PdfTrueType.add_table(data, file, hhea, records)
         PdfTrueType.add_table(data, file, hmtx, records)
         PdfTrueType.add_table(data, file, maxp, records)
-        PdfTrueType.add_table(data, file, loca, records)
-        PdfTrueType.add_table(data, file, glyf, records)
+        ; (PostScript outlines: no glyph table is kept, whatever else the
+        ; directory names -- that is how the record says which it is)
+        if postscript
+        {
+            PdfTrueType.add_table(data, file, 0, records)
+            PdfTrueType.add_table(data, file, 0, records)
+        }
+        else
+        {
+            PdfTrueType.add_table(data, file, loca, records)
+            PdfTrueType.add_table(data, file, glyf, records)
+        }
         PdfTrueType.add_table(data, file, PdfTrueType.entry(data, font, "cvt "), records)
         PdfTrueType.add_table(data, file, PdfTrueType.entry(data, font, "fpgm"), records)
         PdfTrueType.add_table(data, file, PdfTrueType.entry(data, font, "prep"), records)
@@ -437,23 +518,24 @@ define PdfTrueType (unused: int)
     ; else the `kern` table.
     function kern(data: Slice[u8], records: ref[Array[int]], r: size_t, first: int, second: int) returns int
     {
+        let own PdfTrueType.own(data, records, r)
         let feature records[r + PTT_KERN] as size_t
         if feature = 0
             return 0
         let lookups records[r + PTT_LOOKUPS] as size_t
         if lookups = 0
-            return PdfTrueType.old_kern(data, feature, first, second)
-        let lookup_count PdfTrueType.u16(data, lookups)
-        let count PdfTrueType.u16(data, feature + 2) as size_t
+            return PdfTrueType.old_kern(own, feature, first, second)
+        let lookup_count PdfTrueType.u16(own, lookups)
+        let count PdfTrueType.u16(own, feature + 2) as size_t
         var sum 0
         var k: size_t 0
         while k < count
         {
-            let index PdfTrueType.u16(data, feature + 4 + k * 2)
+            let index PdfTrueType.u16(own, feature + 4 + k * 2)
             if index < lookup_count
             {
-                let lookup lookups + (PdfTrueType.u16(data, lookups + 2 + (index as size_t) * 2) as size_t)
-                sum := sum + PdfTrueType.pair_lookup(data, lookup, first, second)
+                let lookup lookups + (PdfTrueType.u16(own, lookups + 2 + (index as size_t) * 2) as size_t)
+                sum := sum + PdfTrueType.pair_lookup(own, lookup, first, second)
             }
             k := k + 1
         }
@@ -655,6 +737,12 @@ define PdfTrueType (unused: int)
     ; the name table at `table`, as plain characters: a Windows name in
     ; English before any other. What is no ASCII character becomes `?`.
     procedure name(data: Slice[u8], table: size_t, which: int, mutable to: ref[Array[u8]])
+        PdfTrueType.name_as(data, table, which, false, to)
+
+    ; The same name; where `all` is true with every character of a Windows
+    ; name, as UTF-8 (a name of the Macintosh platform keeps its `?`: its
+    ; bytes above ASCII are of an encoding of its own).
+    procedure name_as(data: Slice[u8], table: size_t, which: int, all: bool, mutable to: ref[Array[u8]])
     {
         let count PdfTrueType.u16(data, table + 2) as size_t
         let strings table + (PdfTrueType.u16(data, table + 4) as size_t)
@@ -701,6 +789,25 @@ define PdfTrueType (unused: int)
                 c := data[at + k + 1]
                 if data[at + k] <> 0
                     c := 0x3F
+                if all
+                {
+                    ; the character of one code unit, or of a pair
+                    var ch PdfTrueType.u16(data, at + k) as u32
+                    if ch >= 0xD800 and ch < 0xDC00 and k + 3 < length
+                    {
+                        let second PdfTrueType.u16(data, at + k + 2) as u32
+                        if second >= 0xDC00 and second < 0xE000
+                        {
+                            ch := 0x10000 + ((ch - 0xD800) << 10) + (second - 0xDC00)
+                            k := k + 2
+                        }
+                    }
+                    if ch < 0x20 or ch = 0x7F or (ch >= 0xD800 and ch < 0xE000)
+                        ch := 0x3F
+                    PdfFont.append(to, ch)
+                    k := k + 2
+                    continue
+                }
                 k := k + 1
             }
             if c < 0x20 or c > 0x7E
@@ -710,27 +817,45 @@ define PdfTrueType (unused: int)
         }
     }
 
+    ; The bytes a font is read from: the buffer up to the end of the font's
+    ; own file. The files of the fonts given lie one behind the other, and
+    ; what a damaged font asks for beyond its end is 0 for it, whatever
+    ; font was given after it.
+    function own(data: Slice[u8], records: ref[Array[int]], r: size_t) returns Slice[u8]
+        data.subslice(0, (records[r + PTT_FILE] + records[r + PTT_FILE_LENGTH]) as size_t)
+
     ; The glyph of a character in the font whose record begins at `r`; 0,
-    ; the glyph for what a font does not have, when it has none.
+    ; the glyph for what a font does not have, when it has none -- and when
+    ; its character map names one beyond the glyphs the font counts.
     function glyph(data: Slice[u8], records: ref[Array[int]], r: size_t, ch: u32) returns int
     {
+        let g PdfTrueType.mapped(data, records, r, ch)
+        if g < 0 or g >= records[r + PTT_GLYPHS]
+            return 0
+        g
+    }
+
+    ; What the character map taken says of a character.
+    function mapped(data: Slice[u8], records: ref[Array[int]], r: size_t, ch: u32) returns int
+    {
+        let own PdfTrueType.own(data, records, r)
         let map records[r + PTT_MAP] as size_t
         let c ch as int
         if records[r + PTT_MAP_FORMAT] = 12
         {
             ; groups of first character, last character, first glyph
             var low: size_t 0
-            var high PdfTrueType.u32(data, map + 12) as size_t
+            var high PdfTrueType.u32(own, map + 12) as size_t
             while low < high
             {
                 let middle (low + high) / 2
                 let group map + 16 + middle * 12
-                if c > PdfTrueType.u32(data, group + 4)
+                if c > PdfTrueType.u32(own, group + 4)
                     low := middle + 1
-                else if c < PdfTrueType.u32(data, group)
+                else if c < PdfTrueType.u32(own, group)
                     high := middle
                 else
-                    return PdfTrueType.u32(data, group + 8) + c - PdfTrueType.u32(data, group)
+                    return PdfTrueType.u32(own, group + 8) + c - PdfTrueType.u32(own, group)
             }
             return 0
         }
@@ -738,29 +863,29 @@ define PdfTrueType (unused: int)
             return 0
         ; segments: four arrays of their last characters, first characters,
         ; deltas and range offsets, one behind the other
-        let width PdfTrueType.u16(data, map + 6) as size_t
+        let width PdfTrueType.u16(own, map + 6) as size_t
         let ends map + 14
         var low: size_t 0
         var high width / 2
         while low < high
         {
             let middle (low + high) / 2
-            if PdfTrueType.u16(data, ends + middle * 2) < c
+            if PdfTrueType.u16(own, ends + middle * 2) < c
                 low := middle + 1
             else
                 high := middle
         }
         if low >= width / 2
             return 0
-        let first PdfTrueType.u16(data, ends + 2 + width + low * 2)
+        let first PdfTrueType.u16(own, ends + 2 + width + low * 2)
         if c < first
             return 0
-        let delta PdfTrueType.u16(data, ends + 2 + width * 2 + low * 2)
+        let delta PdfTrueType.u16(own, ends + 2 + width * 2 + low * 2)
         let range_at ends + 2 + width * 3 + low * 2
-        let range PdfTrueType.u16(data, range_at) as size_t
+        let range PdfTrueType.u16(own, range_at) as size_t
         if range = 0
             return (c + delta) & 65535
-        let g PdfTrueType.u16(data, range_at + range + ((c - first) as size_t) * 2)
+        let g PdfTrueType.u16(own, range_at + range + ((c - first) as size_t) * 2)
         if g = 0
             return 0
         (g + delta) & 65535
@@ -769,13 +894,14 @@ define PdfTrueType (unused: int)
     ; The advance of a glyph in the font's units.
     function advance(data: Slice[u8], records: ref[Array[int]], r: size_t, glyph: int) returns int
     {
+        let own PdfTrueType.own(data, records, r)
         let metrics records[r + PTT_METRICS]
         if metrics = 0
             return 0
         var g glyph
         if g >= metrics
             g := metrics - 1
-        PdfTrueType.u16(data, (records[r + PTT_HMTX] as size_t) + (g as size_t) * 4)
+        PdfTrueType.u16(own, (records[r + PTT_HMTX] as size_t) + (g as size_t) * 4)
     }
 
     ; A value of the constants of a font's MATH table, in the font's units:
@@ -786,17 +912,18 @@ define PdfTrueType (unused: int)
     ; the font has no MATH table.
     function math_value(data: Slice[u8], records: ref[Array[int]], r: size_t, k: int) returns int
     {
+        let own PdfTrueType.own(data, records, r)
         let math records[r + PTT_MATH] as size_t
         if math = 0
             return 0
-        let constants math + (PdfTrueType.u16(data, math + 4) as size_t)
-        if k < 0
-            return PdfTrueType.i16(data, constants + ((k + 2) as size_t) * 2)
-        if k > 51
+        let constants math + (PdfTrueType.u16(own, math + 4) as size_t)
+        if k > 51 or k < 0 - 2
             return 0
+        if k < 0
+            return PdfTrueType.i16(own, constants + ((k + 2) as size_t) * 2)
         if k = 51
-            return PdfTrueType.i16(data, constants + 8 + 51 * 4)
-        PdfTrueType.i16(data, constants + 8 + (k as size_t) * 4)
+            return PdfTrueType.i16(own, constants + 8 + 51 * 4)
+        PdfTrueType.i16(own, constants + 8 + (k as size_t) * 4)
     }
 
     ; Whether the font's outlines are PostScript's: it has no glyph table.
@@ -819,8 +946,14 @@ define PdfTrueType (unused: int)
     ; Write the font again into `out` (which is emptied first), with the
     ; outlines of only the glyphs whose bit is set in `used` from `used_at`
     ; on -- and of the glyphs those are composed of, whose bits are set here.
+    ; The outlines copied are together no longer than the font's `glyf`
+    ; table: in a font as it should be no two glyphs share a byte of it, and
+    ; in one whose `loca` names the same bytes for many glyphs the outlines
+    ; that would go beyond are left out, the glyphs empty -- or a small
+    ; file would ask for a very large one.
     procedure subset(data: Slice[u8], records: ref[Array[int]], r: size_t, mutable used: ref[Array[u8]], used_at: size_t, mutable out: ref[Array[u8]])
     {
+        let own PdfTrueType.own(data, records, r)
         out.clear()
         let glyphs records[r + PTT_GLYPHS]
         let glyf records[r + PTT_GLYF] as size_t
@@ -837,17 +970,17 @@ define PdfTrueType (unused: int)
             {
                 if PdfTrueType.is_used(used, used_at, g)
                 {
-                    let from PdfTrueType.location(data, records, r, g)
-                    let to PdfTrueType.location(data, records, r, g + 1)
-                    if to > from + 10 and to <= glyf_length and PdfTrueType.i16(data, glyf + from) < 0
+                    let from PdfTrueType.location(own, records, r, g)
+                    let to PdfTrueType.location(own, records, r, g + 1)
+                    if to > from + 10 and to <= glyf_length and PdfTrueType.i16(own, glyf + from) < 0
                     {
                         var at glyf + from + 10
                         repeat
                         {
                             if at + 4 > glyf + to
                                 break
-                            let flags PdfTrueType.u16(data, at)
-                            let part PdfTrueType.u16(data, at + 2)
+                            let flags PdfTrueType.u16(own, at)
+                            let part PdfTrueType.u16(own, at + 2)
                             if part < glyphs and PdfTrueType.is_used(used, used_at, part) = false
                             {
                                 let cell used_at + ((part / 8) as size_t)
@@ -906,30 +1039,32 @@ define PdfTrueType (unused: int)
         if records[r + PTT_CVT + 1] > 0
         {
             PdfTrueType.begin_table(out, slot, "cvt ")
-            PdfTrueType.copy_table(data, records, r + PTT_CVT, out)
+            PdfTrueType.copy_table(own, records, r + PTT_CVT, out)
             PdfTrueType.end_table(out, slot)
             slot := slot + 16
         }
         if records[r + PTT_FPGM + 1] > 0
         {
             PdfTrueType.begin_table(out, slot, "fpgm")
-            PdfTrueType.copy_table(data, records, r + PTT_FPGM, out)
+            PdfTrueType.copy_table(own, records, r + PTT_FPGM, out)
             PdfTrueType.end_table(out, slot)
             slot := slot + 16
         }
         ; glyf: the outlines used, each at a multiple of four
         PdfTrueType.begin_table(out, slot, "glyf")
         let new_glyf out.get_length()
+        var copied: size_t 0
         var g 0
         while g < glyphs
         {
             if PdfTrueType.is_used(used, used_at, g)
             {
-                let from PdfTrueType.location(data, records, r, g)
-                let to PdfTrueType.location(data, records, r, g + 1)
-                if to > from and to <= glyf_length
+                let from PdfTrueType.location(own, records, r, g)
+                let to PdfTrueType.location(own, records, r, g + 1)
+                if to > from and to <= glyf_length and copied + (to - from) <= glyf_length
                 {
-                    out.add(data.subslice(glyf + from, glyf + to))
+                    out.add(own.subslice(glyf + from, glyf + to))
+                    copied := copied + (to - from)
                     while ((out.get_length() - new_glyf) & 3) <> 0
                         out.add(0)
                 }
@@ -941,33 +1076,38 @@ define PdfTrueType (unused: int)
         ; head: its checksum adjustment empty for now, its locations long
         PdfTrueType.begin_table(out, slot, "head")
         head_at := out.get_length()
-        PdfTrueType.copy_table(data, records, r + PTT_HEAD, out)
+        PdfTrueType.copy_table(own, records, r + PTT_HEAD, out)
         PdfTrueType.patch32(out, head_at + 8, 0)
         out.put(head_at + 50, 0)
         out.put(head_at + 51, 1)
         PdfTrueType.end_table(out, slot)
         slot := slot + 16
         PdfTrueType.begin_table(out, slot, "hhea")
-        PdfTrueType.copy_table(data, records, r + PTT_HHEA, out)
+        PdfTrueType.copy_table(own, records, r + PTT_HHEA, out)
         PdfTrueType.end_table(out, slot)
         slot := slot + 16
         PdfTrueType.begin_table(out, slot, "hmtx")
-        PdfTrueType.copy_table(data, records, r + PTT_HMTX, out)
+        PdfTrueType.copy_table(own, records, r + PTT_HMTX, out)
         PdfTrueType.end_table(out, slot)
         slot := slot + 16
-        ; loca: where each glyph begins in the new glyph table
+        ; loca: where each glyph begins in the new glyph table -- the
+        ; same glyphs, asked the same way as they were copied
         PdfTrueType.begin_table(out, slot, "loca")
         var offset 0
+        copied := 0
         g := 0
         while g < glyphs
         {
             PdfTrueType.put32(out, offset)
             if PdfTrueType.is_used(used, used_at, g)
             {
-                let from PdfTrueType.location(data, records, r, g)
-                let to PdfTrueType.location(data, records, r, g + 1)
-                if to > from and to <= glyf_length
+                let from PdfTrueType.location(own, records, r, g)
+                let to PdfTrueType.location(own, records, r, g + 1)
+                if to > from and to <= glyf_length and copied + (to - from) <= glyf_length
+                {
                     offset := offset + ((((to - from) + 3) / 4) * 4) as int
+                    copied := copied + (to - from)
+                }
             }
             g := g + 1
         }
@@ -975,18 +1115,85 @@ define PdfTrueType (unused: int)
         PdfTrueType.end_table(out, slot)
         slot := slot + 16
         PdfTrueType.begin_table(out, slot, "maxp")
-        PdfTrueType.copy_table(data, records, r + PTT_MAXP, out)
+        PdfTrueType.copy_table(own, records, r + PTT_MAXP, out)
         PdfTrueType.end_table(out, slot)
         slot := slot + 16
         if records[r + PTT_PREP + 1] > 0
         {
             PdfTrueType.begin_table(out, slot, "prep")
-            PdfTrueType.copy_table(data, records, r + PTT_PREP, out)
+            PdfTrueType.copy_table(own, records, r + PTT_PREP, out)
             PdfTrueType.end_table(out, slot)
         }
         ; the sum of the whole file comes out at a fixed number
         let sum PdfTrueType.checksum(out.as_slice(), 0, out.get_length())
         PdfTrueType.patch32(out, head_at + 8, (2981146554 - sum) & 4294967295)
+    }
+
+    ; The font file of a font with PostScript outlines, into `out` (which is
+    ; emptied first): the file as it was given or, of a collection, its
+    ; first font as a file of its own -- the head, the directory, and every
+    ; table the font's directory names, in its order, each at a multiple of
+    ; four, with the sums a font file has.
+    procedure single(data: Slice[u8], records: ref[Array[int]], r: size_t, mutable out: ref[Array[u8]])
+    {
+        out.clear()
+        let own PdfTrueType.own(data, records, r)
+        let file records[r + PTT_FILE] as size_t
+        if PdfTrueType.is_tag(own, file, "ttcf") = false
+        {
+            out.add(own.subslice(file, own.length))
+            return
+        }
+        let font file + (PdfTrueType.u32(own, file + 12) as size_t)
+        let tables PdfTrueType.u16(own, font + 4)
+        PdfTrueType.put32(out, PdfTrueType.u32(own, font))
+        PdfTrueType.put16(out, tables)
+        ; the three numbers a binary search of the directory wants
+        var power 1
+        var log 0
+        while power * 2 <= tables
+        {
+            power := power * 2
+            log := log + 1
+        }
+        PdfTrueType.put16(out, power * 16)
+        PdfTrueType.put16(out, log)
+        PdfTrueType.put16(out, tables * 16 - power * 16)
+        let directory out.get_length()
+        var i 0
+        while i < tables * 16
+        {
+            out.add(0)
+            i := i + 1
+        }
+        var head_at: size_t 0
+        var t: size_t 0
+        while t < (tables as size_t)
+        {
+            let entry font + 12 + t * 16
+            let slot directory + t * 16
+            let at file + (PdfTrueType.u32(own, entry + 8) as size_t)
+            let length PdfTrueType.u32(own, entry + 12) as size_t
+            PdfTrueType.begin_table(out, slot, own.subslice(entry, entry + 4))
+            ; (parse took the font with its directory and every table of a
+            ; length in its file)
+            if length > 0
+                out.add(own.subslice(at, at + length))
+            if PdfTrueType.is_tag(own, entry, "head") and length >= 12
+            {
+                ; its checksum adjustment empty for now
+                head_at := out.get_length() - length
+                PdfTrueType.patch32(out, head_at + 8, 0)
+            }
+            PdfTrueType.end_table(out, slot)
+            t := t + 1
+        }
+        ; the sum of the whole file comes out at a fixed number
+        if head_at <> 0
+        {
+            let sum PdfTrueType.checksum(out.as_slice(), 0, out.get_length())
+            PdfTrueType.patch32(out, head_at + 8, (2981146554 - sum) & 4294967295)
+        }
     }
 
     ; A table begins at the end of `out`: its name and its place go into

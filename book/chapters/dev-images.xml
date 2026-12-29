@@ -54,24 +54,26 @@
           <row>
             <entry>3, 4</entry>
             <entry>width and height in pixels</entry>
-            <entry>width and height of the page in thousandths of a
-              point</entry>
+            <entry>width and height of the page's box in thousandths
+              of a point, before any turning</entry>
           </row>
           <row>
             <entry>5</entry>
             <entry>the colour components of a pixel: 1, 3 or 4</entry>
-            <entry>x of the page's lower left corner</entry>
+            <entry>x of the box's lower left corner</entry>
           </row>
           <row>
             <entry>6</entry>
             <entry>the bits of a component</entry>
-            <entry>y of the page's lower left corner</entry>
+            <entry>y of the box's lower left corner</entry>
           </row>
           <row>
             <entry>7, 8</entry>
             <entry>where the palette begins in
               <property>image_data</property>, and its length; 0 0
-              without one</entry>
+              without one. A JPEG has none, and its field 7 says
+              whether its four components are inverted: 1, or
+              0</entry>
             <entry>the same, of the page's resources, written out as
               a dictionary</entry>
           </row>
@@ -79,7 +81,8 @@
             <entry>9, 10</entry>
             <entry>where the soft mask begins, and its length; a
               length of 0: none</entry>
-            <entry>0 0</entry>
+            <entry>the degrees the page is shown turned by, clockwise:
+              0, 90, 180 or 270; and 0</entry>
           </row>
         </tbody>
       </tgroup>
@@ -127,7 +130,7 @@
   </section>
 
   <section xml:id="dev-images-jpeg">
-    <title>A JPEG: Only Its Head Is Read</title>
+    <title>A JPEG: Its Segments Are Followed, Its Picture Is Not Decoded</title>
     <programlisting language="scaly" role="source">procedure add_jpeg(mutable this, data: Slice[u8]) returns int</programlisting>
     <para><indexterm><primary><function>add_jpeg</function></primary></indexterm><indexterm><primary>frame of a JPEG</primary></indexterm>A PDF reader decodes a JPEG itself: the file goes into the
       PDF as a stream with the filter <literal>/DCTDecode</literal>.
@@ -138,23 +141,58 @@
       row of segments: FF, a byte that says what the segment is (its
       marker), and two bytes with the segment's length, which counts
       itself. <function>add_jpeg</function> goes from segment to
-      segment by the lengths. A place where no FF stands ends the walk
-      with -1; a second FF in the marker's place is filling and is
-      stepped over. The markers C0 to CF begin a frame, in one of the
-      ways a JPEG can be coded, except three that share the range and
-      are none: C4 and CC, which are tables, and C8, which the format
-      keeps to itself. At the first frame the walk ends. The
-      byte behind the length is the bits of a component, then come two
-      bytes of height, two of width and one with the count of
-      components. A width or a height of 0 is refused, and so is a
-      count of components other than 1, 3 and 4. Then the record is
-      written and the whole file appended to
-      <property>image_data</property>. A file in which no frame is
-      found that leaves room for its head answers -1.</para>
-    <para>Which marker began the frame is not kept: a file coded in a
-      way few readers know is taken like any other. What is written
-      for four components is said in
-      <xref linkend="dev-images-write"/>.</para>
+      segment by the lengths, to the end of the image. A place where no
+      FF stands, and a length that reaches beyond the file, end the
+      walk with -1; a second FF in the marker's place is filling and
+      is stepped over; the markers 01 and D0 to D7 stand by themselves
+      and have no length. Four kinds of segments count:</para>
+    <variablelist>
+      <varlistentry>
+        <term>C0 to CF, a frame</term>
+        <listitem>
+          <para>except three that share the range and are none: C4 and
+            CC, which are tables, and C8, which the format keeps to
+            itself. The byte behind the length is the bits of a
+            component, then come two bytes of height, two of width and
+            one with the count of components. The three kinds a PDF
+            reader decodes are taken, C0 (baseline), C1 (extended
+            sequential) and C2 (progressive); a frame of another kind
+            is refused, and so are a second frame, a width or a height
+            of 0, components of other than 8 bits, and a count of them
+            other than 1, 3 and 4.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>EE, a program's own segment</term>
+        <listitem>
+          <para><indexterm><primary>CMYK</primary></indexterm>which begins with <literal>Adobe</literal> in the files
+            of Adobe's programs. They write the four inks of a picture
+            inverted, and the segment is how a reader knows
+            (<xref linkend="dev-images-write"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>DA, a scan</term>
+        <listitem>
+          <para>whose coded bytes follow it without a length. Before a
+            frame it is refused. The walk goes on at the next FF that
+            is followed by neither 0, which is how the coded bytes
+            write an FF of their own, nor another FF, nor a mark of a
+            restart, D0 to D7.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>D9, the end of the image</term>
+        <listitem>
+          <para>where the walk is done. What stands behind it is not
+            looked at.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>If the walk came to the end of the image and a frame and a
+      scan were on the way, the record is written and the whole file appended to
+      <property>image_data</property>. Otherwise the answer is -1
+      (<xref linkend="dev-images-whole-file"/>).</para>
   </section>
 
   <section xml:id="dev-images-png">
@@ -206,8 +244,10 @@
         </tbody>
       </tgroup>
     </informaltable>
-    <para>Then the chunks are walked from byte 8 on. A chunk that
-      would reach beyond the file answers -1. The data of every chunk
+    <para>Then the chunks are walked from byte 8 to the one named
+      <literal>IEND</literal>, which ends the file; what stands behind
+      it is not read. A chunk that would reach beyond the file answers
+      -1, and so does a file without that last chunk. The data of every chunk
       named <literal>IDAT</literal> are appended to
       <property>image_data</property>, one behind the other: together
       they are the rows, one compressed stream that a file may cut
@@ -250,8 +290,10 @@ procedure decode_alpha(mutable this, rec: size_t)</programlisting>
       it).</para>
     <para><function>add_png_alpha</function> does none of that. It
       collects the <literal>IDAT</literal> chunks as
-      <function>add_png</function> does, refuses rows shorter than six
-      bytes -- less than a header and a checksum --, and writes a
+      <function>add_png</function> does, to the same last chunk,
+      refuses rows shorter than six bytes -- less than a header and a
+      checksum -- and rows too few to hold what the head says
+      (<xref linkend="dev-images-cost"/>), and writes a
       record of the kind <constant>PDF_IMAGE_ROWS</constant> with the
       count of colour components, 1 or 3. The work waits until
       <function>finish</function> calls
@@ -325,7 +367,9 @@ procedure decode_alpha(mutable this, rec: size_t)</programlisting>
       data without the two bytes of their header, appends what they
       hold to <literal>out</literal>, and answers false when the data
       are damaged or end early; what it appended before it noticed
-      stays in <literal>out</literal>.</para>
+      stays in <literal>out</literal>. Where <literal>out</literal>
+      ended when it began, it keeps in
+      <property>base</property>.</para>
     <para><indexterm><primary><function>bits</function></primary></indexterm>The data are a stream of bits, read from the lowest bit
       of each byte upward; <function>bits</function> answers the next
       <literal>n</literal> of them as a number and sets
@@ -417,15 +461,10 @@ code := code &lt;&lt; 1</programlisting>
       repeat with no length before it or one that runs over the count,
       at fifteen bits that are no code, at a symbol for a length or a
       distance the format does not have, and at a distance that
-      reaches back beyond the beginning of <literal>out</literal>.
-      <function>run</function> takes all of <literal>out</literal> for
-      what was written: <function>decode_alpha</function> gives it an
-      empty array, <function>stream_data</function> gives it
-      <property>image_data</property>, so that a damaged content
-      stream of a PDF can copy bytes of an image taken before where it
-      should fail. It does not ask whether a
-      list of lengths makes a complete code, and it reads no
-      checksum.</para>
+      reaches back beyond <property>base</property>, the place where
+      its own output begins (<xref linkend="dev-images-window"/>). It
+      does not ask whether a list of lengths makes a complete code,
+      and it reads no checksum.</para>
   </section>
 
   <section xml:id="dev-images-write">
@@ -448,13 +487,13 @@ function image_object(this, first: size_t, i: size_t) returns size_t</programlis
             as one string of hexadecimal digits. Else by the
             components: <literal>/DeviceGray</literal> for one,
             <literal>/DeviceRGB</literal> for three. For four --
-            which only a JPEG has -- <literal>/DeviceCMYK</literal>
-            with <literal>/Decode [1 0 1 0 1 0 1 0]</literal>, which
-            turns every value around: the programs that write such
-            files usually store the four inks inverted, and the package
-            takes that for granted -- it does not look for the marker
-            that says so, and a file that stores them the plain way
-            comes out inverted.</para>
+            which only a JPEG has -- <literal>/DeviceCMYK</literal>,
+            and where field 7 of the record says that they are
+            inverted, <literal>/Decode [1 0 1 0 1 0 1 0]</literal>
+            behind it, which turns every value around. A file without
+            the segment of Adobe's programs stores its inks the plain
+            way, and there the word is not written: with it the
+            picture would come out as its negative.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -501,7 +540,8 @@ function image_object(this, first: size_t, i: size_t) returns size_t</programlis
       content stream like a page's, with a box and the resources its
       operators name. <function>add_pdf</function> turns the first
       page of a PDF file into one. For that it needs three things of
-      the file -- the page's box, its content, its resources --, and
+      the file -- the page's box with the way it is turned, its
+      content, its resources --, and
       <classname>PdfObjects</classname> reads just enough of a PDF to
       find them. It is no PDF reader and keeps nothing: it is a set
       of functions that take the file's bytes and a place in them and
@@ -520,10 +560,9 @@ procedure resolve(data: Slice[u8], from: size_t) returns size_t</programlisting>
         through the file from the beginning and looks at every digit
         that begins a line for the number wanted, a second number and
         the word, and answers the place behind the word, 0 where it
-        finds none. Of two objects with one number it finds the first: in a file
-        that was changed and saved by appending, that is the object as
-        it was before the change, and such a file gives its old
-        page.
+        finds none. Of several objects with one number it answers the
+        last: a file that was changed and saved by appending has the
+        object as it was and, behind it, the object as it is.
         That is slow for a large file and short in code,
         and it needs nothing of the file to be right but the objects
         themselves. What it cannot find are objects packed into a
@@ -534,7 +573,9 @@ procedure resolve(data: Slice[u8], from: size_t) returns size_t</programlisting>
         answers where a word ends. <function>integer</function> reads
         digits; <function>number</function> reads a number with a sign
         and a fraction and answers it in thousandths, so that 13.8 is
-        13800 and further places are dropped.
+        13800 and further places are dropped, and
+        <function>number_at</function> does so with a reference
+        followed, and answers false for one that names no object.
         <function>reference</function> says whether two numbers and
         the letter R stand at a place, a reference to an object, and
         which. <function>resolve</function> follows references until a
@@ -543,7 +584,10 @@ procedure resolve(data: Slice[u8], from: size_t) returns size_t</programlisting>
         <function>skip_value</function> answers where a value ends,
         whatever it is -- a dictionary, an array, a string of either
         kind, a name, a reference, a word --, going into dictionaries
-        and arrays by calling itself. <function>lookup</function>
+        and arrays by calling itself
+        (<function>skip_nested</function>), 256 of them deep and no
+        further (<xref linkend="dev-images-bounded"/>); its answer is never beyond
+        the end of the file. <function>lookup</function>
         goes through the keys of a dictionary with it and answers the
         place of a key's value, 0 where the dictionary has no such
         key. <function>is_name</function> compares a value with a
@@ -553,7 +597,8 @@ procedure resolve(data: Slice[u8], from: size_t) returns size_t</programlisting>
     <section xml:id="dev-images-first-page">
       <title>The Way to the First Page</title>
       <programlisting language="scaly" role="source">procedure first_page(data: Slice[u8]) returns size_t
-procedure media_box(data: Slice[u8], mutable x: ref[int], mutable y: ref[int], mutable width: ref[int], mutable height: ref[int]) returns bool</programlisting>
+procedure media_box(data: Slice[u8], mutable x: ref[int], mutable y: ref[int], mutable width: ref[int], mutable height: ref[int]) returns bool
+procedure page_box(data: Slice[u8], mutable x: ref[int], mutable y: ref[int], mutable width: ref[int], mutable height: ref[int], mutable turn: ref[int]) returns bool</programlisting>
       <para><indexterm><primary><function>first_page</function></primary></indexterm><indexterm><primary><function>media_box</function></primary></indexterm><function>first_page</function> looks for the word
         <literal>trailer</literal> and takes the last one in the
         file, since a file that was changed and saved again has
@@ -564,7 +609,9 @@ procedure media_box(data: Slice[u8], mutable x: ref[int], mutable y: ref[int], m
         <literal>/Type</literal> is <literal>/Page</literal> is the
         page; any other must have an array <literal>/Kids</literal>,
         and its first entry is the next node. After 32 nodes it gives
-        up. A file without the word -- one that has its table as a
+        up. The page is answered only if <function>closed</function>
+        finds the end of its dictionary in the file
+        (<xref linkend="dev-images-whole-file"/>). A file without the word -- one that has its table as a
         stream, which is also the kind that packs its objects -- has
         no first page here.</para>
       <para><indexterm><primary><function>inherited</function></primary></indexterm>A page need not say its box or its resources itself: a
@@ -572,10 +619,23 @@ procedure media_box(data: Slice[u8], mutable x: ref[int], mutable y: ref[int], m
         <function>inherited</function> looks in the page and then up
         along <literal>/Parent</literal>, again at most 32 nodes.
         <function>media_box</function> reads the four numbers of
-        <literal>/MediaBox</literal>, each of which may be a
-        reference, and answers the lower left corner and the size in
-        thousandths of a point; a box without a width or a height is
-        none.</para>
+        <literal>/MediaBox</literal> with <function>four</function>,
+        each of which may be a reference, and answers the lower left
+        corner and the size in thousandths of a point. A file may name
+        any two opposite corners of a box; one without a width or a
+        height is none.</para>
+      <para><indexterm><primary><function>page_box</function></primary></indexterm><indexterm><primary>CropBox</primary></indexterm><indexterm><primary>turned page of a PDF</primary></indexterm><function>page_box</function> answers what a reader shows
+        of the page, and is what <function>add_pdf</function> and
+        <function>pdf_size</function> ask. Where the page has or
+        inherits a <literal>/CropBox</literal>, whose corners may come
+        in either order, the box is what of the MediaBox lies in it; a
+        CropBox that leaves nothing, or is no array of four numbers,
+        is passed over. The box stays in the page's own coordinates.
+        <literal>turn</literal> is the page's
+        <literal>/Rotate</literal>, inherited too, brought to 0, 90,
+        180 or 270 degrees clockwise: -90 is 270, and what is no
+        multiple of 90 is 0, a number with a fraction such as 90.5
+        among it.</para>
     </section>
 
     <section xml:id="dev-images-content">
@@ -593,11 +653,17 @@ procedure copy_direct(data: Slice[u8], from: size_t, mutable out: ref[Array[u8]]
         if one follows, reads
         <literal>/Length</literal>, which may be a reference, and
         takes that many bytes. Without a <literal>/Filter</literal>
-        they are the data. With the name
-        <literal>/FlateDecode</literal> they are decoded by
+        they are the data. With <literal>/FlateDecode</literal>, named
+        or alone in an array, they are decoded by
         <classname>PdfInflate</classname> from behind their two bytes
-        of header. Any other filter, and an array of filters, is
-        refused; parameters of the filter are not read.</para>
+        of header; an empty array is no filter. Any other filter, and
+        an array of more than one, is refused.
+        <function>predicted</function> looks into
+        <literal>/DecodeParms</literal> for a
+        <literal>/Predictor</literal> above 1 and has the stream
+        refused where there is one: what comes out of the decoder then
+        is not the content but rows with their filters still on, and
+        this module does not undo them.</para>
       <para><indexterm><primary><function>copy_direct</function></primary></indexterm><indexterm><primary>resources of a form</primary><secondary>how they are copied</secondary></indexterm>The resources are a dictionary that names what the
         content uses: fonts, colour spaces, graphics states. In the
         file they are usually spread over several objects that refer
@@ -606,11 +672,17 @@ procedure copy_direct(data: Slice[u8], from: size_t, mutable out: ref[Array[u8]]
         with everything in its place: wherever a reference stands, it
         copies the value of the object instead, and goes on inside
         that value. A reference to an object the file does not have
-        becomes <literal>null</literal>. Two things it cannot write
-        out end it with false, and the file is refused: a reference to
-        a stream, since a stream can only be an object of its own, and
+        becomes <literal>null</literal>. Four things end it with
+        false, and the file is refused: a reference to
+        a stream, since a stream can only be an object of its own;
         a nesting deeper than 32, which is what a dictionary that
-        refers back to itself comes to. A page without resources gets
+        refers back to itself comes to; a value the file ends in; and a copy that grows beyond
+        <constant>PDF_COPIED_MOST</constant>, 256, times the bytes of
+        the file it is made from
+        (<xref linkend="dev-images-bounded"/>). The work is done by
+        <function>copy_within</function>, which
+        <function>copy_direct</function> hands the length the copy
+        may reach. A page without resources gets
         an empty dictionary.</para>
     </section>
 
@@ -629,27 +701,77 @@ procedure copy_direct(data: Slice[u8], from: size_t, mutable out: ref[Array[u8]]
         draws in the coordinates of its page, from
         <literal>x</literal> to <literal>x + w</literal> points
         across. So the form carries a matrix of its own that brings
-        its box onto the square first. A point at
-        <literal>X</literal> across must come to <literal>(X - x) /
-        w</literal>, that is to <literal>X</literal> times
-        <literal>1 / w</literal> plus <literal>-x / w</literal>, and
-        likewise upward with <literal>y</literal> and
-        <literal>h</literal>. The six numbers of the
-        <literal>/Matrix</literal> are therefore <literal>1 /
-        w</literal>, 0, 0, <literal>1 / h</literal>, <literal>-x /
-        w</literal>, <literal>-y / h</literal>, with the lengths in
-        points. The record has them in thousandths of a point, so the
-        code writes 1000 divided by the width or the height, and the
-        corner, its sign turned, divided by the same, as they stand,
-        with at most six places behind the point and what follows
-        dropped: a page of 20 by 14 points gets <literal>[0.05 0 0 0.071428 0
-        0]</literal>.</para>
+        its box onto the square first, turned as the page is shown. A
+        point at <literal>X</literal>, <literal>Y</literal> of the
+        page lies at u = <literal>(X - x) / w</literal> of the box's
+        width and at v = <literal>(Y - y) / h</literal> of its height.
+        In the square it must come to:</para>
+      <informaltable>
+        <tgroup cols="4">
+          <colspec colwidth="2*"/>
+          <colspec colwidth="2*"/>
+          <colspec colwidth="2*"/>
+          <colspec colwidth="8*"/>
+          <thead>
+            <row>
+              <entry>turned by</entry>
+              <entry>across</entry>
+              <entry>up</entry>
+              <entry>the six numbers of the <literal>/Matrix</literal></entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>0</entry>
+              <entry>u</entry>
+              <entry>v</entry>
+              <entry><literal>1/w 0 0 1/h -x/w -y/h</literal></entry>
+            </row>
+            <row>
+              <entry>90</entry>
+              <entry>v</entry>
+              <entry>1 - u</entry>
+              <entry><literal>0 -1/w 1/h 0 -y/h (w+x)/w</literal></entry>
+            </row>
+            <row>
+              <entry>180</entry>
+              <entry>1 - u</entry>
+              <entry>1 - v</entry>
+              <entry><literal>-1/w 0 0 -1/h (w+x)/w (h+y)/h</literal></entry>
+            </row>
+            <row>
+              <entry>270</entry>
+              <entry>1 - v</entry>
+              <entry>u</entry>
+              <entry><literal>0 1/w -1/h 0 (h+y)/h -x/w</literal></entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </informaltable>
+      <para>A quarter turn clockwise brings the left edge of the page,
+        where u is 0, to the top, where the square's second coordinate
+        is 1: hence 1 - u upward, and across what was upward before.
+        The other two are the same turn made twice and three times.
+        Of the six numbers a b c d e f a PDF makes a X + c Y + e
+        across and b X + d Y + f upward, and with u and v written out
+        the rows of the table follow.</para>
+      <para>The lengths in the table are points. The record has them
+        in thousandths of a point, so the code writes 1000 divided by
+        the width or the height, and the quotients of two lengths as
+        they stand, with at most six places behind the point and what
+        follows dropped: a page of 20 by 14 points gets
+        <literal>[0.05 0 0 0.071428 0 0]</literal>.</para>
       <para><indexterm><primary><function>form_content</function></primary></indexterm>A program that draws the pages by other means than a PDF
         reader can ask for the same things:
         <function>is_form</function>, <function>form_x</function>,
-        <function>form_y</function> and
+        <function>form_y</function>,
+        <function>form_turn</function> and
         <function>form_content</function> answer the record's
-        fields and the decoded content.</para>
+        fields and the decoded content. All but
+        <function>form_turn</function> speak of the page as its
+        content does, not turned, and so do
+        <function>image_width</function> and
+        <function>image_height</function> of a form.</para>
     </section>
   </section>
 
@@ -661,12 +783,16 @@ procedure resolution(data: Slice[u8], mutable across: ref[int], mutable down: re
     <para><indexterm><primary><function>probe</function></primary></indexterm><indexterm><primary><function>resolution</function></primary></indexterm>Three procedures need no document and are called by the
       type's name. <function>probe</function> tells the kind of a
       file by its first bytes and answers its size: of a PDF the
-      first page's, through <function>media_box</function>, rounded
+      first page's, through <function>pdf_size</function>, rounded
       to whole points; of a PNG the two numbers of its head; of a JPEG
-      those of its first frame, found by the walk of
-      <function>add_jpeg</function>. It asks less than taking does: an
-      interlaced PNG has a size here. <function>pdf_size</function>
-      answers a PDF's first page in thousandths of a point.</para>
+      those of its first frame, found by going from segment to segment
+      as <function>add_jpeg</function> does, but no further. It asks
+      less than taking does: an interlaced PNG, a lossless JPEG and a
+      file that is cut off behind its head have a size here and are
+      refused there. <function>pdf_size</function> answers a PDF's
+      first page in thousandths of a point, as it is shown: the size
+      of the box of <function>page_box</function>, across and down
+      exchanged for a page turned by 90 or 270 degrees.</para>
     <para><function>resolution</function> begins with 72 pixels to
       the inch in both directions and changes that where the file
       says otherwise. In a PNG it walks the chunks up to the first
@@ -686,8 +812,8 @@ procedure resolution(data: Slice[u8], mutable across: ref[int], mutable down: re
     <section xml:id="dev-images-as-is">
       <title>Nothing Is Decoded That Can Go In as It Is</title>
       <para><indexterm><primary>image files</primary><secondary>go in as they are</secondary></indexterm>A JPEG goes into the file whole and a PNG without an alpha
-        channel as its compressed rows. The package looks at their
-        heads and never at their pixels. That is why it needs no
+        channel as its compressed rows. The package follows their
+        segments and chunks and never looks at their pixels. That is why it needs no
         decoder for either, why an image costs the file what it cost
         on disk, and why nothing of it is lost. It also means that the
         dictionary must say exactly what the file's head says: the
@@ -711,7 +837,10 @@ procedure resolution(data: Slice[u8], mutable across: ref[int], mutable down: re
         <function>finish</function> does not move the decoding
         forward: it would make every round of a program that lays its
         pages out more than once pay for it. What is known before is
-        what the head says -- the size, the components. Whether the
+        what the head says -- the size, the components -- and how many
+        bytes the rows are packed in, which is enough to refuse a head
+        that cannot be true (<xref linkend="dev-images-cost"/>).
+        Whether the
         image has a soft mask is not known before.
         <filename>tests/images.scaly</filename> holds the consequence
         that can be seen from outside: an image whose rows cannot be
@@ -741,25 +870,23 @@ procedure resolution(data: Slice[u8], mutable across: ref[int], mutable down: re
 
     <section xml:id="dev-images-damaged">
       <title>A Damaged Image Does Not Stop a Document</title>
-      <para><indexterm><primary>damaged image</primary></indexterm>A file that is not what the procedure takes, or whose head
-        or chunks do not fit into its bytes, is found out when it is
-        taken, by the lengths every walk compares with the end of the
-        file, and answers -1. What is only found out later must not
-        fail later: when
+      <para><indexterm><primary>damaged image</primary></indexterm>A file that is not what the procedure takes, or does not
+        go on to its end, is found out when it is taken and answers
+        -1 (<xref linkend="dev-images-whole-file"/>). What is only
+        found out later must not fail later: when
         <function>finish</function> runs, the pages are laid out and
         there is nobody to hand a refusal to. So
         <function>decode_alpha</function> turns rows it cannot decode
-        into an image that is transparent throughout, and
-        <function>finish</function> goes on. That image has the
-        pixels the head says, whatever the file holds: its zeros are
-        written out one by one before they are coded, so its cost in
-        memory goes by the head and not by the file. The other kinds have
-        nothing that could fail then, since their data are not looked
-        at; a JPEG or a PNG whose data are damaged behind a good head
-        is a matter between the file and its reader.
-        <filename>tests/images.scaly</filename> overwrites the rows
-        of an image with an alpha channel and holds that it is taken
-        and that the document is written.</para>
+        into an image that is transparent throughout, with the pixels
+        the head says, and <function>finish</function> goes on. The
+        other kinds have nothing that could fail then, since their
+        data are not looked at: a JPEG or a PNG without an alpha
+        channel whose compressed data are damaged inside a file that
+        is otherwise whole is taken, and what is wrong with it is seen
+        in a reader. <filename>tests/images.scaly</filename>
+        overwrites the rows of an image with an alpha channel and
+        holds that it is taken and that the document is
+        written.</para>
     </section>
 
     <section xml:id="dev-images-refused">
@@ -772,28 +899,40 @@ procedure resolution(data: Slice[u8], mutable across: ref[int], mutable down: re
         before the first number of the record is appended, and a new
         reason to refuse goes there too. What a refusal may leave
         behind is bytes in <property>image_data</property> -- the rows
-        of a PNG that turned out to have no palette, the content of a
+        of a PNG whose last chunk is missing, the content of a
         PDF whose resources were then refused. They are harmless:
         nothing is written from that buffer but what a record points
         to, and <function>clear</function> empties it.
         <filename>tests/images.scaly</filename> and
-        <filename>tests/forms.scaly</filename> hold the answers -1; in
-        both the refused files come last, so no test takes an image
-        after a refused one.</para>
+        <filename>tests/forms.scaly</filename> hold the answers -1.
+        <filename>tests/cut.scaly</filename> takes images after
+        refused ones, whose numbers go on without a gap, and
+        <filename>tests/boxes.scaly</filename> forms after a refused
+        PDF, whose content is the right one in the file.</para>
     </section>
 
     <section xml:id="dev-images-kind-first">
       <title>Whoever Reads a Record Asks Its Kind First</title>
-      <para><indexterm><primary>image record</primary><secondary>the fields a form uses otherwise</secondary></indexterm>Fields 5 to 8 of a record mean one thing for an image and
+      <para><indexterm><primary>image record</primary><secondary>the fields a form uses otherwise</secondary></indexterm>Fields 5 to 9 of a record mean one thing for an image and
         another for a form: components and bits, or a corner; a
-        palette, or resources. <function>write_image</function> ends
-        its branch for a form before it reads any of them as an
-        image's. Code that reads these fields -- a new kind of colour
+        palette, or resources; a soft mask, or the degrees of a turn.
+        Field 7 means a third thing for a JPEG.
+        <function>write_image</function> ends its branch for a form
+        before it reads any of them as an image's, and the functions
+        that answer a form's fields ask <function>is_form</function>
+        first. Code that reads these fields -- a new kind of colour
         space, a check of the palette -- does the same, or it takes the
-        corner of a page for a count of components. Fields 9 and 10 are 0 for a form on purpose: the count
-        of objects asks them for every record without asking the
-        kind. <filename>tests/forms.scaly</filename> holds what is
-        written for a form.</para>
+        corner of a page for a count of components. Whether there is a
+        palette or a soft mask is said by its length, in fields 8 and
+        10, and never by its place, which may hold something else.
+        Field 10 is 0 for a form on purpose: the count of objects asks
+        it for every record without asking the kind.
+        <filename>tests/forms.scaly</filename> and
+        <filename>tests/boxes.scaly</filename> hold what is written
+        for a form, <filename>tests/cut.scaly</filename> two JPEGs of
+        four components that differ in field 7, and
+        <filename>tests/nothing.scaly</filename> what is answered of a
+        form for a number that is none.</para>
     </section>
 
     <section xml:id="dev-images-direct">
@@ -817,7 +956,7 @@ procedure resolution(data: Slice[u8], mutable across: ref[int], mutable down: re
     </section>
 
     <section xml:id="dev-images-bounded">
-      <title>The Reader of PDF Objects Follows a Chain 32 Deep and No Further</title>
+      <title>The Reader of PDF Objects Goes So Deep and No Further</title>
       <para><indexterm><primary>circular references in a PDF</primary></indexterm>A PDF that comes from outside may refer in circles: an
         object that is a reference to itself, a node that is its own
         parent, a dictionary that holds itself. Every loop of
@@ -825,29 +964,184 @@ procedure resolution(data: Slice[u8], mutable across: ref[int], mutable down: re
         count for that: <function>resolve</function> follows 32
         references, <function>first_page</function> and
         <function>inherited</function> visit 32 nodes,
-        <function>copy_direct</function> goes 32 levels deep. A new
-        function that follows references gets a count as well. And
-        every reader compares its place with the length of the file
-        before it reads a byte, so a file that ends in the middle of a
-        value ends the reading there.</para>
-      <para>Two places read the byte at a place that
-        <function>resolve</function> answered without that comparison:
-        <function>media_box</function>, which looks for the bracket of
-        the box, and <function>add_pdf</function>, which looks whether
-        the content is an array. A file whose trailer stands before its first page and
-        that ends right behind the key
-        <literal>/MediaBox</literal> or <literal>/Contents</literal>
-        of that page stops the program there with an index out of
-        bounds; a file that is cut off with no trailer behind the cut,
-        as an ordinary file is, is refused. <filename>tests/forms.scaly</filename> gives the
-        reader one good file, one it must refuse and one that is no
-        PDF; no test gives it a damaged one.</para>
+        <function>copy_direct</function> goes 32 levels deep. An array
+        in an array needs no reference to go deep:
+        <function>skip_nested</function>, which passes over a value by
+        calling itself, enters <constant>PDF_NESTED_MOST</constant>, 256,
+        arrays and dictionaries one in the other and takes one that
+        would be the next to end where the file
+        does. Nothing behind such a value is found then, and a page
+        that has one in its dictionary is refused. A new
+        function that follows references or calls itself gets a count
+        as well. Without one a small file made for it has the program
+        go round for ever, or uses up the stack, which ends the
+        program where no answer can be given.
+        <filename>tests/boxes.scaly</filename> holds the bound of a
+        value passed over, with 256 arrays in one another,
+        which are taken, and with 257 and a million, which are refused. No test has
+        a file that refers in a circle, so the other counts are held
+        by none.</para>
+      <para><indexterm><primary><constant>PDF_COPIED_MOST</constant></primary></indexterm>A count of levels bounds how deep the reader goes, not how
+        much it writes. An array that names the next object ten times,
+        which does the same, makes ten times as much of every object.
+        The array and the reference each count as a level, so sixteen
+        such objects pass the count of 32: more values than any memory
+        holds, asked for by a file of a kilobyte or two. So
+        <function>copy_direct</function> has a second bound, on what
+        it writes: the copy of a page's resources may be
+        <constant>PDF_COPIED_MOST</constant>, 256, times as long as
+        the file, and a copy that grows beyond that ends with false.
+        The bound goes by the bytes handed over, as the bound of an
+        image with an alpha channel does
+        (<xref linkend="dev-images-cost"/>): what a file costs is a
+        multiple of its length, whatever it says of itself.
+        <filename>tests/boxes.scaly</filename> holds it with twelve
+        objects that each name the next ten times. The time the copy
+        takes is not bounded so closely: every reference is found by
+        reading through the file, so a large file with many
+        references in its resources is slow.</para>
+    </section>
+
+    <section xml:id="dev-images-whole-file">
+      <title>A File Is Taken Whole or Refused</title>
+      <para><indexterm><primary>image files</primary><secondary>cut short</secondary></indexterm>A file that was not copied to its end has a good head, and
+        a head is all the document needs to write a dictionary. But
+        the picture goes into the PDF unseen, and what a reader does
+        with half of one differs: a grey rest, an error, nothing. So
+        each procedure goes to the end the format has:
+        <function>add_png</function> to the chunk
+        <literal>IEND</literal>, <function>add_jpeg</function> through
+        the scans to the mark of the end of the image, and
+        <function>first_page</function> answers a page only if its
+        dictionary is closed. A page cut behind its MediaBox would
+        otherwise be a page without content, a white rectangle in
+        place of the drawing.</para>
+      <para>The same holds for what a reader cannot decode. A frame of
+        a JPEG that is lossless, arithmetically coded or of twelve
+        bits is refused, because the filter of a PDF does not have it:
+        the answer -1 reaches a program that can do something, the
+        message of a reader does not. None of this looks into the
+        compressed data (<xref linkend="dev-images-damaged"/>).
+        <filename>tests/cut.scaly</filename> hands over every
+        beginning of a JPEG and of three PNGs and holds that of each
+        only the whole file is taken, changes the kind and the
+        bits of a frame, and hands over a frame with its end mark and
+        no scan between them, which holds no picture and is refused; <filename>tests/boxes.scaly</filename> holds
+        that no beginning of a PDF that ends in its page's dictionary
+        is taken.</para>
+    </section>
+
+    <section xml:id="dev-images-cost">
+      <title>What an Image Costs Goes by Its Bytes, Not by Its Head</title>
+      <para><indexterm><primary>PNG</primary><secondary>with a head that says too much</secondary></indexterm><indexterm><primary><constant>PDF_DEFLATE_MOST</constant></primary></indexterm>Only an image with an alpha channel is unpacked, and as
+        many pixels are written for it as its head says, even where
+        its rows turn out to be damaged. A head is eight bytes that
+        say anything: a file of less than a hundred bytes that claims
+        6000 by 6000 pixels would have a document fill hundreds of
+        megabytes in <function>finish</function>. But DEFLATE cannot
+        make more than 1032 bytes of one, its longest copy of 258
+        bytes at two bits, and that is
+        <constant>PDF_DEFLATE_MOST</constant>. So
+        <function>add_png_alpha</function> refuses a file whose rows,
+        by its head, are more than 1032 times the bytes they are
+        packed in: they cannot be there. What is taken costs at most
+        in proportion to the bytes the caller handed over. The
+        comparison divides instead of multiplying the height, so that
+        no head makes it overflow. Code that comes to unpack another
+        kind of image asks the same before it takes one.
+        <filename>tests/cut.scaly</filename> writes 6000 by 6000 into
+        the head of a small image and holds the refusal. What is
+        written of a font has its bound by the same thought
+        (<xref linkend="dev-fonts-cost"/>).</para>
+    </section>
+
+    <section xml:id="dev-images-window">
+      <title>A Compressed Stream Sees Only What It Wrote Itself</title>
+      <para><indexterm><primary>DEFLATE</primary></indexterm>A compressed stream says <quote>copy from so far
+        back</quote>, and the decoder has two users that hand it
+        different arrays: <function>decode_alpha</function> an empty
+        one, <function>stream_data</function> the document's
+        <property>image_data</property>, where the images taken before
+        lie. So <function>run</function> notes in
+        <property>base</property> where the array ended, and a
+        distance that reaches back before that place is damage, as one
+        before the beginning of the array is. Compared with the length
+        of the array alone, a damaged content stream would copy bytes
+        of another image into a page, or come out differently with
+        what was taken before it: the same file would be refused in
+        one document and taken in another.
+        <filename>tests/boxes.scaly</filename> takes an image and then
+        a page whose content begins with a copy from before its own
+        beginning, and holds that it is refused.</para>
+    </section>
+
+    <section xml:id="dev-images-ends-anywhere">
+      <title>A PDF May End Anywhere, So Every Place Is Asked for Before It Is Read</title>
+      <para><indexterm><primary>PDF files</primary><secondary>that end early</secondary></indexterm>The readers of <classname>PdfObjects</classname> answer
+        places, and a place may be the end of the file:
+        <function>skip_space</function> and
+        <function>resolve</function> answer it where nothing follows.
+        It is not 0, which means <quote>not found</quote>, and a byte
+        read there stops the program. So whoever has a place from one
+        of them compares it with the length of the file before
+        reading, as <function>four</function> does for a box and
+        <function>add_pdf</function> for the content, and a function
+        that answers a place answers none beyond the end:
+        <function>skip_value</function> takes care of it for a string
+        that is not closed. New code asks both, 0 and the
+        length. A number is read through
+        <function>number_at</function>, which follows a reference and
+        answers false for one that names no object: place 0 is the
+        beginning of the file, where a number could be read that is
+        nobody's. <filename>tests/boxes.scaly</filename> holds it with
+        a MediaBox whose height is such a reference.</para>
+      <para>An ordinary file that is cut has lost its trailer, which
+        is at its end, and is refused before any of this matters. The
+        test therefore writes a file with the trailer first:
+        <filename>tests/boxes.scaly</filename> hands every beginning
+        of it to <function>probe</function>,
+        <function>pdf_size</function> and
+        <function>add_pdf</function>, and writes a document with each
+        that is taken. <filename>tests/cut.scaly</filename> does so
+        with <filename>tests/data/box.pdf</filename>.</para>
+    </section>
+
+    <section xml:id="dev-images-last-object">
+      <title>Of Two Objects With One Number the Last Counts</title>
+      <para><indexterm><primary>PDF files</primary><secondary>changed by appending</secondary></indexterm>A program may save a changed PDF by writing the changed
+        objects and a new trailer behind the old file. The file then
+        has the old page and the new one under one number.
+        <function>first_page</function> takes the last trailer, and
+        <function>object_at</function> goes through the whole file and
+        answers the last object of a number; the two belong together.
+        A search that stopped at the first would be faster and would
+        show the page as it was before the change, which nobody
+        notices who does not know the file.
+        <filename>tests/boxes.scaly</filename> holds it with a page
+        that is appended again with another box.</para>
+    </section>
+
+    <section xml:id="dev-images-shown">
+      <title>A Page Is Taken as a Reader Shows It</title>
+      <para><indexterm><primary>form</primary><secondary>shown as its page is</secondary></indexterm>Whoever gives a PDF as a picture has seen it in a reader,
+        cut to its CropBox and turned as its
+        <literal>/Rotate</literal> says. So the form has the box and
+        the turn of <function>page_box</function>, and
+        <function>pdf_size</function> and <function>probe</function>
+        answer the size after the turn, since a program computes the
+        rectangle for <function>image</function> from it. The two go
+        together: a size that is not turned with a matrix that is, or
+        the other way round, gives a drawing stretched into the wrong
+        shape. <filename>tests/boxes.scaly</filename> holds the size
+        and the matrix of a page with a CropBox and of one turned by
+        90 degrees, and the matrices of pages turned by 180 and
+        270.</para>
     </section>
   </section>
 
   <section xml:id="dev-images-tests">
     <title>The Tests That Hold the Images</title>
-    <para>Two test programs hold this chapter's code; how they are
+    <para>Four test programs hold this chapter's code; how they are
       run is said in <xref linkend="dev-testing"/>.</para>
     <variablelist>
       <varlistentry>
@@ -877,10 +1171,35 @@ procedure resolution(data: Slice[u8], mutable across: ref[int], mutable down: re
             that part of the decoder.</para>
         </listitem>
       </varlistentry>
+      <varlistentry>
+        <term><filename>tests/boxes.scaly</filename></term>
+        <listitem>
+          <para><indexterm><primary><filename>tests/boxes.scaly</filename></primary></indexterm>Writes its PDFs itself: a page that is appended again, a
+            box named by its other corners and one with a number in an
+            object that is not there, arrays nested deep,
+            resources that swell, a turn that is none, a
+            filter in an array and one with a predictor, a CropBox,
+            the three turns with their matrices, a file that ends
+            anywhere, and a compressed content that reaches back
+            before its beginning.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>tests/cut.scaly</filename></term>
+        <listitem>
+          <para><indexterm><primary><filename>tests/cut.scaly</filename></primary></indexterm>Hands over every beginning of a JPEG, three PNGs, a PDF
+            and two fonts, and writes a document with each that is
+            taken; then a PNG whose head says too much, the kinds of
+            frames of a JPEG, a frame without a scan, and two JPEGs of four components, made
+            in the test, with the segment of Adobe's programs and
+            without.</para>
+        </listitem>
+      </varlistentry>
     </variablelist>
-    <para>Neither test has a JPEG with four components, a PNG of
-      sixteen bits, a PDF whose content lies in several streams, or a
-      stored block for the decoder. The rows of the one PNG with an
+    <para>No test has a PNG of sixteen bits, a PDF whose content lies
+      in several streams, or a stored block for the decoder. The JPEGs
+      of four components are segments without a picture, so that their
+      colours are right is seen in a reader. The rows of the one PNG with an
       alpha channel use two of the five filters, Sub and Up; it is in
       colour, its data is one chunk, and it is not opaque: grey with
       an alpha channel, rows in several chunks and an alpha channel
