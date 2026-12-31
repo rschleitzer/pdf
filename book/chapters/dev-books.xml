@@ -20,7 +20,7 @@
       head of the set and named where it stands. A chapter file is the
       chapter element alone, without a declaration of its own. Beside
       the set lies the same set in German,
-      <filename role="made">book/pdf-book.de.xml</filename>
+      <filename>book/pdf-book.de.xml</filename>
       (<xref linkend="dev-books-languages"/>).</para>
     <variablelist>
       <varlistentry>
@@ -459,7 +459,7 @@ DAZZLE=<replaceable>dazzle</replaceable> book/tools/set.sh html <replaceable>out
     <title>A Set in Another Language</title>
     <para><indexterm><primary>languages of the books</primary></indexterm>The books are in English and in German. A set in another
       language is a second document beside the first,
-      <filename role="made">book/pdf-book.de.xml</filename> for
+      <filename>book/pdf-book.de.xml</filename> for
       German, with its chapters in
       <filename role="made">book/chapters/de/</filename> and their
       templates in <filename role="made">book/src/de/</filename>,

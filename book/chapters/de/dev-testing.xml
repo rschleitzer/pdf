@@ -4,10 +4,10 @@
     Paket: zwanzig Programme, von denen jedes etwas erzeugt und eine Zeile
     ausgibt, zwei Prüfungen, ob Dateien des Repositorys das sind, was sie
     sein sollen, und ein Test der zweiten dieser Prüfungen. Zwei Werkzeuge
-    generieren, was niemand von Hand schreiben sollte. Und die Programme
+    erzeugen, was niemand von Hand schreiben sollte. Und die Programme
     dieser Bücher sind eine zweite Suite neben der ersten. Dieses Kapitel
-    sagt, wie jeder dieser Teile arbeitet und was davon nach einer
-    Änderung fällig ist.</para>
+    sagt, wie jeder dieser Teile arbeitet und was davon nach einer Änderung
+    fällig ist.</para>
 
   <section xml:id="dev-testing-run">
     <title>Ein einziges Skript</title>
@@ -25,10 +25,10 @@ SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
       <listitem>
         <para>Jede Datei <filename>tests/*.scaly</filename> wird mit
           <command>scaly build</command> in ein temporäres Verzeichnis
-          gebaut und ausgeführt. Ein Test ist bestanden, wenn er mit
-          Status 0 endet und die Zeile, die er ausgegeben hat, Zeichen für
-          Zeichen die Zeile ist, die in seinem Quelltext hinter
-          <literal>; Expected:</literal> (erwartet) steht.</para>
+          gebaut und ausgeführt. Ein Test gelingt, wenn er mit Status 0
+          endet und die Zeile, die er ausgegeben hat, Zeichen für Zeichen
+          die Zeile ist, die in seinem Quelltext hinter <literal>;
+          Expected:</literal> (erwartet) steht.</para>
       </listitem>
       <listitem>
         <para><command>python3 tools/metrics.py --check</command>: Die
@@ -42,12 +42,11 @@ SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
           geändert, und die Nummer der Version, an der gearbeitet wird,
           gibt deren Änderungen nicht zu gering an
           (<xref linkend="dev-change"/>). Das Skript gibt eine Zeile aus
-          und endet mit einem Status: <literal>PASS</literal> (bestanden)
-          und 0; <literal>FAIL</literal> (fehlgeschlagen) und 1 für jeden
-          der beiden Befunde des Befehls, in dessen eigenen Worten;
+          und endet mit einem Status: <literal>PASS</literal> (gelungen) und
+          0; <literal>FAIL</literal> (fehlgeschlagen) und 1 für jeden der
+          beiden Befunde des Befehls, in dessen eigenen Worten;
           <literal>SKIP</literal> (übersprungen) und 3, wenn der Befehl
-          nicht fragen konnte
-          (<xref linkend="dev-testing-skip"/>).</para>
+          nicht fragen konnte (<xref linkend="dev-testing-skip"/>).</para>
       </listitem>
       <listitem>
         <para><indexterm significance="preferred"><primary><filename>tests/published-test.sh</filename></primary></indexterm><filename>tests/published-test.sh</filename> prüft dieses
@@ -68,14 +67,13 @@ SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
       </listitem>
     </orderedlist>
     <para>Die Zeile <literal>pdf:</literal> mit den beiden Zahlen zählt,
-      was bestanden hat und was fehlgeschlagen ist. Jeder Fehlschlag hat
-      darunter eine eigene Zeile: der Test, wie er endete und was er
-      anstelle des Erwarteten ausgab. Der Status ist 0, wenn nichts
-      fehlgeschlagen ist. In einer Kopie des Quellbaums, die kein
-      Git-Repository ist, lautet die Zahl 22: die zwanzig Programme, die
-      Breitentabelle und der Test der Prüfung. Die Prüfung selbst wird
-      dort namentlich übersprungen; kann sie fragen, ist sie die
-      dreiundzwanzigste.</para>
+      was gelungen und was fehlgeschlagen ist. Jeder Fehlschlag hat darunter
+      eine eigene Zeile: der Test, wie er endete und was er anstelle des
+      Erwarteten ausgab. Der Status ist 0, wenn nichts fehlgeschlagen ist.
+      In einer Kopie des Quellbaums, die kein Git-Repository ist, lautet die
+      Zahl 22: die zwanzig Programme, die Breitentabelle und der Test der
+      Prüfung. Die Prüfung selbst wird dort namentlich übersprungen; kann
+      sie fragen, ist sie die dreiundzwanzigste.</para>
     <para><indexterm><primary>Arbeitsverzeichnis eines Builds</primary></indexterm>Beim Bauen muss die Wurzel des Repositorys das
       Arbeitsverzeichnis sein, und dafür sorgt das Skript: Deklariert ein
       Programm ein Paket ohne Adresse, findet das Scaly-Werkzeug es im
@@ -263,10 +261,9 @@ SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
       Speicherverwaltung ein, in der jedes Stück Speicher, das
       zurückgegeben wird, zuerst überschrieben wird. Ein Programm, das
       Speicher liest, der ihm nicht mehr gehört, schlägt dann genau an
-      dieser Stelle fehl, statt nur deshalb zu bestehen, weil die alten
-      Bytes zufällig noch da waren. Bei Slices von Puffern, die wachsen,
-      ist das der Fehler,
-      der in diesem Code am ehesten vorkäme.</para>
+      dieser Stelle fehl, statt nur deshalb zu gelingen, weil die alten
+      Bytes zufällig noch da waren. Bei Slices von Puffern, die wachsen, ist
+      das der Fehler, der in diesem Code am ehesten vorkäme.</para>
   </section>
 
   <section xml:id="dev-testing-tools">
@@ -384,16 +381,15 @@ SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
 
     <section xml:id="dev-testing-expected">
       <title>Ein Test sagt an seinem Anfang, was seine Zeile bedeutet</title>
-      <para>Die erwartete Zeile eines Tests ist eine Reihe von Wörtern und
-        Zahlen. Lesbar bleibt sie auch nach einem Jahr durch den Kommentar
-        darüber: Er nennt jedes Wort der Zeile und sagt, was die Zahl
-        dahinter ist und warum sie so lautet.
-        <filename>tests/lines.scaly</filename> leitet jede seiner Höhen
-        aus den Werten ab, die <filename>tools/tinyfont.py</filename> in
-        die Schrift geschrieben hat. Kommt zu einem Test eine Prüfung
-        hinzu, kommt sie auch in diesen Kommentar. Eine Zahl in einer
-        erwarteten Zeile, die niemand herleiten kann, wird auch
-        niemand zu ändern wagen.</para>
+      <para><indexterm><primary>Tests</primary><secondary>die erwartete Zeile</secondary></indexterm>Die erwartete Zeile eines Tests ist eine Reihe von Wörtern und Zahlen.
+        Lesbar bleibt sie auch nach einem Jahr durch den Kommentar darüber:
+        Er nennt jedes Wort der Zeile und sagt, was die Zahl dahinter ist
+        und warum sie so lautet. <filename>tests/lines.scaly</filename>
+        leitet jede seiner Höhen aus den Werten ab, die
+        <filename>tools/tinyfont.py</filename> in die Schrift geschrieben
+        hat. Kommt zu einem Test eine Prüfung hinzu, kommt sie auch in
+        diesen Kommentar. Eine Zahl in einer erwarteten Zeile, die niemand
+        herleiten kann, wird auch niemand zu ändern wagen.</para>
     </section>
 
     <section xml:id="dev-testing-fonts-written">
@@ -420,21 +416,20 @@ SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
     </section>
 
     <section xml:id="dev-testing-generated">
-      <title>Die Breitentabelle wird generiert, nie bearbeitet</title>
+      <title>Die Breitentabelle wird erzeugt, nie bearbeitet</title>
       <para>Im Kopf von
         <filename>packages/pdf/0.2.0/pdf/Metrics.scaly</filename> steht,
-        dass die Datei generiert ist. Scheint eine Breite falsch,
-        wird sie in der Metrikdatei der Schrift nachgeschlagen; soll die
-        Tabelle eine andere Form bekommen, wird
-        <filename>tools/metrics.py</filename> geändert und dann
-        ausgeführt. Die Prüfung in <filename>tests/run.sh</filename>
-        schlägt fehl, wenn die Tabelle von Hand angetastet wurde, und
-        ebenso, wenn der Generator geändert, aber nicht ausgeführt
-        wurde.</para>
+        dass die Datei erzeugt ist. Scheint eine Breite falsch, wird sie in
+        der Metrikdatei der Schrift nachgeschlagen; soll die Tabelle eine
+        andere Form bekommen, wird <filename>tools/metrics.py</filename>
+        geändert und dann ausgeführt. Die Prüfung in
+        <filename>tests/run.sh</filename> schlägt fehl, wenn die Tabelle von
+        Hand angetastet wurde, und ebenso, wenn der Generator geändert, aber
+        nicht ausgeführt wurde.</para>
     </section>
 
     <section xml:id="dev-testing-skip">
-      <title>Was sich nicht fragen lässt, wird namentlich übersprungen und gilt nie als bestanden</title>
+      <title>Was sich nicht fragen lässt, wird namentlich übersprungen und gilt nie als gelungen</title>
       <para><indexterm><primary>SKIP</primary></indexterm>Die Prüfung der veröffentlichten Versionen fragt das
         Remote-Repository, <literal>origin</literal>, was dort
         veröffentlicht ist, und das geht nicht immer: Vielleicht gibt es
@@ -443,37 +438,36 @@ SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
         <filename>tests/published.sh</filename> eine Zeile aus, die mit
         <literal>SKIP publish --check</literal> beginnt und den Grund
         nennt, und <filename>tests/run.sh</filename> gibt diese Zeile
-        weiter und zählt weder einen bestandenen noch einen
-        fehlgeschlagenen Test. Eine Prüfung, die nicht laufen konnte, wird
-        genannt; zu den bestandenen zählt sie nicht. Eine Kopie des
-        Quellbaums, die kein Repository ist, fragt niemanden und wird auf
-        diese Weise übersprungen. Auch
-        <filename>tests/published-test.sh</filename> wird namentlich
-        übersprungen, wenn es kein git gibt oder das Werkzeug kein
-        <command>scaly next</command> kennt – es sei denn, eine Antwort,
-        nach der es auch ohne diesen Befehl fragen konnte, war falsch: Das
-        ist ein Fehlschlag. Und
+        weiter und zählt weder einen gelungenen noch einen fehlgeschlagenen
+        Test. Eine Prüfung, die nicht laufen konnte, wird genannt; zu den
+        gelungenen zählt sie nicht. Eine Kopie des Quellbaums, die kein
+        Repository ist, fragt niemanden und wird auf diese Weise
+        übersprungen. Auch <filename>tests/published-test.sh</filename> wird
+        namentlich übersprungen, wenn es kein git gibt oder das Werkzeug
+        kein <command>scaly next</command> kennt – es sei denn, eine
+        Antwort, nach der es auch ohne diesen Befehl fragen konnte, war
+        falsch: Das ist ein Fehlschlag. Und
         <filename>book/examples/run.sh</filename> hält es ebenso mit einem
         Befehl, der etwas braucht, was der Rechner nicht hat. Wer ein
         Ergebnis liest, liest die Zeilen über der Zahl mit.</para>
       <para><indexterm><primary>Status der Veröffentlichungsprüfung</primary></indexterm>Die andere Hälfte der Regel ist ebenso streng: Eine Antwort
         zu bekommen ist etwas anderes, als nicht fragen zu können. Der
         Befehl endet mit Status 1, wenn er etwas gefunden hat: ein
-        veröffentlichtes Verzeichnis oder eine Zeile des
-        Registers, die nicht mehr so ist, wie sie war, oder eine Nummer,
-        die zu gering angibt, was die Version, an der gearbeitet wird, an
-        den Deklarationen geändert hat. Konnte er nicht fragen, endet er
-        mit einem anderen Status. (Ein Werkzeug, das den Befehl nicht
-        kennt, endet ebenfalls mit 1; an seinen Worten lässt sich das von
-        einem Befund unterscheiden.) Übersprungen wird nur, was sich nicht
-        fragen ließ; jeder Befund lässt die Suite fehlschlagen, mit den
-        ersten beiden Zeilen, die der Befehl ausgibt, als Meldung. Ein
-        Skript, das einen Befund so behandelte, als hätte der Befehl nicht
-        fragen können, würde ihn zwischen den Zeilen ausgeben, die niemand
-        als Fehlschläge liest, und mit Status 0 enden.
-        <filename>tests/published-test.sh</filename> sichert beide
-        Hälften: zwei Befunde, bei denen die Prüfung fehlschlagen muss, zwei
-        Zustände, bei denen sie bestehen muss, und eine Kopie, bei der sie
+        veröffentlichtes Verzeichnis oder eine Zeile der Liste der
+        veröffentlichten Versionen, wenn sie nicht mehr so sind, wie sie
+        waren, oder eine Nummer, die zu gering angibt, was die Version, an
+        der gearbeitet wird, an den Deklarationen geändert hat. Konnte er
+        nicht fragen, endet er mit einem anderen Status. (Ein Werkzeug, das
+        den Befehl nicht kennt, endet ebenfalls mit 1; an seinen Worten
+        lässt sich das von einem Befund unterscheiden.) Übersprungen wird
+        nur, was sich nicht fragen ließ; jeder Befund lässt die Suite
+        fehlschlagen, mit den ersten beiden Zeilen, die der Befehl ausgibt,
+        als Meldung. Ein Skript, das einen Befund so behandelte, als hätte
+        der Befehl nicht fragen können, würde ihn zwischen den Zeilen
+        ausgeben, die niemand als Fehlschläge liest, und mit Status 0 enden.
+        <filename>tests/published-test.sh</filename> sichert beide Hälften:
+        zwei Befunde, bei denen die Prüfung fehlschlagen muss, zwei
+        Zustände, bei denen sie gelingen muss, und eine Kopie, bei der sie
         übersprungen werden muss.</para>
     </section>
 

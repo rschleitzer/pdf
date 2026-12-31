@@ -124,7 +124,7 @@
         wird in den Dateien einer veröffentlichten Version nie etwas
         geändert, nicht einmal ein Kommentar.</para>
       <para>Der Quellbaum enthält ein einziges Verzeichnis. Solange dessen
-        Version keine Zeile im Register hat, ist sie die Version, an der
+        Version keine Zeile in dieser Liste hat, ist sie die Version, an der
         gearbeitet wird, und Änderungen kommen hinein. Ist sie
         veröffentlicht, beginnt mit der ersten Änderung danach die nächste
         Version:</para>
@@ -145,7 +145,7 @@
         sich verlangen: Ein Build nimmt sie von der Spitze des
         Hauptbranches und behält, was er geholt hat, bis sein Benutzer
         eine Aktualisierung verlangt. Jeder hochgeladene Commit ist also
-        einer, mit dem jemand bauen kann, und bei jedem von ihnen bestehen
+        einer, mit dem jemand bauen kann, und bei jedem von ihnen gelingen
         die Tests.</para>
     </section>
 
@@ -245,14 +245,13 @@
         <para>die das Remote-Repository, <literal>origin</literal>, wenn
           kein anderes genannt ist, danach fragt, was dort veröffentlicht
           ist. Sie meldet, ob ein veröffentlichtes Verzeichnis oder eine
-          Zeile des Registers nicht mehr so ist, wie sie war, und ob die
-          Nummer der neuen Version die Änderungen an ihren Deklarationen
-          zu gering angibt. Jeder dieser Befunde lässt die Tests
-          fehlschlagen (<xref linkend="dev-testing-skip"/>). Geben die
-          Tests eine Zeile aus, die mit <literal>SKIP publish
-          --check</literal> beginnt, ist die Prüfung nicht gelaufen und
-          wird vor dem Veröffentlichen dort nachgeholt, wo sie fragen
-          kann.</para>
+          Zeile der Liste nicht mehr so ist, wie sie war, und ob die Nummer
+          der neuen Version die Änderungen an ihren Deklarationen zu gering
+          angibt. Jeder dieser Befunde lässt die Tests fehlschlagen
+          (<xref linkend="dev-testing-skip"/>). Geben die Tests eine Zeile
+          aus, die mit <literal>SKIP publish --check</literal> beginnt, ist
+          die Prüfung nicht gelaufen und wird vor dem Veröffentlichen dort
+          nachgeholt, wo sie fragen kann.</para>
       </listitem>
       <listitem>
         <para><filename>README.md</filename> und die Bücher sagen, was die
@@ -261,24 +260,23 @@
           <tag>releaseinfo</tag> in
           <filename>book/pdf-book.xml</filename>, eine für die Reihe und
           eine für jedes Buch, und dieselben vier in der deutschen Reihe,
-          <filename role="made">book/pdf-book.de.xml</filename>.</para>
+          <filename>book/pdf-book.de.xml</filename>.</para>
       </listitem>
       <listitem>
         <para>In der Wurzel des Repositorys:</para>
         <programlisting language="sh">scaly publish</programlisting>
         <para>Das Scaly-Werkzeug schreibt die Zeile der neuen Version in
           <filename>packages/pdf/published</filename> – die Version, den
-          Commit an der Spitze, den Git-Tree des Verzeichnisses –, legt
-          für das Register einen Commit an und lädt beide Commits
-          hoch.</para>
+          Commit an der Spitze, den Git-Tree des Verzeichnisses –, legt für
+          die Liste einen Commit an und lädt beide Commits hoch.</para>
       </listitem>
     </orderedlist>
     <para>Es ist kein Archiv zu bauen und keine Datei hochzuladen: Ein
-      Paket wird mit git aus seinem Repository geholt, und erst durch das
-      Register wird aus einer Version eine, die bleibt. Das Verzeichnis
-      einer veröffentlichten Version darf aus dem Quellbaum verschwinden,
-      wenn die nächste beginnt; der Commit, den das Register nennt,
-      enthält es weiterhin.</para>
+      Paket wird mit git aus seinem Repository geholt, und erst durch diese
+      Liste wird aus einer Version eine, die bleibt. Das Verzeichnis einer
+      veröffentlichten Version darf aus dem Quellbaum verschwinden, wenn die
+      nächste beginnt; der Commit, den die Liste nennt, enthält es
+      weiterhin.</para>
     <para>Die Handbücher auf der Website von Scaly setzt ein Skript des
       Scaly-Repositorys aus dem, was in diesem Repository in Commits
       festgehalten ist. Ist eine Version veröffentlicht, werden sie neu

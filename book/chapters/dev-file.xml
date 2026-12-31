@@ -274,7 +274,8 @@ startxref
     <title>How Values Are Spelled</title>
     <para><indexterm><primary>spelling of values</primary></indexterm>The last part of the module is a handful of procedures that
       append one value to a buffer, the content or the file. Every value
-      that is written goes through them:</para>
+      that is written goes through them, but for the style of a page label
+      (<xref linkend="dev-file-escaped"/>):</para>
     <variablelist>
       <varlistentry>
         <term><function>put_int</function>, <function>put_padded</function></term>
@@ -299,8 +300,8 @@ startxref
         <listitem>
           <para><indexterm><primary><function>put_fraction</function></primary></indexterm>a quotient of two numbers with up to six places, cut off
             and not rounded: the kerning between two pieces of a run,
-            and the matrix of a form, which needs more than three
-            places.</para>
+            and the matrix of a form (<xref linkend="dev-images-form"/>),
+            which needs more than three places.</para>
         </listitem>
       </varlistentry>
       <varlistentry>

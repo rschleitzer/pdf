@@ -152,7 +152,9 @@
       transparent throughout, and shows nothing.</para>
     <para><indexterm><primary>palette</primary></indexterm>The transparency a PNG with a palette may give to single
       colours of the palette is not read: such an image is taken, and
-      all its colours are solid.</para>
+      all its colours are solid. Nor is the one colour read that a PNG
+      in grey or in colour without an alpha channel may name as
+      transparent.</para>
   </section>
 
   <section xml:id="ref-images-pdf">

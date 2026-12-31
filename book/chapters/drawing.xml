@@ -112,7 +112,7 @@ doc.write(String("drawing.pdf"))</programlisting>
 
   <section xml:id="drawing-turned">
     <title>Text Up the Page</title>
-    <para><indexterm><primary><function>turn</function></primary></indexterm><indexterm><primary><function>save</function></primary></indexterm><indexterm><primary><function>restore</function></primary></indexterm><indexterm><primary>graphics state</primary></indexterm>The label of the upright axis is ordinary text, placed while
+    <para><indexterm><primary><function>turn</function></primary></indexterm><indexterm><primary><function>save</function></primary></indexterm><indexterm><primary><function>restore</function></primary></indexterm><indexterm><primary>graphics state</primary></indexterm><indexterm><primary>turned text</primary></indexterm>The label of the upright axis is ordinary text, placed while
       the page is turned. <function>turn</function> takes a point, an
       angle and two scales: whatever is drawn after it is scaled about
       the point, across and down, in thousandths -- 1000 is as it is
@@ -202,7 +202,7 @@ doc.write(String("drawing-paths.pdf"))</programlisting>
       <varlistentry>
         <term><function>end_path</function></term>
         <listitem>
-          <para>paints it: whether it is filled, whether its line is
+          <para><indexterm><primary>even-odd rule</primary></indexterm>paints it: whether it is filled, whether its line is
             drawn, and by which rule the inside is told from the
             outside. With the last argument true it is the even-odd
             rule, by which a piece inside another piece is a hole,
@@ -217,7 +217,8 @@ doc.write(String("drawing-paths.pdf"))</programlisting>
       place of both colours of the path, and ends with it as well: the
       program sets it again for what comes after. The points and
       <function>end_path</function> belong to a path that was begun;
-      without one they do nothing.</para>
+      without one they do nothing. <xref linkend="ref-document-paths"/>
+      says what holds for a path in full.</para>
   </section>
 
   <section xml:id="drawing-clip">

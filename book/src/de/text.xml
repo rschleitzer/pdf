@@ -115,7 +115,8 @@
       paar Zeichen, die einem von diesen ähnlich sehen, werden durch
       dieses ersetzt (ein Minuszeichen durch den Bindestrich, ein schmales
       Leerzeichen durch das Leerzeichen). Für jedes andere Zeichen wird ein Fragezeichen
-      gesetzt und auch gemessen. Ob eine Schrift ein Zeichen hat, sagt
+      gesetzt und auch gemessen. Die vollständige Liste steht in
+      <xref linkend="ref-font-characters"/>. Ob eine Schrift ein Zeichen hat, sagt
       <function>has_character</function> im Voraus:</para>
     <programlisting language="scaly">@@file 03-text/text-characters.scaly@@</programlisting>
     <screen>@@exp 03-text/text-characters.out@@</screen>

@@ -73,7 +73,7 @@
 
   <section xml:id="navigation-labels">
     <title>Page Labels</title>
-    <para><indexterm><primary><function>add_page_label</function></primary></indexterm><indexterm><primary>page labels</primary></indexterm>A reader numbers the pages of a file 1, 2, 3 unless the file
+    <para><indexterm><primary><function>add_page_label</function></primary></indexterm><indexterm><primary>page labels</primary></indexterm><indexterm><primary>page numbers</primary><see>page labels</see></indexterm>A reader numbers the pages of a file 1, 2, 3 unless the file
       says otherwise. A book whose contents have roman numbers and
       whose text begins at 1 says so with page labels.
       <function>add_page_label</function> takes the page from which a
@@ -90,7 +90,8 @@
       1 and 2. The labels are for a reader's page field, where a reader
       that knows them shows them in place of the plain count; they are not
       printed on the page, which is the program's to do with
-      <function>text</function>.</para>
+      <function>text</function>. What each of these calls does at its
+      edges is said in <xref linkend="ref-document-navigation"/>.</para>
   </section>
 
   <section xml:id="navigation-file">

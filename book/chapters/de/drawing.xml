@@ -119,7 +119,7 @@ doc.write(String("drawing.pdf"))</programlisting>
 
   <section xml:id="drawing-turned">
     <title>Text, der von unten nach oben läuft</title>
-    <para><indexterm><primary><function>turn</function></primary></indexterm><indexterm><primary><function>save</function></primary></indexterm><indexterm><primary><function>restore</function></primary></indexterm><indexterm><primary>Grafikzustand</primary></indexterm>Die Beschriftung der senkrechten Achse ist gewöhnlicher Text,
+    <para><indexterm><primary><function>turn</function></primary></indexterm><indexterm><primary><function>save</function></primary></indexterm><indexterm><primary><function>restore</function></primary></indexterm><indexterm><primary>Grafikzustand</primary></indexterm><indexterm><primary>gedrehter Text</primary></indexterm>Die Beschriftung der senkrechten Achse ist gewöhnlicher Text,
       der gesetzt wird, während die Seite gedreht ist.
       <function>turn</function> erwartet einen Punkt, einen Winkel und
       zwei Maßstäbe: Alles, was danach gezeichnet wird, wird von diesem
@@ -216,7 +216,7 @@ doc.write(String("drawing-paths.pdf"))</programlisting>
       <varlistentry>
         <term><function>end_path</function></term>
         <listitem>
-          <para>malt ihn aus. Die Argumente bestimmen, ob er gefüllt
+          <para><indexterm><primary>Gerade-ungerade-Regel</primary></indexterm>malt ihn aus. Die Argumente bestimmen, ob er gefüllt
             wird, ob seine Linie gezeichnet wird und nach welcher Regel
             innen und außen unterschieden werden. Ist das letzte
             Argument wahr, gilt die Gerade-ungerade-Regel: Ein Teilstück
@@ -233,7 +233,8 @@ doc.write(String("drawing-paths.pdf"))</programlisting>
       beider Farben des Pfads und gilt auch nur bis zu seinem Ende: Für
       alles Weitere legt das Programm sie noch einmal fest. Die Punkte und
       <function>end_path</function> gehören zu einem begonnenen Pfad;
-      ohne ihn tun sie nichts.</para>
+      ohne ihn tun sie nichts. Alles, was für einen Pfad gilt, steht in
+      <xref linkend="ref-document-paths"/>.</para>
   </section>
 
   <section xml:id="drawing-clip">

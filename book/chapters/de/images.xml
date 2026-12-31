@@ -83,8 +83,8 @@ the photograph: 40 by 20 pixels</screen>
     </variablelist>
     <para><indexterm><primary>Transparenz</primary></indexterm><indexterm><primary>Alphakanal</primary></indexterm>Ein PNG kann für jedes Pixel angeben, wie viel von dem
       durchscheint, was darunter liegt; das ist sein Alphakanal. Das
-      Paket übernimmt ihn in die Datei. Das Programm muss dafür nur eines
-      tun: das Bild nach dem platzieren, was darunter liegen soll.</para>
+      Paket übernimmt ihn in die Datei. Das Programm muss das Bild dafür
+      nur nach allem platzieren, was darunter liegen soll.</para>
     <screen>version 1.4
 bytes 5321 sum 49952
 pages 1
@@ -200,7 +200,8 @@ form in object 3: box 0 0 20 14, 71 bytes of content</screen>
       <filename>tests/data/stream-resource.pdf</filename>, deren Seite
       ein eigenes Bild enthält, gehört nicht dazu. Und ein PNG, das
       <function>add_jpeg</function> übergeben wird, ist kein JPEG. In
-      jedem dieser Fälle ist die Antwort -1. Ein Programm prüft die
+      jedem dieser Fälle ist die Antwort -1; die ganze Liste steht in
+      <xref linkend="ref-images-refused"/>. Ein Programm prüft die
       Nummer, bevor es weitermacht: Für eine Nummer, zu der es kein Bild
       gibt, platziert <function>image</function> nichts, und
       <function>image_width</function> und

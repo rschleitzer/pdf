@@ -6,13 +6,13 @@
     <citetitle>Benutzerhandbuch</citetitle> gesehen haben und ungefähr
     wissen, was eine PDF-Datei ist. Es setzt nicht voraus, dass Sie je in
     eine Schriftdatei oder ein PNG hineingesehen haben. Dieses erste
-    Kapitel ist die Landkarte: wo alles liegt, welche Module es gibt und
-    die eine Art, auf die überall Daten gehalten werden.</para>
+    Kapitel ist die Landkarte: wo alles liegt, welche Module es gibt und auf
+    welche eine Art überall Daten gehalten werden.</para>
 
   <section xml:id="dev-overview-layout">
     <title>Das Repository</title>
     <para><indexterm><primary>Verzeichnisse des Repositorys</primary></indexterm>Das Repository enthält ein einziges Paket, seine Tests, die
-      Werkzeuge, die zwei Arten seiner Dateien generieren, und diese
+      Werkzeuge, die zwei Arten seiner Dateien erzeugen, und diese
       Bücher:</para>
     <variablelist>
       <varlistentry>
@@ -30,11 +30,10 @@
       <varlistentry>
         <term><filename>packages/pdf/published</filename></term>
         <listitem>
-          <para><indexterm><primary><filename>packages/pdf/published</filename></primary></indexterm>das Register der veröffentlichten Versionen: für jede
-            eine Zeile mit ihrer Nummer, dem Commit, mit dem sie
-            veröffentlicht wurde, und dem Git-Tree ihres Verzeichnisses.
-            Das Scaly-Werkzeug schreibt das Register; eine Zeile darin
-            ändert sich nicht mehr.</para>
+          <para><indexterm><primary><filename>packages/pdf/published</filename></primary></indexterm>die Liste der veröffentlichten Versionen: für jede eine Zeile mit
+            ihrer Nummer, dem Commit, mit dem sie veröffentlicht wurde, und
+            dem Git-Tree ihres Verzeichnisses. Das Scaly-Werkzeug schreibt
+            die Liste; eine Zeile darin ändert sich nicht mehr.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -51,11 +50,11 @@
       <varlistentry>
         <term><filename>tools/</filename></term>
         <listitem>
-          <para><filename>tools/metrics.py</filename> generiert die
-            Breitentabelle der Standardschriften aus den Metrikdateien
-            von Adobe in <filename>tools/afm/</filename>, und
-            <filename>tools/tinyfont.py</filename> schreibt die
-            Schriften der Tests.</para>
+          <para><filename>tools/metrics.py</filename> erzeugt die
+            Breitentabelle der Standardschriften aus den Metrikdateien von
+            Adobe in <filename>tools/afm/</filename>, und
+            <filename>tools/tinyfont.py</filename> schreibt die Schriften
+            der Tests (<xref linkend="dev-testing-tools"/>).</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -97,7 +96,7 @@
             <entry><filename>packages/pdf/0.2.0/pdf/Metrics.scaly</filename></entry>
             <entry>keiner: zwei Tabellen</entry>
             <entry>die Breiten der Standardschriften und die Zeichen auf
-              den oberen Codes ihrer Kodierung; generiert</entry>
+              den oberen Codes ihrer Kodierung; erzeugt</entry>
           </row>
           <row>
             <entry><filename>packages/pdf/0.2.0/pdf/Font.scaly</filename></entry>
@@ -318,13 +317,13 @@
         wird so übernommen, wie seine Datei es enthält, weil dafür kein
         Decoder nötig ist. Für die eine Art, bei der das nicht geht, ein
         PNG mit Alphakanal, gibt es einen eigenen Decoder von rund 440
-        Zeilen. Komprimiert wird nichts, weil dafür die andere Hälfte von
-        zlib nötig wäre. Eine Änderung, die mit einer Bibliothek kurz
-        wäre, ändert diese Entscheidung und ist keine Einzelheit.
-        <filename>tests/run.sh</filename> baut jeden Test mit
-        <command>scaly build</command> und nennt dabei keine Bibliothek;
-        ein Paket, das eine brauchte, ließe sich dort nicht
-        linken.</para>
+        Zeilen (<xref linkend="dev-images-inflate"/>). Komprimiert wird
+        nichts, weil dafür die andere Hälfte von zlib nötig wäre. Eine
+        Änderung, die mit einer Bibliothek kurz wäre, ändert diese
+        Entscheidung und ist keine Einzelheit.
+        <filename>tests/run.sh</filename> baut jeden Test mit <command>scaly
+        build</command> und nennt dabei keine Bibliothek; ein Paket, das
+        eine brauchte, ließe sich dort nicht linken.</para>
     </section>
 
     <section xml:id="dev-overview-root">
@@ -341,40 +340,41 @@
 
     <section xml:id="dev-overview-stride">
       <title>Ein Datensatz wird nach seiner Konstante und seinem Kommentar gelesen</title>
-      <para>Die Zahl der Felder eines Datensatzes ist eine Konstante, und
-        jede Schleife über eine Liste geht in Schritten dieser Weite vor.
-        Ein neues Feld kommt ans Ende seines Datensatzes, die Konstante
-        wird erhöht, und jede Stelle, die einen Datensatz anhängt, hängt
-        auch das neue Feld an: Ein Datensatz, dem eine Zahl fehlt,
-        verschiebt jeden Datensatz hinter ihm, und nichts meldet das. Bei
-        den Bildern gibt es vier solche Stellen,
-        <function>add_jpeg</function>, <function>add_png</function>,
-        <function>add_png_alpha</function> und
+      <para>Die Zahl der Felder eines Datensatzes ist eine Konstante – nur
+        die drei einer benutzten Glyphe werden ohne eine gezählt –, und jede
+        Schleife über eine Liste geht in Schritten dieser Weite vor. Ein
+        neues Feld kommt ans Ende seines Datensatzes, die Konstante wird
+        erhöht, und jede Stelle, die einen Datensatz anhängt, hängt auch das
+        neue Feld an: Ein Datensatz, dem eine Zahl fehlt, verschiebt jeden
+        Datensatz hinter ihm, und nichts meldet das. Bei den Bildern gibt es
+        vier solche Stellen, <function>add_jpeg</function>,
+        <function>add_png</function>, <function>add_png_alpha</function> und
         <function>add_pdf</function>. Was jedes Feld bedeutet, sagt der
-        Kommentar über der Liste oder bei ihrer Konstante, und nur er; er
-        wird im selben Commit geändert. Wird ein Datensatz falsch gelesen,
-        schlagen die Tests fehl, die eine Datei mit Dingen dieser Art
-        erzeugen: Deren Bytes stimmen dann nicht.</para>
+        Kommentar über der Liste oder bei ihrer Konstante, und im Code nur
+        er; er wird im selben Commit geändert und mit ihm die Tabelle der
+        Felder in <xref linkend="dev-fonts-record"/> oder
+        <xref linkend="dev-images-record"/>. Wird ein Datensatz falsch
+        gelesen, schlagen die Tests fehl, die eine Datei mit Dingen dieser
+        Art erzeugen: Deren Bytes stimmen dann nicht.</para>
     </section>
 
     <section xml:id="dev-overview-places">
       <title>Eine Stelle in einem Puffer wird als Zahl aufbewahrt</title>
       <para>Ein Datensatz bezeichnet seine Bytes dadurch, wo sie in ihrem
         Puffer beginnen und wie lang sie sind, nie durch einen Zeiger oder
-        ein aufbewahrtes Slice. Die Puffer wachsen, während ein Dokument
+        einen aufbewahrten Slice. Die Puffer wachsen, während ein Dokument
         gefüllt wird, und ein Array, das wächst, kann verschoben werden:
         Eine Zahl bleibt gültig, eine Adresse nicht. Aus demselben Grund
         zählen die Stellen im Datensatz einer Schrift vom Anfang von
         <property>font_data</property> an, dem einen Puffer aller
-        Schriftdateien, und nicht vom Anfang der eigenen Datei der
-        Schrift. Wer sich ein Slice eines Puffers holt, benutzt es sofort,
-        wie <function>finish</function> es tut, wenn es die Bytes eines
-        Bildes schreibt. Zwei Slices bekommt der Aufrufer, und sie sind
-        nur eine Zeit lang gültig, wie ihre Beschreibungen sagen: das von
-        <function>form_content</function>, bis das nächste Bild
-        angenommen, die Datei erzeugt oder das Dokument geleert wird,
-        und das von <function>finish</function>, bis das Dokument geleert
-        wird.</para>
+        Schriftdateien, und nicht vom Anfang der eigenen Datei der Schrift.
+        Wer sich einen Slice eines Puffers holt, benutzt ihn sofort, wie
+        <function>finish</function> es tut, wenn es die Bytes eines Bildes
+        schreibt. Zwei Slices bekommt der Aufrufer, und sie sind nur eine
+        Zeit lang gültig, wie ihre Beschreibungen sagen: der von
+        <function>form_content</function>, bis das nächste Bild angenommen,
+        die Datei erzeugt oder das Dokument geleert wird, und der von
+        <function>finish</function>, bis das Dokument geleert wird.</para>
     </section>
 
     <section xml:id="dev-overview-utf8">

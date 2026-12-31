@@ -259,25 +259,26 @@ startxref
     <para><indexterm><primary><property>in_path</property></primary></indexterm><indexterm><primary><property>path_color</property></primary></indexterm>Zwei weitere Felder begleiten einen Pfad.
       <property>in_path</property> ist von
       <function>begin_path</function> bis <function>end_path</function>
-      wahr. Ist es falsch, schreiben die Punkte eines Pfads und sein Ende
-      nichts; so steht im Inhalt kein Punkt ohne Pfad und kein
-      <literal>Q</literal> ohne sein <literal>q</literal>. Ist es wahr,
-      schreibt ein zweites <function>begin_path</function> nichts: Der
+      wahr. Hat das Feld den Wert falsch, schreiben die Punkte eines Pfads
+      und sein Ende nichts; so steht im Inhalt kein Punkt ohne Pfad und kein
+      <literal>Q</literal> ohne sein <literal>q</literal>. Hat es den Wert
+      wahr, schreibt ein zweites <function>begin_path</function> nichts: Der
       offene Pfad geht weiter. <property>path_color</property> ist die
-      Farbe, die das Dokument kannte, als der Pfad begann. Solange der
-      Pfad offen ist, ist <property>cur_color</property> <quote>nicht
-      bekannt</quote>, und wenn er endet, enthält das Feld wieder jene
-      Farbe (<xref linkend="dev-file-path-colour"/>).
-      <function>begin_page</function> und <function>clear</function>
-      belegen <property>in_path</property> mit falsch und schreiben
-      nichts.</para>
+      Farbe, die das Dokument kannte, als der Pfad begann. Solange der Pfad
+      offen ist, ist <property>cur_color</property> <quote>nicht
+      bekannt</quote>, und wenn er endet, enthält das Feld wieder jene Farbe
+      (<xref linkend="dev-file-path-colour"/>).
+      <function>begin_page</function> und <function>clear</function> belegen
+      <property>in_path</property> mit falsch und schreiben nichts.</para>
   </section>
 
   <section xml:id="dev-file-values">
     <title>Wie Werte geschrieben werden</title>
     <para><indexterm><primary>Schreibweise der Werte</primary></indexterm>Der letzte Teil des Moduls ist eine Handvoll Prozeduren, die je
       einen Wert an einen Puffer anhängen, an den Inhalt oder an die Datei.
-      Jeder Wert, der geschrieben wird, geht durch sie:</para>
+      Jeder Wert, der geschrieben wird, geht durch sie, nur nicht die
+      Zählart einer Seitenbezeichnung
+      (<xref linkend="dev-file-escaped"/>):</para>
     <variablelist>
       <varlistentry>
         <term><function>put_int</function>, <function>put_padded</function></term>
@@ -303,8 +304,8 @@ startxref
           <para><indexterm><primary><function>put_fraction</function></primary></indexterm>der Quotient zweier Zahlen mit bis zu sechs
             Nachkommastellen, abgeschnitten und nicht gerundet: die
             Unterschneidung zwischen zwei Stücken eines Textlaufs und die
-            Matrix eines Form-Objekts, die mehr als drei Nachkommastellen
-            braucht.</para>
+            Matrix eines Form-Objekts (<xref linkend="dev-images-form"/>),
+            die mehr als drei Nachkommastellen braucht.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -689,17 +690,17 @@ startxref
         es schon geschrieben hat. Ein <literal>Q</literal> im Inhalt bringt
         die Farbe und den Abstand zurück, die vor seinem
         <literal>q</literal> galten, ohne dass das Dokument davon erfährt.
-        Deshalb belegt <function>restore</function>
+        Deshalb belegt <function>restore</function> das Feld
         <property>cur_color</property> mit -1 und
         <property>cur_spacing</property> mit einer Zahl, die kein Aufrufer
         angibt, und die nächste Farbe und der nächste Abstand werden in
         jedem Fall geschrieben. Merkt sich das Dokument eines Tages noch
         etwas anderes vom Zustand einer Seite, wird auch das dort
         zurückgesetzt und ebenso in <function>begin_page</function>.
-        <filename>tests/states.scaly</filename> legt nach einem Sichern
-        eine Farbe fest und nach dem Wiederherstellen dieselbe noch einmal
-        und weist durch Zählen nach, dass sie beide Male geschrieben wird.
-        Bei dem <literal>Q</literal>, das <function>end_path</function>
+        <filename>tests/states.scaly</filename> legt nach einem Sichern eine
+        Farbe fest und nach dem Wiederherstellen dieselbe noch einmal und
+        weist durch Zählen nach, dass sie beide Male geschrieben wird. Bei
+        dem <literal>Q</literal>, das <function>end_path</function>
         schreibt, wird anders verfahren, denn dort weiß das Dokument, auf
         welchem Stand die Datei wieder ist.</para>
     </section>

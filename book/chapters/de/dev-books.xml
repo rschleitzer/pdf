@@ -21,7 +21,7 @@
       genannt wird, an der das Kapitel steht. Eine Kapiteldatei besteht
       allein aus dem Element des Kapitels, ohne eigene Deklaration. Neben der Reihe liegt dieselbe
       Reihe auf Deutsch,
-      <filename role="made">book/pdf-book.de.xml</filename>
+      <filename>book/pdf-book.de.xml</filename>
       (<xref linkend="dev-books-languages"/>).</para>
     <variablelist>
       <varlistentry>
@@ -236,8 +236,8 @@ book/examples/run.sh --record 04-fonts     # write what they give now</programli
       liest auch dieses Programm jede Datei, als ein Reader, der nicht
       weiß, wie das Paket schreibt.</para>
     <para><option>--record</option> schreibt
-      <filename role="made">expected/</filename> aus dem neu, was die
-      Programme jetzt ergeben. Gedacht ist das dafür, nach einer Änderung
+      <filename role="made">expected/</filename> neu, und zwar mit dem,
+      was die Programme jetzt ergeben. Gedacht ist das dafür, nach einer Änderung
       am Paket mit <command>git diff</command> zu lesen, was sich geändert
       hat, und nicht dafür, einen Fehlschlag verschwinden zu lassen.
       Danach werden die Kapitel neu gebaut.</para>
@@ -340,7 +340,7 @@ book/examples/run.sh --record 04-fonts     # write what they give now</programli
       (<xref linkend="dev-books-languages"/>).</para>
     <para>Die Prüfungen, die mehr brauchen, werden vor einem Commit, der
       die Bücher betrifft, von Hand ausgeführt: Die beiden Dokumente
-      müssen gültig sein, die Beispiele müssen bestehen, und die Bücher
+      müssen gültig sein, die Beispiele müssen gelingen, und die Bücher
       müssen sich ohne eine Meldung setzen lassen, die deutschen mit
       <literal>de</literal> hinter dem Verzeichnis.</para>
     <programlisting language="sh">xmllint --noout --valid book/pdf-book.xml book/pdf-book.de.xml
@@ -483,7 +483,7 @@ DAZZLE=<replaceable>dazzle</replaceable> book/tools/set.sh html <replaceable>out
     <title>Eine Reihe in einer anderen Sprache</title>
     <para><indexterm><primary>Sprachen der Bücher</primary></indexterm>Die Bücher gibt es auf Englisch und auf Deutsch. Eine Reihe in
       einer anderen Sprache ist ein zweites Dokument neben dem ersten, für
-      das Deutsche <filename role="made">book/pdf-book.de.xml</filename>,
+      das Deutsche <filename>book/pdf-book.de.xml</filename>,
       mit ihren Kapiteln in
       <filename role="made">book/chapters/de/</filename> und deren
       Vorlagen in <filename role="made">book/src/de/</filename>, unter

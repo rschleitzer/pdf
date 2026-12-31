@@ -237,7 +237,7 @@
           <tag>releaseinfo</tag> of
           <filename>book/pdf-book.xml</filename>, one for the set and
           one for each book, and the same four in the German set,
-          <filename role="made">book/pdf-book.de.xml</filename>.</para>
+          <filename>book/pdf-book.de.xml</filename>.</para>
       </listitem>
       <listitem>
         <para>At the root of the repository:</para>

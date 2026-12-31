@@ -957,30 +957,27 @@ procedure resolution(data: Slice[u8], mutable across: ref[int], mutable down: re
 
     <section xml:id="dev-images-bounded">
       <title>The Reader of PDF Objects Goes So Deep and No Further</title>
-      <para><indexterm><primary>circular references in a PDF</primary></indexterm>A PDF that comes from outside may refer in circles: an
-        object that is a reference to itself, a node that is its own
-        parent, a dictionary that holds itself. Every loop of
-        <classname>PdfObjects</classname> that follows the file has a
-        count for that: <function>resolve</function> follows 32
-        references, <function>first_page</function> and
-        <function>inherited</function> visit 32 nodes,
-        <function>copy_direct</function> goes 32 levels deep. An array
-        in an array needs no reference to go deep:
+      <para><indexterm><primary>circular references in a PDF</primary></indexterm><indexterm><primary><constant>PDF_NESTED_MOST</constant></primary></indexterm>A PDF that comes from outside may refer in circles: an object that is
+        a reference to itself, a node that is its own parent, a dictionary
+        that holds itself. Every loop of <classname>PdfObjects</classname>
+        that follows the file has a count for that:
+        <function>resolve</function> follows 32 references,
+        <function>first_page</function> and <function>inherited</function>
+        visit 32 nodes, <function>copy_direct</function> goes 32 levels
+        deep. An array in an array needs no reference to go deep:
         <function>skip_nested</function>, which passes over a value by
         calling itself, enters <constant>PDF_NESTED_MOST</constant>, 256,
-        arrays and dictionaries one in the other and takes one that
-        would be the next to end where the file
-        does. Nothing behind such a value is found then, and a page
-        that has one in its dictionary is refused. A new
-        function that follows references or calls itself gets a count
-        as well. Without one a small file made for it has the program
-        go round for ever, or uses up the stack, which ends the
-        program where no answer can be given.
-        <filename>tests/boxes.scaly</filename> holds the bound of a
-        value passed over, with 256 arrays in one another,
-        which are taken, and with 257 and a million, which are refused. No test has
-        a file that refers in a circle, so the other counts are held
-        by none.</para>
+        arrays and dictionaries one in the other and takes one that would be
+        the next to end where the file does. Nothing behind such a value is
+        found then, and a page that has one in its dictionary is refused. A
+        new function that follows references or calls itself gets a count as
+        well. Without one a small file made for it has the program go round
+        for ever, or uses up the stack, which ends the program where no
+        answer can be given. <filename>tests/boxes.scaly</filename> holds
+        the bound of a value passed over, with 256 arrays in one another,
+        which are taken, and with 257 and a million, which are refused. No
+        test has a file that refers in a circle, so the other counts are
+        held by none.</para>
       <para><indexterm><primary><constant>PDF_COPIED_MOST</constant></primary></indexterm>A count of levels bounds how deep the reader goes, not how
         much it writes. An array that names the next object ten times,
         which does the same, makes ten times as much of every object.

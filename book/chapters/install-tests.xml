@@ -47,7 +47,8 @@ cd pdf</programlisting>
       among other things, the length of the PDF they built and the
       sum of its bytes: the package writes the same bytes for the same
       calls on every machine, so a number that differs on yours is
-      worth a report to the repository, with the line.</para>
+      worth a report to the repository, with the line. What the tests
+      hold, one by one, is said in <xref linkend="dev-testing"/>.</para>
   </section>
 
   <section xml:id="install-tests-examples">

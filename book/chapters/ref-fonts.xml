@@ -45,7 +45,7 @@
       <varlistentry>
         <term>PostScript outlines</term>
         <listitem>
-          <para><indexterm significance="preferred"><primary>OpenType fonts</primary></indexterm>An OpenType font whose outlines are PostScript's (its
+          <para><indexterm significance="preferred"><primary>OpenType fonts</primary></indexterm><indexterm><primary>version of the file</primary></indexterm>An OpenType font whose outlines are PostScript's (its
             file begins with <literal>OTTO</literal> and has a table
             named CFF) is embedded whole, as the file it is, under its
             name alone. A file that carries such a font file is a PDF
@@ -119,7 +119,7 @@
           taken.</para>
       </listitem>
     </itemizedlist>
-    <para>A variable font with TrueType outlines is taken as the one
+    <para><indexterm><primary>variable fonts</primary></indexterm>A variable font with TrueType outlines is taken as the one
       design its plain tables hold; its axes are not read.</para>
     <para>The outlines themselves are not looked into: a font whose
       tables are whole and whose drawing of a letter is damaged is

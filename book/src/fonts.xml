@@ -44,7 +44,8 @@
       and answers the number of the font, to be used wherever the
       number of a standard font is. The first font given is 12, the
       next 13. What is no font the package can use answers -1, and so
-      does a file cut off within the tables it needs. That number is no font, and text in
+      does a file cut off within the tables it needs
+      (<xref linkend="ref-fonts-refused"/>). That number is no font, and text in
       it sets nothing: a program looks at the answer before it goes on.
       The rest of the program:</para>
     <programlisting language="scaly">@@flines 04-fonts/fonts.scaly 17 32@@</programlisting>
@@ -116,7 +117,8 @@
     </variablelist>
     <para>The page shows <quote>AVA</quote> twice in a line, the first
       narrower than the second. A standard font kerns nothing:
-      <function>kern</function> answers 0 for it.</para>
+      <function>kern</function> answers 0 for it. Where a font has its
+      kerning is said in <xref linkend="ref-fonts-kerning"/>.</para>
     <para><indexterm><primary>underlining</primary></indexterm><indexterm><primary><function>underline</function></primary></indexterm><indexterm><primary><function>score_thickness</function></primary></indexterm>The second half of the program underlines a word. The package
       has no procedure that underlines; it says where the font wants
       the line -- <function>underline</function>: how far below the

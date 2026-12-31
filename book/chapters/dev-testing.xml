@@ -354,15 +354,14 @@ SCALY=<replaceable>path-to-scaly</replaceable> tests/run.sh</programlisting>
 
     <section xml:id="dev-testing-expected">
       <title>A Test Says in Its Head What Its Line Means</title>
-      <para>The expected line of a test is a row of words and
-        numbers. What makes it readable a year later is the comment
-        above it, which names every word of the line and says what the
-        number behind it is and why it is that number:
-        <filename>tests/lines.scaly</filename> derives each of its
-        heights from the values <filename>tools/tinyfont.py</filename>
-        wrote into the font. A check that is added to a test is added
-        to that comment. A number in an expected line that nobody can
-        derive is a number nobody will dare to change.</para>
+      <para><indexterm><primary>tests</primary><secondary>the expected line</secondary></indexterm>The expected line of a test is a row of words and numbers. What makes
+        it readable a year later is the comment above it, which names every
+        word of the line and says what the number behind it is and why it is
+        that number: <filename>tests/lines.scaly</filename> derives each of
+        its heights from the values <filename>tools/tinyfont.py</filename>
+        wrote into the font. A check that is added to a test is added to
+        that comment. A number in an expected line that nobody can derive is
+        a number nobody will dare to change.</para>
     </section>
 
     <section xml:id="dev-testing-fonts-written">

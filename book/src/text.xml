@@ -111,6 +111,8 @@
       characters that look like one of these are set as that one (a
       minus sign as the hyphen, a thin space as the space). For any
       other character a question mark is set, and measured.
+      The characters a standard font has are listed in
+      <xref linkend="ref-font-characters"/>.
       <function>has_character</function> says beforehand whether a font
       has a character:</para>
     <programlisting language="scaly">@@file 03-text/text-characters.scaly@@</programlisting>

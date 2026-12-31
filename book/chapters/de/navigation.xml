@@ -133,7 +133,7 @@ doc.write(String("navigation.pdf"))</programlisting>
 
   <section xml:id="navigation-labels">
     <title>Seitenbezeichnungen</title>
-    <para><indexterm><primary><function>add_page_label</function></primary></indexterm><indexterm><primary>Seitenbezeichnungen</primary></indexterm>Ein Reader nummeriert die Seiten einer Datei mit 1, 2, 3, wenn
+    <para><indexterm><primary><function>add_page_label</function></primary></indexterm><indexterm><primary>Seitenbezeichnungen</primary></indexterm><indexterm><primary>Seitenzahlen</primary><see>Seitenbezeichnungen</see></indexterm>Ein Reader nummeriert die Seiten einer Datei mit 1, 2, 3, wenn
       die Datei nichts anderes sagt. Ein Buch, dessen Inhaltsverzeichnis
       römische Seitenzahlen hat und dessen Text bei 1 beginnt, sagt das
       mit Seitenbezeichnungen. <function>add_page_label</function>
@@ -152,7 +152,9 @@ doc.write(String("navigation.pdf"))</programlisting>
       und 2. Die Bezeichnungen sind für das Seitenfeld eines Readers
       bestimmt: Ein Reader, der sie kennt, zeigt sie dort anstelle der
       einfachen Zählung. Auf der Seite stehen sie nicht; sie dort mit
-      <function>text</function> zu setzen, ist Sache des Programms.</para>
+      <function>text</function> zu setzen, ist Sache des Programms. Wie
+      sich all diese Aufrufe in Grenzfällen verhalten, steht in
+      <xref linkend="ref-document-navigation"/>.</para>
   </section>
 
   <section xml:id="navigation-file">

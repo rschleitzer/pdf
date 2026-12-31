@@ -498,7 +498,7 @@ function image_object(this, first: size_t, i: size_t) returns size_t</programlis
         <listitem>
           <para>Mit einer Palette: <literal>[/Indexed /DeviceRGB</literal>,
             die Anzahl ihrer Farben minus eins und die Palette selbst als
-            eine Zeichenkette aus hexadezimalen Ziffern. Sonst nach den
+            eine Zeichenkette aus Hexadezimalziffern. Sonst nach den
             Komponenten: <literal>/DeviceGray</literal> bei einer,
             <literal>/DeviceRGB</literal> bei dreien. Bei vieren – die nur
             ein JPEG hat – <literal>/DeviceCMYK</literal> und, wenn Feld 7
@@ -558,10 +558,10 @@ function image_object(this, first: size_t, i: size_t) returns size_t</programlis
       aus der Datei – die Box der Seite und ihre Drehung, ihren Inhalt und
       ihre Ressourcen –, und <classname>PdfObjects</classname> liest von
       einem PDF gerade so viel, wie nötig ist, um das zu finden. Ein
-      PDF-Reader ist das nicht, und aufbewahrt wird nichts: Es handelt sich
-      um eine Sammlung von Funktionen, die die Bytes der Datei und eine Stelle
-      darin erwarten und eine andere Stelle liefern. Welche Arten von
-      Dateien angenommen werden, steht aus der Sicht eines Programms in
+      PDF-Reader ist das nicht, und aufbewahrt wird nichts: Es ist eine
+      Sammlung von Funktionen, die die Bytes der Datei und eine Stelle darin
+      erwarten und eine andere Stelle liefern. Welche Arten von Dateien
+      angenommen werden, steht aus der Sicht eines Programms in
       <xref linkend="ref-images-pdf"/>.</para>
 
     <section xml:id="dev-images-objects">
@@ -838,21 +838,20 @@ procedure resolution(data: Slice[u8], mutable across: ref[int], mutable down: re
       <para><indexterm><primary>Bilddateien</primary><secondary>kommen unverändert hinein</secondary></indexterm>Ein JPEG kommt vollständig in die Datei, ein PNG ohne
         Alphakanal mit seinen komprimierten Bildzeilen. Das Paket folgt den
         Segmenten und Chunks und sieht sich die Pixel nie an. Deshalb
-        braucht es für keines von beiden einen Decoder, deshalb kostet ein
-        Bild die Datei, was es auf der Platte gekostet hat, und deshalb
-        geht nichts davon verloren. Es bedeutet aber auch, dass das
+        braucht es für keines von beiden einen Decoder, deshalb belegt ein
+        Bild in der Datei so viel Platz wie vorher auf der Platte, und
+        deshalb geht nichts davon verloren. Es bedeutet aber auch, dass das
         Dictionary genau das angeben muss, was im Kopf der Bilddatei steht:
-        Die Komponenten, die Bittiefe und die Breite gehen an den Reader, der
-        nach ihnen die Filter rückgängig macht. Ob eine weitere Art von PNG
-        unterstützt werden kann, ist daher zuerst eine Frage an das
-        PDF-Format – kann ein Reader diese Bildzeilen verarbeiten, wie
-        sie sind? –, und nur wenn die Antwort nein lautet, geht es ums
+        Die Komponenten, die Bittiefe und die Breite gehen an den Reader,
+        der nach ihnen die Filter rückgängig macht. Ob eine weitere Art von
+        PNG unterstützt werden kann, ist daher zuerst eine Frage an das
+        PDF-Format – kann ein Reader diese Bildzeilen verarbeiten, wie sie
+        sind? –, und nur wenn die Antwort nein lautet, geht es ums
         Dekodieren. Eine falsche Zahl im Dictionary ergibt ein Bild aus
         schrägen Streifen und nirgends einen Fehler.
-        <filename>tests/images.scaly</filename> prüft die Bytes einer
-        Datei mit einem JPEG und je einem PNG der drei Arten ohne
-        Alphakanal; dass ein Reader die Bilder zeigt, sieht man in einem
-        Reader.</para>
+        <filename>tests/images.scaly</filename> prüft die Bytes einer Datei
+        mit einem JPEG und je einem PNG der drei Arten ohne Alphakanal; dass
+        ein Reader die Bilder zeigt, sieht man in einem Reader.</para>
     </section>
 
     <section xml:id="dev-images-late">
@@ -989,13 +988,12 @@ procedure resolution(data: Slice[u8], mutable across: ref[int], mutable down: re
 
     <section xml:id="dev-images-bounded">
       <title>Das Modul, das die Objekte eines PDF liest, geht bis zu einer festen Tiefe und nicht weiter</title>
-      <para><indexterm><primary>Verweise im Kreis in einem PDF</primary></indexterm>In einem PDF, das von außen kommt, können Verweise im Kreis
-        führen: ein Objekt, das ein Verweis auf sich selbst ist, ein
-        Knoten, der sein eigener Elternknoten ist, ein Dictionary, das sich
-        selbst enthält. Jede Schleife von <classname>PdfObjects</classname>,
-        die der Datei folgt, zählt deshalb mit:
-        <function>resolve</function> folgt 32 Verweisen,
-        <function>first_page</function> und
+      <para><indexterm><primary>Verweise im Kreis in einem PDF</primary></indexterm><indexterm><primary><constant>PDF_NESTED_MOST</constant></primary></indexterm>In einem PDF, das von außen kommt, können Verweise im Kreis führen:
+        ein Objekt, das ein Verweis auf sich selbst ist, ein Knoten, der
+        sein eigener Elternknoten ist, ein Dictionary, das sich selbst
+        enthält. Jede Schleife von <classname>PdfObjects</classname>, die
+        der Datei folgt, zählt deshalb mit: <function>resolve</function>
+        folgt 32 Verweisen, <function>first_page</function> und
         <function>inherited</function> besuchen 32 Knoten,
         <function>copy_direct</function> geht 32 Ebenen tief. Ein Array in
         einem Array kommt auch ohne Verweis in die Tiefe:
@@ -1005,16 +1003,16 @@ procedure resolution(data: Slice[u8], mutable across: ref[int], mutable down: re
         Arrays und Dictionarys; das nächste darin behandelt die Funktion so,
         als endete es erst dort, wo die Datei endet. Hinter einem solchen
         Wert wird dann nichts mehr gefunden, und eine Seite, in deren
-        Dictionary einer steht, wird abgelehnt. Eine neue Funktion, die Verweisen
-        folgt oder sich selbst aufruft, bekommt ebenfalls einen Zähler.
-        Ohne ihn ließe eine kleine, eigens dafür gemachte Datei das
-        Programm endlos im Kreis laufen oder verbrauchte den Stack, und
-        dann endet das Programm an einer Stelle, an der sich keine Antwort
-        mehr geben lässt. <filename>tests/boxes.scaly</filename> sichert
-        die Grenze für einen Wert, über den hinweggegangen wird, mit 256
+        Dictionary einer steht, wird abgelehnt. Eine neue Funktion, die
+        Verweisen folgt oder sich selbst aufruft, bekommt ebenfalls einen
+        Zähler. Ohne ihn ließe eine kleine, eigens dafür gemachte Datei das
+        Programm endlos im Kreis laufen oder verbrauchte den Stack, und dann
+        endet das Programm an einer Stelle, an der sich keine Antwort mehr
+        geben lässt. <filename>tests/boxes.scaly</filename> sichert die
+        Grenze für einen Wert, über den hinweggegangen wird, mit 256
         ineinanderliegenden Arrays, die angenommen werden, und mit 257 und
-        einer Million, die abgelehnt werden. Kein Test hat eine Datei,
-        deren Verweise im Kreis führen; die anderen Zähler sichert also
+        einer Million, die abgelehnt werden. Kein Test hat eine Datei, deren
+        Verweise im Kreis führen; die anderen Zähler sichert also
         keiner.</para>
       <para><indexterm><primary><constant>PDF_COPIED_MOST</constant></primary></indexterm>Ein Zähler für die Ebenen begrenzt, wie tief das Modul geht,
         nicht, wie viel es schreibt. Ein Array, das zehnmal das nächste
@@ -1098,10 +1096,10 @@ procedure resolution(data: Slice[u8], mutable across: ref[int], mutable down: re
 
     <section xml:id="dev-images-window">
       <title>Ein komprimierter Stream sieht nur, was er selbst geschrieben hat</title>
-      <para><indexterm><primary>DEFLATE</primary></indexterm>Ein komprimierter Stream sagt <quote>kopiere von so weit
-        zurück</quote>, und der Decoder hat zwei Benutzer, die ihm
-        verschiedene Arrays übergeben: <function>decode_alpha</function>
-        ein leeres, <function>stream_data</function> das Array
+      <para><indexterm><primary>DEFLATE</primary></indexterm>Ein komprimierter Stream sagt <quote>kopiere, was so weit
+        zurückliegt</quote>, und der Decoder hat zwei Benutzer, die ihm
+        verschiedene Arrays übergeben: <function>decode_alpha</function> ein
+        leeres, <function>stream_data</function> das Array
         <property>image_data</property> des Dokuments, in dem die vorher
         angenommenen Bilder liegen. Deshalb merkt sich
         <function>run</function> in <property>base</property>, wo das Array
@@ -1109,13 +1107,12 @@ procedure resolution(data: Slice[u8], mutable across: ref[int], mutable down: re
         als Schaden, ebenso wie eine, die vor den Anfang des Arrays reicht.
         Würde sie nur mit der Länge des Arrays verglichen, so würde ein
         beschädigter Inhaltsstream Bytes eines anderen Bildes in eine Seite
-        kopieren oder je nachdem, was vor ihm angenommen wurde,
-        verschieden ausfallen: Dieselbe Datei würde in einem Dokument
-        abgelehnt und in einem anderen angenommen.
-        <filename>tests/boxes.scaly</filename> lässt ein Bild annehmen und
-        übergibt dann eine Seite, deren Inhalt mit einer Kopie von einer
-        Stelle vor seinem eigenen Anfang beginnt, und prüft, dass sie
-        abgelehnt wird.</para>
+        kopieren oder je nachdem, was vor ihm angenommen wurde, verschieden
+        ausfallen: Dieselbe Datei würde in einem Dokument abgelehnt und in
+        einem anderen angenommen. <filename>tests/boxes.scaly</filename>
+        lässt ein Bild annehmen und übergibt dann eine Seite, deren Inhalt
+        mit einer Kopie von einer Stelle vor seinem eigenen Anfang beginnt,
+        und prüft, dass sie abgelehnt wird.</para>
     </section>
 
     <section xml:id="dev-images-ends-anywhere">

@@ -68,7 +68,8 @@ if italic_path.get_length() = 0
       steht. Die erste übergebene Schrift hat die Nummer 12, die nächste
       13. Für alles, was keine für das Paket brauchbare Schrift ist,
       liefert die Funktion -1, ebenso für eine Datei, die innerhalb der
-      benötigten Tabellen abgeschnitten ist. Zu dieser Nummer gibt es
+      benötigten Tabellen abgeschnitten ist
+      (<xref linkend="ref-fonts-refused"/>). Zu dieser Nummer gibt es
       keine Schrift, und ein Text, der mit ihr gesetzt werden soll,
       erscheint nicht: Ein Programm prüft die Antwort, bevor es
       weitermacht. Der Rest des Programms:</para>
@@ -203,8 +204,10 @@ the underline lies 1200 below the baseline and is 600 thick</screen>
     </variablelist>
     <para>Die Seite zeigt <quote>AVA</quote> zweimal in einer Zeile, das
       erste schmaler als das zweite. In einer Standardschrift wird nichts
-      unterschnitten: <function>kern</function> liefert für sie 0.</para>
-    <para><indexterm><primary>Unterstreichen</primary></indexterm><indexterm><primary><function>underline</function></primary></indexterm><indexterm><primary><function>score_thickness</function></primary></indexterm>Die zweite Hälfte des Programms unterstreicht ein Wort. Eine
+      unterschnitten: <function>kern</function> liefert für sie 0. Wo eine
+      Schrift ihre Unterschneidung angibt, steht in
+      <xref linkend="ref-fonts-kerning"/>.</para>
+    <para><indexterm><primary>Unterstreichung</primary></indexterm><indexterm><primary><function>underline</function></primary></indexterm><indexterm><primary><function>score_thickness</function></primary></indexterm>Die zweite Hälfte des Programms unterstreicht ein Wort. Eine
       Prozedur dafür hat das Paket nicht; es gibt an, wo die Schrift die
       Linie haben will – <function>underline</function>: wie weit unter
       der Grundlinie, <function>score_thickness</function>: wie stark –,
@@ -216,9 +219,9 @@ the underline lies 1200 below the baseline and is 600 thick</screen>
 
   <section xml:id="fonts-line">
     <title>Die Zeilenmaße einer Schrift</title>
-    <para><indexterm><primary>Zeilenmaße einer Schrift</primary></indexterm><indexterm><primary><function>line_height</function></primary><secondary>einer übergebenen Schrift</secondary></indexterm><indexterm><primary><function>descent</function></primary></indexterm>Das erste Programm ist mit
+    <para><indexterm><primary>Zeilenmaße einer Schrift</primary></indexterm><indexterm><primary><function>line_height</function></primary><secondary>einer übergebenen Schrift</secondary></indexterm><indexterm><primary><function>descent</function></primary></indexterm>Das erste Programm rückt mit
       <function>line_height</function> von einer Zeile zur nächsten
-      gegangen. Bei einer übergebenen Schrift ergibt sich dieser Wert
+      vor. Bei einer übergebenen Schrift ergibt sich dieser Wert
       aus der Schriftdatei: wie weit ihre Buchstaben über die Grundlinie
       hinausragen, wie weit sie darunter reichen und welchen
       Zwischenraum die Schrift zwischen zwei Zeilen haben will.

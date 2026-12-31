@@ -196,7 +196,8 @@ form in object 3: box 0 0 20 14, 71 bytes of content</screen>
       but its own drawing instructions, and
       <filename>tests/data/stream-resource.pdf</filename>, whose page
       has an image of its own, is not; and a PNG handed to
-      <function>add_jpeg</function> is no JPEG. Each answers -1. A
+      <function>add_jpeg</function> is no JPEG. Each answers -1;
+      <xref linkend="ref-images-refused"/> has the whole list. A
       program looks at the number before it goes on:
       <function>image</function> places nothing for a number that is no
       image, and <function>image_width</function> and

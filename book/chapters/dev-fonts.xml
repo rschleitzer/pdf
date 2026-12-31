@@ -345,8 +345,8 @@ function decoded(text: Slice[u8], at: size_t) returns size_t</programlisting>
           with TrueType outlines. One with PostScript outlines is
           embedded as a font file, and the collection is none a reader
           takes: <function>single</function> writes the first font's
-          tables as a file of their own when the document is
-          written.</para>
+          tables as a file of their own when the document is written
+          (<xref linkend="dev-fonts-objects"/>).</para>
       </listitem>
       <listitem>
         <para>The directory begins with a version. Three are taken:
@@ -898,7 +898,8 @@ function find(this, family: Slice[u8], bold: bool, italic: bool) returns String<
         would also be lost the next time the script runs.
         <filename>tests/run.sh</filename> runs the script with
         <option>--check</option> after the test programs and counts a
-        difference as a failure.</para>
+        difference as a failure
+        (<xref linkend="dev-testing-generated"/>).</para>
     </section>
 
     <section xml:id="dev-fonts-measured">
@@ -1397,9 +1398,9 @@ function find(this, family: Slice[u8], bold: bool, italic: bool) returns String<
             refused; a collection with PostScript outlines, whose
             document is the one of the font by itself; and the same
             collection with its directory at the end of the file,
-            cut, counted one too high, and naming one table two
-            hundred times; and a font whose glyphs share the bytes of
-            their outlines, whose subset is no longer for it.</para>
+            cut, counted one too high, and naming one table two hundred
+            times more; and a font whose glyphs share the bytes of their
+            outlines, whose subset is no longer for it.</para>
         </listitem>
       </varlistentry>
       <varlistentry>

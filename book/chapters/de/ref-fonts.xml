@@ -48,7 +48,7 @@
       <varlistentry>
         <term>PostScript-Umrisse</term>
         <listitem>
-          <para><indexterm significance="preferred"><primary>OpenType-Schriften</primary></indexterm>Eine OpenType-Schrift mit PostScript-Umrissen (ihre Datei beginnt
+          <para><indexterm significance="preferred"><primary>OpenType-Schriften</primary></indexterm><indexterm><primary>Version der Datei</primary></indexterm>Eine OpenType-Schrift mit PostScript-Umrissen (ihre Datei beginnt
             mit <literal>OTTO</literal> und hat eine Tabelle namens CFF)
             wird vollständig eingebettet, als unveränderte Datei und unter
             ihrem bloßen Namen. Eine Datei, die eine solche
@@ -109,8 +109,8 @@
           ist die Schrift die erste einer Sammlung, sind ihre Tabellen
           zusammen nicht länger als die Sammlung. Eine abgeschnittene
           Schriftdatei wird also abgelehnt, es sei denn, es ist eine
-          TrueType-Schrift, der nur Teile solcher Tabellen fehlen, auf die
-          das Paket verzichten kann, etwa der Namen oder der
+          TrueType-Schrift, der nur Teile von Tabellen fehlen, auf die das
+          Paket verzichten kann, etwa von denen für die Namen oder für die
           Unterschneidung.</para>
       </listitem>
       <listitem>
@@ -127,7 +127,7 @@
           Symbolschrift –, wird nicht angenommen.</para>
       </listitem>
     </itemizedlist>
-    <para>Eine variable Schrift mit TrueType-Umrissen wird mit der einen
+    <para><indexterm><primary>variable Schriften</primary></indexterm>Eine variable Schrift mit TrueType-Umrissen wird mit der einen
       Gestaltung angenommen, die in ihren gewöhnlichen Tabellen steht; ihre
       Achsen werden nicht gelesen.</para>
     <para>Die Umrisse selbst werden nicht untersucht: Eine Schrift, deren
@@ -140,9 +140,8 @@
       einer beschädigten, die für viele Glyphen denselben langen Umriss
       angibt, werden die Glyphen, die darüber hinausgingen, leer
       geschrieben. So kann eine kleine Schriftdatei kein großes Dokument
-      erzwingen: Eingebettet wird von ihr höchstens ein paarmal so viel, wie
-      sie lang ist, und dazu vier Bytes für jede Glyphe, die sie
-      zählt.</para>
+      erzwingen: Eingebettet wird von ihr höchstens ein kleines Vielfaches
+      ihrer Länge, dazu vier Bytes für jede Glyphe, die sie zählt.</para>
   </section>
 
   <section xml:id="ref-fonts-text">
@@ -262,7 +261,7 @@
 
   <section xml:id="ref-fonts-scores">
     <title>Unterstreichung, Durchstreichung, Versalhöhe</title>
-    <para><indexterm><primary>Unterstreichen</primary></indexterm>Eine übergebene Schrift gibt an, wo eine Unterstreichung liegt und
+    <para><indexterm><primary>Unterstreichung</primary></indexterm>Eine übergebene Schrift gibt an, wo eine Unterstreichung liegt und
       wie stark sie ist, wo eine Linie durch den Text verläuft und wie hoch
       die Großbuchstaben sind; die beiden letzten Werte nur, wenn sie die
       Tabelle OS/2 hat, und die Höhe der Großbuchstaben nur in einer
